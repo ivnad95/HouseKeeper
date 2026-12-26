@@ -92,8 +92,9 @@ extension TrashService {
                 return .needsAdministrator(helperCanHelp: false)
             }
         }
-        // A confirmed restore checks mode bits, not `access`. An access-control denial still blocks the move.
-        if restoringAccess, Self.ownedButAccessDenied(location.path) {
+        // Restore and unlock previews check mode bits, not `access`. Delete-only ACLs also leave `access` succeeding.
+        // An access-control denial still blocks the move.
+        if Self.ownedButAccessDenied(location.path) {
             return .failed(Self.ownedAccessDeniedReason)
         }
         if checkDescendants {
@@ -205,8 +206,7 @@ extension TrashService {
             guard info.st_uid == getuid() else { return false }
         }
         // chmod can add owner write and execute. It cannot lift an access-control denial.
-        if restoreCannotFixAccess(parent) { return false }
-        if (info.st_mode & S_IFMT) == S_IFDIR, restoreCannotFixAccess(path) { return false }
+        if aclBlocksRemoval(path) { return false }
         // A folder needs owner execute as well as write. Mode 0644 is writable but cannot be entered.
         if parentInfo.st_uid == getuid(), parentInfo.st_mode & S_IXUSR == 0 { return true }
         if (info.st_mode & S_IFMT) == S_IFDIR, info.st_uid == getuid(), info.st_mode & S_IXUSR == 0 { return true }
@@ -223,8 +223,9 @@ extension TrashService {
         let ownsParent = parentInfo.st_uid == getuid()
         guard ownsItem || ownsParent else { return false }
         // Check denials chmod cannot lift before treating a missing execute bit as restorable.
-        if ownsParent, restoreCannotFixAccess(parent) { return true }
-        if ownsItem, (info.st_mode & S_IFMT) == S_IFDIR, restoreCannotFixAccess(path) { return true }
+        if aclBlocksRemoval(path) { return true }
+        // Lock flags also make `access` fail. They are reported separately, including on an unlock preview.
+        if hasBlockingFlags(path) || hasBlockingFlags(parent) { return false }
         // Missing owner execute is restored by chmod, so it is not an ACL denial.
         if ownsParent, parentInfo.st_mode & S_IXUSR == 0 { return false }
         if ownsItem, (info.st_mode & S_IFMT) == S_IFDIR, info.st_mode & S_IXUSR == 0 { return false }
@@ -233,6 +234,29 @@ extension TrashService {
             return true
         }
         return false
+    }
+
+    /// True when an access-control entry would still prevent moving `path` after owner mode bits are restored.
+    /// macOS lets a move proceed when the item allows delete, or when the folder allows delete_child and the item
+    /// does not deny delete. `access(W_OK)` does not report a delete denial.
+    static func aclBlocksRemoval(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        let parent = (path as NSString).deletingLastPathComponent
+        if restoreCannotFixAccess(parent) { return true }
+        if (info.st_mode & S_IFMT) == S_IFDIR, restoreCannotFixAccess(path) { return true }
+        let itemDelete = aclDecides(path, ACL_DELETE)
+        if itemDelete == false { return true }
+        if aclDecides(parent, ACL_DELETE_CHILD) == false, itemDelete != true { return true }
+        return false
+    }
+
+    /// User or system lock flags on `path`. Used so a lock is not mistaken for an access-control denial.
+    private static func hasBlockingFlags(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        let locks = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND | SF_RESTRICTED | SF_NOUNLINK)
+        return info.st_flags & locks != 0
     }
 
     static let ownedAccessDeniedReason =

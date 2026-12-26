@@ -397,6 +397,69 @@ extension TrashCheckTests {
         #expect(after.st_mode & 0o777 == before.st_mode & 0o777)
     }
 
+    @Test func deleteDenyingACLIsNotTreatedAsMovable() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let service = makeService(fx)
+        let caches = try fx.dir("~/Library/Caches")
+        let parent = try fx.dir("~/Library/Caches/acl-delete-child")
+        let child = try fx.file("~/Library/Caches/acl-delete-child/blob.bin", bytes: 100)
+        try applyACL("user:\(NSUserName()) deny delete_child", on: parent)
+        defer { clearACL(on: parent) }
+
+        let childBlock = service.blocker(for: child, within: caches, module: .cleanup)
+        #expect(childBlock != nil)
+        #expect(childBlock != .needsOwnerWrite)
+        #expect(service.blocker(for: child, within: caches, module: .cleanup, unlockingLocked: true) != nil)
+        #expect(service.blocker(for: child, within: caches, module: .cleanup, restoringAccess: true) != nil)
+        if case .failed(let reason) = childBlock {
+            #expect(reason.contains("owns it"))
+        } else {
+            Issue.record("A delete_child denial must keep the item out of the Trash")
+        }
+        let blockedChild = service.moveToTrash([TrashRequest(url: child, allowedRoot: caches)], module: .cleanup)
+        #expect(blockedChild.moved.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: child.path))
+
+        let item = try fx.file("~/Library/Caches/acl-delete-item.bin", bytes: 100)
+        try applyACL("user:\(NSUserName()) deny delete", on: item)
+        defer { clearACL(on: item) }
+        let itemBlock = service.blocker(for: item, within: caches, module: .cleanup)
+        #expect(itemBlock != nil)
+        #expect(service.blocker(for: item, within: caches, module: .cleanup, unlockingLocked: true) != nil)
+        let blockedItem = service.moveToTrash([TrashRequest(url: item, allowedRoot: caches)], module: .cleanup)
+        #expect(blockedItem.moved.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: item.path))
+
+        let allowed = try fx.file("~/Library/Caches/acl-delete-child/allowed.bin", bytes: 100)
+        try applyACL("user:\(NSUserName()) allow delete", on: allowed)
+        defer { clearACL(on: allowed) }
+        #expect(service.blocker(for: allowed, within: caches, module: .cleanup) == nil)
+        let moved = service.moveToTrash([TrashRequest(url: allowed, allowedRoot: caches)], module: .cleanup)
+        #expect(moved.failures.isEmpty && moved.moved.count == 1)
+        let undo = service.undo(batch: moved.batch)
+        #expect(undo.failures.isEmpty)
+    }
+
+    @Test func unlockPreviewStillReportsAnACLDenial() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let service = makeService(fx)
+        let caches = try fx.dir("~/Library/Caches")
+        let folder = try fx.dir("~/Library/Caches/acl-unlock")
+        let item = try fx.file("~/Library/Caches/acl-unlock/blob.bin", bytes: 100)
+        try denyWriteACL(on: folder)
+        defer { clearACL(on: folder) }
+
+        #expect(service.blocker(for: item, within: caches, module: .cleanup) != nil)
+        let unlockBlock = service.blocker(for: item, within: caches, module: .cleanup, unlockingLocked: true)
+        #expect(unlockBlock != nil)
+        #expect(unlockBlock != .needsAdministrator(helperCanHelp: false))
+        if case .failed(let reason) = unlockBlock {
+            #expect(reason.contains("owns it"))
+        } else {
+            Issue.record("Unlock and move must still report an access-control denial")
+        }
+    }
+
     @Test func ownedFolderMissingExecuteIsRestorable() throws {
         let fx = try Fixture(); defer { fx.remove() }
         let service = makeService(fx)
@@ -415,9 +478,13 @@ extension TrashCheckTests {
     }
 
     private func denyWriteACL(on url: URL) throws {
+        try applyACL("user:\(NSUserName()) deny write,delete,add_file,add_subdirectory,delete_child", on: url)
+    }
+
+    private func applyACL(_ entry: String, on url: URL) throws {
         let chmod = Process()
         chmod.executableURL = URL(fileURLWithPath: "/bin/chmod")
-        chmod.arguments = ["+a", "user:\(NSUserName()) deny write,delete,add_file,add_subdirectory,delete_child", url.path]
+        chmod.arguments = ["+a", entry, url.path]
         try chmod.run()
         chmod.waitUntilExit()
         #expect(chmod.terminationStatus == 0)

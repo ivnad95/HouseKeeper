@@ -149,6 +149,9 @@ public final class TrashService: Sendable {
             } else if Self.ownedButAccessDenied(location.path) {
                 throw .blocked(.failed(Self.ownedAccessDeniedReason))
             }
+        } else if Self.ownedButAccessDenied(location.path) {
+            // A delete-only ACL leaves write and search allowed, so `cannotMove` does not see it.
+            throw .blocked(.failed(Self.ownedAccessDeniedReason))
         }
         // Inspect first. Restore only the selected item and its folder when the tree cannot be walked yet, then
         // run the descendant guard. Nested permission changes happen only after that check passes.
@@ -393,8 +396,7 @@ public final class TrashService: Sendable {
     /// Validates descendants, then restores owner access or clears user locks on paths this account owns.
     private func prepareOwnedAccess(_ location: URL, allowedRoot: URL, restoreAccess: Bool,
                                     unlockLocked: Bool) throws(TrashError) {
-        if restoreAccess, Self.cannotMove(location.path), Self.ownedButAccessDenied(location.path),
-           !Self.ownerCanRestoreAccess(location.path) {
+        if Self.ownedButAccessDenied(location.path) {
             throw .blocked(.failed(Self.ownedAccessDeniedReason))
         }
         var inspectRestore: [(path: String, mode: mode_t)] = []
