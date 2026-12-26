@@ -189,8 +189,10 @@ extension TrashService {
         guard lstat(path, &info) == 0, stat(parent, &parentInfo) == 0 else { return false }
         let directory = (info.st_mode & S_IFMT) == S_IFDIR
         if ignoringUserLocks {
+            // Lock flags make `access` fail, so search is read from the mode bits on this path.
+            if !Self.modeAllowsSearch(parentInfo) { return true }
             if !Self.modeAllowsWrite(parentInfo) && !Self.aclGrantsDeletion(path, parent: parent) { return true }
-            if directory, !Self.modeAllowsWrite(info) { return true }
+            if directory, !Self.modeAllowsWrite(info) || !Self.modeAllowsSearch(info) { return true }
         } else {
             if access(parent, X_OK) != 0 { return true }
             if !Self.removalPermitted(path, parent: parent, parentInfo: parentInfo) { return true }
@@ -374,6 +376,22 @@ extension TrashService {
             }
         }
         return info.st_mode & S_IWOTH != 0
+    }
+
+    /// Whether this account's search permission would pass with the mode bits alone (lock flags ignored).
+    static func modeAllowsSearch(_ info: stat) -> Bool {
+        let uid = getuid()
+        if uid == 0 { return true }
+        if info.st_uid == uid { return info.st_mode & S_IXUSR != 0 }
+        let groupCount = getgroups(0, nil)
+        if info.st_gid == getgid() { return info.st_mode & S_IXGRP != 0 }
+        if groupCount > 0 {
+            var groups = [gid_t](repeating: 0, count: Int(groupCount))
+            if getgroups(Int32(groupCount), &groups) > 0, groups.contains(info.st_gid) {
+                return info.st_mode & S_IXGRP != 0
+            }
+        }
+        return info.st_mode & S_IXOTH != 0
     }
 
     /// Plain words for a failed `trashItem`, when the pre-check saw nothing.

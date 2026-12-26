@@ -499,6 +499,7 @@ extension TrashCheckTests {
         defer { chmod(folder.path, 0o755) }
 
         #expect(service.blocker(for: folder, within: caches, module: .cleanup) == .needsOwnerWrite)
+        #expect(service.blocker(for: folder, within: caches, module: .cleanup, unlockingLocked: true) == .needsOwnerWrite)
         #expect(service.blocker(for: folder, within: caches, module: .cleanup, restoringAccess: true) == nil)
         let moved = service.moveToTrash([TrashRequest(url: folder, allowedRoot: caches)], module: .cleanup,
                                         restoreAccess: true)
