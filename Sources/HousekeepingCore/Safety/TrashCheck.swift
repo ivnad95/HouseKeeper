@@ -97,6 +97,10 @@ extension TrashService {
         if Self.ownedButAccessDenied(location.path) {
             return .failed(Self.ownedAccessDeniedReason)
         }
+        // Undo puts the item back by adding its name again. A create denial can leave a Trash move unrestorable.
+        if Self.undoBlockedByACL(location.path) {
+            return .failed(Self.undoBlockedReason)
+        }
         if checkDescendants {
             // A restore the user already confirmed is applied at move time, then descendants are checked again.
             // The read-only pre-check cannot walk a folder that still has no owner read bit.
@@ -172,22 +176,42 @@ extension TrashService {
         return walk(path, depth: 0)
     }
 
-    /// Certain failures only: the folder isn't writable; a folder can't be moved without write access to itself (its
-    /// ".." entry changes); or the folder is sticky and someone else owns both it and the item.
-    /// With `ignoringUserLocks`, the access checks use the mode bits instead, because the lock flags a forced move
-    /// clears first make `access` fail.
+    /// Certain failures only: the folder can't be searched; deletion is refused by mode bits or an access-control
+    /// entry; a folder can't be moved without write access to itself (its ".." entry changes); or the folder is
+    /// sticky and someone else owns both it and the item.
+    /// `access(W_OK)` is not used for the removal check: on macOS it follows `add_file`, and denying file creation
+    /// still leaves a Trash move able to proceed when deletion is allowed.
+    /// With `ignoringUserLocks`, search uses the mode bits, because the lock flags a forced move clears first make
+    /// `access` fail.
     static func cannotMove(_ path: String, ignoringUserLocks: Bool = false) -> Bool {
         var info = stat(), parentInfo = stat()
         let parent = (path as NSString).deletingLastPathComponent
         guard lstat(path, &info) == 0, stat(parent, &parentInfo) == 0 else { return false }
+        let directory = (info.st_mode & S_IFMT) == S_IFDIR
         if ignoringUserLocks {
-            if !Self.modeAllowsWrite(parentInfo) { return true }
-            if (info.st_mode & S_IFMT) == S_IFDIR, !Self.modeAllowsWrite(info) { return true }
+            if !Self.modeAllowsWrite(parentInfo) && !Self.aclGrantsDeletion(path, parent: parent) { return true }
+            if directory, !Self.modeAllowsWrite(info) { return true }
         } else {
-            if access(parent, W_OK | X_OK) != 0 { return true }
-            if (info.st_mode & S_IFMT) == S_IFDIR, access(path, W_OK | X_OK) != 0 { return true }
+            if access(parent, X_OK) != 0 { return true }
+            if !Self.removalPermitted(path, parent: parent, parentInfo: parentInfo) { return true }
+            if directory, !Self.modeAllowsWrite(info) || access(path, X_OK) != 0 { return true }
         }
+        if Self.aclBlocksRemoval(path) { return true }
         return parentInfo.st_mode & S_ISVTX != 0 && info.st_uid != getuid() && parentInfo.st_uid != getuid()
+    }
+
+    /// True when the item can leave its folder: the item allows delete, or the folder allows delete_child, or
+    /// POSIX write on the folder still grants removal and no access-control entry denies it.
+    static func removalPermitted(_ path: String, parent: String, parentInfo: stat) -> Bool {
+        if aclBlocksRemoval(path) { return false }
+        if aclGrantsDeletion(path, parent: parent) { return true }
+        return modeAllowsWrite(parentInfo)
+    }
+
+    /// True when an access-control entry explicitly allows the delete that a Trash move needs.
+    static func aclGrantsDeletion(_ path: String, parent: String) -> Bool {
+        if aclDecides(path, ACL_DELETE) == true { return true }
+        return aclDecides(path, ACL_DELETE) != false && aclDecides(parent, ACL_DELETE_CHILD) == true
     }
 
     /// True when this account owns every path whose missing write bit is blocking the move, so restoring owner
@@ -229,22 +253,21 @@ extension TrashService {
         // Missing owner execute is restored by chmod, so it is not an ACL denial.
         if ownsParent, parentInfo.st_mode & S_IXUSR == 0 { return false }
         if ownsItem, (info.st_mode & S_IFMT) == S_IFDIR, info.st_mode & S_IXUSR == 0 { return false }
-        if access(parent, W_OK | X_OK) != 0, modeAllowsWrite(parentInfo), ownsParent { return true }
-        if (info.st_mode & S_IFMT) == S_IFDIR, access(path, W_OK | X_OK) != 0, modeAllowsWrite(info), ownsItem {
+        if cannotMove(path), modeAllowsWrite(parentInfo),
+           (info.st_mode & S_IFMT) != S_IFDIR || modeAllowsWrite(info) {
             return true
         }
         return false
     }
 
     /// True when an access-control entry would still prevent moving `path` after owner mode bits are restored.
-    /// macOS lets a move proceed when the item allows delete, or when the folder allows delete_child and the item
-    /// does not deny delete. `access(W_OK)` does not report a delete denial.
+    /// A create-file denial is not enough: macOS can still move the item when deletion is allowed.
+    /// Search on the folder, delete on the item, and delete_child on the folder are the rights a move needs.
     static func aclBlocksRemoval(_ path: String) -> Bool {
         var info = stat()
         guard lstat(path, &info) == 0 else { return false }
         let parent = (path as NSString).deletingLastPathComponent
-        if restoreCannotFixAccess(parent) { return true }
-        if (info.st_mode & S_IFMT) == S_IFDIR, restoreCannotFixAccess(path) { return true }
+        if aclDecides(parent, ACL_SEARCH) == false { return true }
         let itemDelete = aclDecides(path, ACL_DELETE)
         if itemDelete == false { return true }
         if aclDecides(parent, ACL_DELETE_CHILD) == false, itemDelete != true { return true }
@@ -261,6 +284,21 @@ extension TrashService {
 
     static let ownedAccessDeniedReason =
         "This account owns it, but access is still denied. Restoring write permission won't move it."
+
+    static let undoBlockedReason =
+        "Undo couldn't put it back, so it wasn't moved."
+
+    /// True when the folder's access-control list would stop Undo from putting `path` back.
+    /// A file needs add_file; a folder needs add_subdirectory. Denying one of those does not always block the move.
+    static func undoBlockedByACL(_ path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        let parent = (path as NSString).deletingLastPathComponent
+        if (info.st_mode & S_IFMT) == S_IFDIR {
+            return aclDecides(parent, ACL_ADD_SUBDIRECTORY) == false
+        }
+        return aclDecides(parent, ACL_ADD_FILE) == false
+    }
 
     /// True when restoring owner mode bits would still leave write or search denied.
     /// A missing execute bit alone is restorable; an access-control denial is not.

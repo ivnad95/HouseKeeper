@@ -440,6 +440,36 @@ extension TrashCheckTests {
         #expect(undo.failures.isEmpty)
     }
 
+    @Test func addFileDenialIsHeldBackOnlyWhenUndoCannotRestore() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let service = makeService(fx)
+        let caches = try fx.dir("~/Library/Caches")
+        let parent = try fx.dir("~/Library/Caches/acl-add-file")
+        let child = try fx.file("~/Library/Caches/acl-add-file/blob.bin", bytes: 100)
+        try applyACL("user:\(NSUserName()) deny add_file", on: parent)
+        defer { clearACL(on: parent) }
+
+        // The kernel can move the file, but Undo puts it back by adding the name again.
+        #expect(!TrashService.aclBlocksRemoval(child.path))
+        #expect(TrashService.undoBlockedByACL(child.path))
+        let block = service.blocker(for: child, within: caches, module: .cleanup)
+        #expect(block != .failed(TrashService.ownedAccessDeniedReason))
+        #expect(block == .failed(TrashService.undoBlockedReason))
+        let moved = service.moveToTrash([TrashRequest(url: child, allowedRoot: caches)], module: .cleanup)
+        #expect(moved.moved.isEmpty)
+        #expect(moved.failures.first?.block == .failed(TrashService.undoBlockedReason))
+        #expect(FileManager.default.fileExists(atPath: child.path))
+
+        let folder = try fx.dir("~/Library/Caches/acl-add-file/folder")
+        #expect(!TrashService.aclBlocksRemoval(folder.path))
+        #expect(!TrashService.undoBlockedByACL(folder.path))
+        #expect(service.blocker(for: folder, within: caches, module: .cleanup) == nil)
+        let movedFolder = service.moveToTrash([TrashRequest(url: folder, allowedRoot: caches)], module: .cleanup)
+        #expect(movedFolder.failures.isEmpty && movedFolder.moved.count == 1)
+        let undo = service.undo(batch: movedFolder.batch)
+        #expect(undo.failures.isEmpty && undo.restored.count == 1)
+    }
+
     @Test func unlockPreviewStillReportsAnACLDenial() throws {
         let fx = try Fixture(); defer { fx.remove() }
         let service = makeService(fx)

@@ -153,6 +153,9 @@ public final class TrashService: Sendable {
             // A delete-only ACL leaves write and search allowed, so `cannotMove` does not see it.
             throw .blocked(.failed(Self.ownedAccessDeniedReason))
         }
+        if Self.undoBlockedByACL(location.path) {
+            throw .blocked(.failed(Self.undoBlockedReason))
+        }
         // Inspect first. Restore only the selected item and its folder when the tree cannot be walked yet, then
         // run the descendant guard. Nested permission changes happen only after that check passes.
         var inspectRestore: [(path: String, mode: mode_t)] = []
