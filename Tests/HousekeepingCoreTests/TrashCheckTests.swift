@@ -490,6 +490,43 @@ extension TrashCheckTests {
         }
     }
 
+    @Test func aclGrantedSearchDoesNotRequireRestore() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let service = makeService(fx)
+        let caches = try fx.dir("~/Library/Caches")
+        let parent = try fx.dir("~/Library/Caches/acl-search")
+        let child = try fx.file("~/Library/Caches/acl-search/blob.bin", bytes: 100)
+        try applyACL("user:\(NSUserName()) allow search,list,read", on: parent)
+        #expect(chmod(parent.path, 0o644) == 0)
+        defer {
+            chmod(parent.path, 0o755)
+            clearACL(on: parent)
+        }
+
+        #expect(service.blocker(for: child, within: caches, module: .cleanup) == nil)
+        #expect(service.blocker(for: child, within: caches, module: .cleanup, unlockingLocked: true) == nil)
+        #expect(service.blocker(for: child, within: caches, module: .cleanup, restoringAccess: true) == nil)
+        let moved = service.moveToTrash([TrashRequest(url: child, allowedRoot: caches)], module: .cleanup,
+                                        unlockLocked: true)
+        #expect(moved.failures.isEmpty && moved.moved.count == 1)
+        let undo = service.undo(batch: moved.batch)
+        #expect(undo.failures.isEmpty && undo.restored.count == 1)
+
+        let folder = try fx.dir("~/Library/Caches/acl-search-folder")
+        try applyACL("user:\(NSUserName()) allow search,list,read", on: folder)
+        #expect(chmod(folder.path, 0o644) == 0)
+        defer {
+            chmod(folder.path, 0o755)
+            clearACL(on: folder)
+        }
+        #expect(service.blocker(for: folder, within: caches, module: .cleanup, unlockingLocked: true) == nil)
+        let movedFolder = service.moveToTrash([TrashRequest(url: folder, allowedRoot: caches)], module: .cleanup,
+                                              unlockLocked: true)
+        #expect(movedFolder.failures.isEmpty && movedFolder.moved.count == 1)
+        let folderUndo = service.undo(batch: movedFolder.batch)
+        #expect(folderUndo.failures.isEmpty)
+    }
+
     @Test func ownedFolderMissingExecuteIsRestorable() throws {
         let fx = try Fixture(); defer { fx.remove() }
         let service = makeService(fx)

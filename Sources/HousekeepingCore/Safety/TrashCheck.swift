@@ -189,10 +189,10 @@ extension TrashService {
         guard lstat(path, &info) == 0, stat(parent, &parentInfo) == 0 else { return false }
         let directory = (info.st_mode & S_IFMT) == S_IFDIR
         if ignoringUserLocks {
-            // Lock flags make `access` fail, so search is read from the mode bits on this path.
-            if !Self.modeAllowsSearch(parentInfo) { return true }
+            // Lock flags make `access` fail, so search is read from the mode bits and any access-control entry.
+            if !Self.searchPermitted(parent, parentInfo) { return true }
             if !Self.modeAllowsWrite(parentInfo) && !Self.aclGrantsDeletion(path, parent: parent) { return true }
-            if directory, !Self.modeAllowsWrite(info) || !Self.modeAllowsSearch(info) { return true }
+            if directory, !Self.modeAllowsWrite(info) || !Self.searchPermitted(path, info) { return true }
         } else {
             if access(parent, X_OK) != 0 { return true }
             if !Self.removalPermitted(path, parent: parent, parentInfo: parentInfo) { return true }
@@ -208,6 +208,16 @@ extension TrashService {
         if aclBlocksRemoval(path) { return false }
         if aclGrantsDeletion(path, parent: parent) { return true }
         return modeAllowsWrite(parentInfo)
+    }
+
+    /// True when this account can search `path`. An access-control allow can grant search even when the owner
+    /// execute bit is off, and an access-control deny still wins over the mode bits.
+    static func searchPermitted(_ path: String, _ info: stat) -> Bool {
+        switch aclDecides(path, ACL_SEARCH) {
+        case false: return false
+        case true: return true
+        case nil: return modeAllowsSearch(info)
+        }
     }
 
     /// True when an access-control entry explicitly allows the delete that a Trash move needs.
