@@ -5,6 +5,50 @@ struct ActingView: View {
     let flow: ModuleFlow
 
     var body: some View {
+        if flow.usesScanExperience {
+            ScrollView {
+                VStack(spacing: Metrics.section) {
+                    StatusDisc(symbol: "trash", tint: Palette.amber)
+                    Text("Moving to the \(TrashWording.name)…")
+                        .font(TypeScale.title)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Each item is checked again before it moves. You can undo the move afterwards.")
+                        .font(TypeScale.body)
+                        .foregroundStyle(Palette.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: Metrics.control) {
+                        Text("\(flow.actDone) of \(flow.actTotal) processed")
+                            .font(TypeScale.bodyStrong)
+                            .monospacedDigit()
+                        GlassProgressBar(fraction: Double(flow.actDone) / Double(max(flow.actTotal, 1)), step: flow.actDone)
+                            .accessibilityLabel("Moving progress")
+                            .accessibilityValue("\(flow.actDone) of \(flow.actTotal)")
+                        if !flow.actCurrent.isEmpty {
+                            Text(flow.actCurrent)
+                                .font(TypeScale.caption.monospaced())
+                                .foregroundStyle(Palette.secondary)
+                                .lineLimit(2)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    .padding(Metrics.section)
+                    .insetSurface()
+                }
+                .padding(Metrics.block)
+                .frame(maxWidth: 560)
+                .glassSurface(cornerRadius: Metrics.cardRadius)
+                .padding(Metrics.page)
+                .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center)
+        } else {
+            standardActing
+        }
+    }
+
+    private var standardActing: some View {
         VStack(spacing: 0) {
             Spacer()
             StatusDisc(symbol: "trash", tint: Palette.amber)
@@ -102,26 +146,15 @@ struct SummaryView: View {
         .disabled(flow.undoing)
     }
 
-    /// Why the figure above may be bigger than the space you get back.
-    private func receiptNote(_ receipt: CleanupReceipt) -> String {
-        var parts: [String] = []
-        if receipt.notMovedCount > 0 {
-            parts.append("\(Format.items(receipt.notMovedCount)) (\(Format.bytes(receipt.notMovedBytes))) of the \(Format.items(receipt.selectedCount)) you selected stayed where they were; see below for why.")
-        }
-        if receipt.sharedBytes > 0 {
-            parts.append("About \(Format.bytes(receipt.sharedBytes)) is shared with clones or other links, so emptying the \(TrashWording.name) should free roughly \(Format.bytes(receipt.estimatedReclaimBytes)).")
-        }
-        return parts.joined(separator: " ")
-    }
-
     private func receiptDetails(_ outcome: TrashOutcome) -> some View {
         let succeeded = !outcome.moved.isEmpty
         let complete = succeeded && outcome.failures.isEmpty && outcome.persistenceWarning == nil
+            && (flow.receipt?.notMovedCount ?? 0) == 0 && !outcome.wasStopped
         return VStack(spacing: 0) {
             IconTile(symbol: complete ? "checkmark" : "exclamationmark", accent: complete ? Palette.mint : Palette.warning, size: 64)
             Group {
                 if succeeded {
-                    CountingBytes(bytes: outcome.bytesFreed, prefix: "Moved ", suffix: " to the \(TrashWording.name)")
+                    CountingBytes(bytes: flow.receipt?.movedBytes ?? outcome.bytesFreed, prefix: "Moved ", suffix: " to the \(TrashWording.name)")
                 } else {
                     Text("Nothing was moved")
                 }
@@ -130,7 +163,7 @@ struct SummaryView: View {
             .accessibilityAddTraits(.isHeader)
             .padding(.top, Metrics.stateTop)
             Text(succeeded
-                 ? "\(Format.items(outcome.moved.count)). Empty the \(TrashWording.name) in Finder to get the space back, or put everything back with Undo."
+                 ? ResultWording.movedDetail(count: outcome.moved.count)
                  : ResultWording.nothingMovedDetail(failed: outcome.failures.count))
                 .font(TypeScale.subtitle)
                 .foregroundStyle(Palette.secondary)
@@ -138,13 +171,15 @@ struct SummaryView: View {
                 .frame(maxWidth: 500)
                 .padding(.top, Metrics.compact)
             if succeeded { TrashFreeNote().padding(.top, Metrics.control) } // M14D: the new Trash total
-            if succeeded, let receipt = flow.receipt, receipt.fellShort {
-                Text(receiptNote(receipt))
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 460)
+            if let receipt = flow.receipt {
+                CleanupReceiptView(receipt: receipt)
                     .padding(.top, Metrics.gap)
+            }
+            if outcome.wasStopped {
+                Text("The move stopped before every selected item was processed.")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.warning)
+                    .padding(.top, Metrics.compact)
             }
             if let warning = outcome.persistenceWarning {
                 Banner(symbol: "exclamationmark.triangle", text: warning, tint: Palette.warning)
@@ -155,6 +190,7 @@ struct SummaryView: View {
                 extra.padding(.top, Metrics.gap)
             }
         }
+        .modifier(ScanReceiptSurface(enabled: flow.usesScanExperience))
     }
 
     @ViewBuilder private func undone(_ undo: UndoOutcome) -> some View {
@@ -355,5 +391,20 @@ struct GlassProgressBar: View {
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue("\(Int(fraction * 100)) percent")
+    }
+}
+
+private struct ScanReceiptSurface: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content
+                .padding(Metrics.block)
+                .frame(maxWidth: 680)
+                .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .rest)
+        } else {
+            content
+        }
     }
 }

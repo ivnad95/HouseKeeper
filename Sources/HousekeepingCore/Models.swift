@@ -82,6 +82,12 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public var project: String?
     /// WP4: short explanation of how the dependency or build artifact is recreated after removal.
     public var rebuildHint: String? = nil
+    /// Why the item was in use when scanned: its owner app was open or its project was being worked on.
+    public var scanActivity: String? = nil
+    /// A more cautious tier from another module that found the same item.
+    var mergedCleaningTier: CleaningTier? = nil
+    /// Why the project or item was considered active when scanned.
+    public var activityReason: String? = nil
 
     public init(
         url: URL, allowedRoot: URL, title: String? = nil, detail: String? = nil,
@@ -102,7 +108,7 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         self.lastUsed = lastUsed
         self.isDirectory = isDirectory
         self.canTrash = canTrash
-        self.selected = canTrash && risk == .safe
+        self.selected = canTrash && risk == .safe && !CleaningTierCatalog.isAdvanced(category)
     }
 }
 
@@ -117,6 +123,8 @@ public struct CategoryResult: Identifiable, Sendable {
     public var note: String?
     /// M18: a placeholder in a partial result; the category is still being measured.
     public var isMeasuring = false
+    /// The scan stopped before this category finished; none of its items are offered.
+    public var wasInterrupted = false
 
     public var totalSize: Int64 { items.reduce(0) { $0 + $1.allocatedSize } }
 
@@ -314,6 +322,8 @@ public final class ScanProgress: @unchecked Sendable {
     private var cancelled = false
     private var partialResult: ModuleResult?
     private var partialVersion = 0
+    private var categoryStates: [ScanCategoryStatus] = []
+    private var categoryVersion = 0
 
     public init() {}
 
@@ -329,13 +339,58 @@ public final class ScanProgress: @unchecked Sendable {
         }
     }
 
+    /// Live category labels, published from the start of a Cleanup scan. Separate from `partial`, which opens results.
+    public var categoryStatusVersion: Int { lock.withLock { categoryVersion } }
+    public var categoryStatuses: [ScanCategoryStatus] { lock.withLock { categoryStates } }
+
+    func beginCategories(_ infos: [CategoryInfo]) {
+        lock.withLock {
+            categoryStates = infos.map { ScanCategoryStatus(info: $0) }
+            categoryVersion += 1
+        }
+    }
+
+    func startCategory(_ id: String) {
+        lock.withLock {
+            guard let index = categoryStates.firstIndex(where: { $0.id == id }) else { return }
+            categoryStates[index].state = cancelled ? .cancelled : .scanning
+            categoryVersion += 1
+        }
+    }
+
+    func finishCategory(_ result: CategoryResult) {
+        lock.withLock {
+            guard let index = categoryStates.firstIndex(where: { $0.id == result.id }) else { return }
+            if result.wasInterrupted {
+                categoryStates[index].state = .cancelled
+                categoryStates[index].itemCount = 0
+                categoryStates[index].bytes = 0
+            } else {
+                categoryStates[index].state = .finished
+                categoryStates[index].itemCount = result.items.count
+                categoryStates[index].bytes = result.totalSize
+                categoryStates[index].needsPermission = result.needsPermission != nil
+            }
+            categoryVersion += 1
+        }
+    }
+
     public var currentPath: String { lock.withLock { path } }
     public var itemsVisited: Int { lock.withLock { visited } }
     public var isCancelled: Bool { lock.withLock { cancelled } }
 
     public func cancel() {
         BenchSignposts.event("scan.cancel")
-        lock.withLock { cancelled = true }
+        lock.withLock {
+            cancelled = true
+            var changed = false
+            for index in categoryStates.indices
+            where categoryStates[index].state == .waiting || categoryStates[index].state == .scanning {
+                categoryStates[index].state = .cancelled
+                changed = true
+            }
+            if changed { categoryVersion += 1 }
+        }
     }
 
     public func record(path newPath: String, items: Int) {

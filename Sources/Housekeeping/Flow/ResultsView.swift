@@ -20,7 +20,22 @@ struct ResultsView: View {
             result.categories(in: group).contains { !$0.items.isEmpty || $0.needsPermission != nil || $0.isMeasuring }
         }
         Group {
-            if result.allItems.isEmpty && !needsFDA && !result.isPartial { // zero-byte leftovers still count (M22 D13)
+            if flow.usesScanExperience && result.allItems.isEmpty && !needsFDA && !result.isPartial {
+                ScrollView {
+                    VStack(spacing: Metrics.gap) {
+                        ScanNotices(flow: flow, result: result)
+                        StatePanel(symbol: result.wasCancelled ? "stop.circle" : "checkmark.seal",
+                                   tint: result.wasCancelled ? Palette.warning : Palette.mint,
+                                   title: result.wasCancelled ? "No completed items to review" : "Nothing to review in this scan",
+                                   message: result.wasCancelled
+                                       ? "The completed categories contain no items. Scan again to check every category."
+                                       : "No items matched in the folders this scan could read. Some locations need Full Disk Access.",
+                                   layout: .panel)
+                    }
+                    .padding(Metrics.page)
+                    .frame(maxWidth: .infinity)
+                }
+            } else if result.allItems.isEmpty && !needsFDA && !result.isPartial { // zero-byte leftovers still count (M22 D13)
                 EmptyStateView(symbol: "checkmark.seal", tint: Palette.mint, title: "Nothing to review in this scan",
                                message: "An empty result can be a good result: no items matched in the folders this scan could read. Some locations need Full Disk Access, and other categories only appear after a deeper scan.")
             } else {
@@ -28,7 +43,16 @@ struct ResultsView: View {
                     ScrollView {
                         VStack(spacing: Metrics.gap) {
                             if needsFDA { PermissionBanner() }
-                            if !result.allItems.isEmpty {
+                            if flow.usesScanExperience {
+                                ScanNotices(flow: flow, result: result)
+                                if !result.allItems.isEmpty {
+                                    reclaimSummary(result)
+                                    ScanClassificationSummary(flow: flow)
+                                }
+                            }
+                            if flow.usesScanExperience && !result.allItems.isEmpty {
+                                groupList(result, groups: nonEmptyGroups, proxy: proxy)
+                            } else if !result.allItems.isEmpty {
                                 ViewThatFits(in: .horizontal) {
                                     HStack(alignment: .top, spacing: Metrics.gap) {
                                         OpticalResultSummary(total: result.totalSize, selected: flow.selectedMovableSize,
@@ -65,6 +89,72 @@ struct ResultsView: View {
         .focusedSceneValue(\.trashCommand, ScreenCommand(title: "Move Selected to \(TrashWording.name)", enabled: flow.selectedCount > 0) {
             flow.requestTrash(flow.selectedItems)
         })
+    }
+
+    private func reclaimSummary(_ result: ModuleResult) -> some View {
+        let estimate = CleanupEstimate(items: flow.selectedItems)
+        return VStack(alignment: .leading, spacing: Metrics.compact) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: Metrics.section) {
+                    reclaimMetric("Found", value: Format.bytes(result.totalSize),
+                                  detail: Format.items(result.allItems.count), tint: Palette.textPrimary)
+                    reclaimMetric("Estimated movable", value: Format.bytes(flow.selectedMovableSize),
+                                  detail: "\(Format.items(flow.selectedMovableCount)) selected", tint: Palette.freeAction)
+                    if flow.readiness.heldCount > 0 {
+                        reclaimMetric("Held in place", value: Format.bytes(flow.readiness.heldSize),
+                                      detail: "\(Format.items(flow.readiness.heldCount)) selected", tint: Palette.warning)
+                    }
+                    recommendedButton
+                }
+                VStack(alignment: .leading, spacing: Metrics.inner) {
+                    reclaimMetric("Found", value: Format.bytes(result.totalSize),
+                                  detail: Format.items(result.allItems.count), tint: Palette.textPrimary)
+                    reclaimMetric("Estimated movable", value: Format.bytes(flow.selectedMovableSize),
+                                  detail: "\(Format.items(flow.selectedMovableCount)) selected", tint: Palette.freeAction)
+                    if flow.readiness.heldCount > 0 {
+                        reclaimMetric("Held in place", value: Format.bytes(flow.readiness.heldSize),
+                                      detail: "\(Format.items(flow.readiness.heldCount)) selected", tint: Palette.warning)
+                    }
+                    recommendedButton
+                }
+            }
+            reclaimExplanation(estimate)
+        }
+        .padding(Metrics.section)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(cornerRadius: Metrics.panelRadius, tint: ModuleStyle.of(.cleanup).accent.opacity(0.10))
+    }
+
+    private func reclaimMetric(_ title: String, value: String, detail: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.pair) {
+            Text(title).font(TypeScale.captionStrong).foregroundStyle(Palette.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.compact) {
+                Text(value).font(TypeScale.statValue).monospacedDigit().foregroundStyle(tint)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Text(detail).font(TypeScale.caption).foregroundStyle(Palette.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func reclaimExplanation(_ estimate: CleanupEstimate) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
+            Text("Moving items to the \(TrashWording.name) doesn't free space until you empty it.")
+            if estimate.sharedBytes > 0 {
+                Label("Up to \(Format.bytes(estimate.sharedBytes)) of the selection is shared with other files.",
+                      systemImage: "link")
+            }
+        }
+        .font(TypeScale.caption)
+        .foregroundStyle(Palette.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var recommendedButton: some View {
+        Button("Select Recommended") { flow.selectRecommended() }
+            .buttonStyle(SecondaryButtonStyle(compact: true))
+            .accessibilityHint("Replaces the current selection with recommended items.")
     }
 
     private func groupList(_ result: ModuleResult, groups: [CategoryGroup], proxy: ScrollViewProxy) -> some View {
@@ -113,12 +203,19 @@ struct ResultsView: View {
     private func header(_ result: ModuleResult) -> some View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         let held = flow.readiness.heldCount
-        let subtitle = "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
+        let subtitle = flow.usesScanExperience && result.allItems.isEmpty
+            ? "No items were found in the completed checks."
+            : "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
             + (held > 0 ? " · \(Format.items(held)) selected won't move as is" : "")
             + " · the rest is listed for your review"
         return PageHeader(subtitle: subtitle,
                           accent: style.accent, eyebrow: (style.symbol, style.title)) {
-            if result.allItems.isEmpty {
+            if flow.usesScanExperience {
+                Text(result.wasCancelled ? "Partial scan results" : result.isPartial ? "Scanning for files" :
+                     result.allItems.isEmpty ? "Nothing found" : "Scan results")
+                    .font(TypeScale.display).tracking(-0.5)
+                    .accessibilityAddTraits(.isHeader)
+            } else if result.allItems.isEmpty {
                 Text("Nothing found").font(TypeScale.display)
             } else {
                 Text("Scan Results").font(TypeScale.display).tracking(-0.5)
@@ -126,6 +223,7 @@ struct ResultsView: View {
         } actions: {
             Button("Review All") { flow.review() }
                 .buttonStyle(SecondaryButtonStyle())
+                .disabled(flow.usesScanExperience && result.allItems.isEmpty)
             Text("\(Format.bytes(result.totalSize)) found")
                 .font(TypeScale.bodyStrong).monospacedDigit().foregroundStyle(Palette.secondary)
         }
@@ -138,6 +236,8 @@ struct ResultsView: View {
             HStack(spacing: 0) {
                 if result.isPartial {
                     Text("Still measuring large folders").workingText()
+                } else if flow.usesScanExperience && result.wasCancelled {
+                    Text("Scan stopped")
                 } else {
                     Text("Scanned in \(duration)")
                 }
@@ -145,7 +245,7 @@ struct ResultsView: View {
             }
             .accessibilityElement(children: .combine)
             .font(TypeScale.caption)
-            .foregroundStyle(Palette.tertiary)
+            .foregroundStyle(flow.usesScanExperience ? Palette.secondary : Palette.tertiary)
             Spacer()
             ReplaceScanButton(title: "Scan Again", symbol: "arrow.clockwise",
                               needsConfirmation: !result.allItems.isEmpty) { flow.startScan() }
@@ -159,7 +259,7 @@ struct ResultsView: View {
                       : "Review Selected", systemImage: "trash")
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(flow.selectedCount == 0)
+            .disabled(flow.selectedCount == 0 || flow.stoppingScan)
             .accessibilityHint("Opens confirmation before moving files to the \(TrashWording.name)")
         }
         .padding(.horizontal, Metrics.page)
@@ -170,6 +270,7 @@ struct ResultsView: View {
 /// One group: total, what it is, one chip, and one action (Clean what's preselected, or Review). Clicking the card
 /// opens its review; clicking a segment in `SegmentedResultBar` or the disclosure pill expands categories inline.
 private struct GroupCard: View {
+    @Environment(\.reduceMotionEffective) private var reduceMotion
     let flow: ModuleFlow
     let group: CategoryGroup
     let categories: [CategoryResult]
@@ -185,31 +286,49 @@ private struct GroupCard: View {
         let visibleCategories = categories.filter { !$0.items.isEmpty || $0.needsPermission != nil || $0.isMeasuring }
 
         return VStack(alignment: .leading, spacing: Metrics.inset) {
-            Button {
-                flow.review(group: group)
-            } label: {
-                HStack(spacing: Metrics.control) {
-                    Image(systemName: selected.isEmpty ? "square" :
-                          selected.count == items.count ? "checkmark.square.fill" : "minus.square.fill")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(selected.isEmpty ? Palette.secondary : Palette.freeAction)
-                        .accessibilityHidden(true)
-                    IconTile(symbol: group.symbol, accent: accent, size: 36, prominent: true)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(group.title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
-                        Text(group.summary).font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                            .lineLimit(2)
+            HStack(alignment: .center, spacing: Metrics.control) {
+                if flow.usesScanExperience {
+                    TriCheckbox(state: flow.state(of: items), enabled: items.contains(where: \.canTrash),
+                                label: "Select all in \(group.title)") {
+                        flow.toggleAll(items)
                     }
-                    Spacer(minLength: Metrics.inset)
-                    Text(Format.bytes(total)).font(TypeScale.bodyStrong).monospacedDigit()
-                        .fixedSize()
-                    Image(systemName: "chevron.right").foregroundStyle(Palette.secondary)
                 }
-                .contentShape(Rectangle())
+                Button {
+                    flow.review(group: group)
+                } label: {
+                    HStack(spacing: Metrics.control) {
+                        if !flow.usesScanExperience {
+                            Image(systemName: selected.isEmpty ? "square" :
+                                  selected.count == items.count ? "checkmark.square.fill" : "minus.square.fill")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(selected.isEmpty ? Palette.secondary : Palette.freeAction)
+                                .accessibilityHidden(true)
+                        }
+                        IconTile(symbol: group.symbol, accent: accent, size: 36, prominent: true)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group.title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
+                            Text(group.summary).font(TypeScale.caption).foregroundStyle(Palette.secondary)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: Metrics.inset)
+                        VStack(alignment: .trailing, spacing: Metrics.pair) {
+                            Text(Format.bytes(total)).font(TypeScale.bodyStrong).monospacedDigit()
+                                .fixedSize()
+                            if flow.usesScanExperience {
+                                Text("\(selected.count) selected")
+                                    .font(TypeScale.caption).monospacedDigit()
+                                    .foregroundStyle(Palette.secondary)
+                            }
+                        }
+                        Image(systemName: "chevron.right").foregroundStyle(Palette.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Review \(group.title), \(Format.bytes(total)), \(selected.count) selected")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Review \(group.title), \(Format.bytes(total)), \(selected.count) selected")
             HStack(spacing: Metrics.inset) {
                 chip(items: items, selected: selected)
                 if !visibleCategories.isEmpty {
@@ -222,10 +341,12 @@ private struct GroupCard: View {
                             .foregroundStyle(isExpanded ? Palette.cream : Palette.secondary)
                             .padding(.horizontal, 9)
                             .padding(.vertical, Metrics.tight)
+                            .frame(minHeight: flow.usesScanExperience ? Metrics.minimumTarget : nil)
                             .background(Capsule().fill(isExpanded ? Palette.pool.opacity(0.20) : Palette.cream.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isExpanded ? "Collapse \(group.title) categories" : "Expand \(group.title) categories")
+                    .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
                 }
                 Spacer(minLength: 0)
                 if !selected.isEmpty {
@@ -244,7 +365,7 @@ private struct GroupCard: View {
                 }
                 .padding(Metrics.compact)
                 .insetSurface(cornerRadius: Metrics.panelRowRadius)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(flow.usesScanExperience && reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.horizontal, isFocused ? Metrics.compact : 0)
@@ -266,6 +387,11 @@ private struct GroupCard: View {
         let actionable = flow.hasActionable(category)
         return HStack(spacing: Metrics.compact) {
             if actionable {
+                if flow.usesScanExperience {
+                    TriCheckbox(state: catState, enabled: true, label: category.info.title) {
+                        flow.toggleAll(category.items)
+                    }
+                } else {
                 Button {
                     flow.toggleAll(category.items)
                 } label: {
@@ -276,6 +402,7 @@ private struct GroupCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Toggle \(category.info.title)")
+                }
             } else {
                 Image(systemName: "eye")
                     .font(.system(size: 12))
@@ -294,7 +421,7 @@ private struct GroupCard: View {
                     Text(category.info.title)
                         .font(TypeScale.captionStrong)
                         .foregroundStyle(Palette.cream)
-                        .lineLimit(1)
+                        .lineLimit(flow.usesScanExperience ? 2 : 1)
                     if let need = category.needsPermission {
                         StatusChip(need: need)
                     } else if category.isMeasuring {
@@ -305,7 +432,7 @@ private struct GroupCard: View {
                             .foregroundStyle(Palette.tertiary)
                     }
                     Spacer(minLength: 4)
-                    Text(Format.bytes(category.totalSize))
+                    Text(flow.usesScanExperience && category.isMeasuring ? "—" : Format.bytes(category.totalSize))
                         .font(TypeScale.captionStrong)
                         .monospacedDigit()
                         .foregroundStyle(Palette.cream)
@@ -317,9 +444,17 @@ private struct GroupCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Review \(category.info.title), \(Format.bytes(category.totalSize))")
+            .accessibilityValue(flow.usesScanExperience ? categoryAccessibility(category) : "")
         }
         .padding(.horizontal, Metrics.compact)
         .padding(.vertical, 5)
+    }
+
+    private func categoryAccessibility(_ category: CategoryResult) -> String {
+        if category.isMeasuring { return "Still measuring" }
+        if category.needsPermission == .fullDiskAccess { return "Needs Full Disk Access" }
+        if category.needsPermission == .administrator { return "Needs administrator access" }
+        return Format.items(category.items.count)
     }
 
     /// The one chip: what needs attention first, otherwise how many items there are.

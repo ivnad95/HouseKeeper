@@ -86,10 +86,19 @@ final class SmartCareModel {
         let report = await orchestrator.scan(progress: progress) { [weak self] event in
             Task { @MainActor in self?.apply(event, run: id) }
         }
-        if !report.result.wasCancelled && id == runID {
+        if id == runID && !progress.isCancelled && !report.result.wasCancelled {
             for summary in report.summaries { partStates[summary.part] = .done(summary) }
             self.report = report
             host?.updateSettings { $0.lastSmartCare = report.result.finishedAt }
+        } else if id == runID {
+            for summary in report.summaries {
+                if summary.note == "Stopped before this check finished." {
+                    partStates[summary.part] = .waiting
+                } else {
+                    partStates[summary.part] = .done(summary)
+                }
+            }
+            self.report = report
         }
         return report.result
     }

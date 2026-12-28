@@ -176,7 +176,7 @@ struct WorkInProgressTests {
         let busy = try #require(found[fx.resolve("~/Developer/busy-app/node_modules").path])
         #expect(busy.risk == .review && !busy.selected && busy.detail == "A terminal is open in it · not ticked")
         let idle = try #require(found[fx.resolve("~/Developer/idle-app/node_modules").path])
-        #expect(idle.risk == .safe && idle.selected)
+        #expect(idle.risk == .review && !idle.selected && idle.canTrash && idle.cleaningTier == .advanced)
     }
 
     @Test func xcodeBuildDataKnowsItsProject() async throws {
@@ -217,5 +217,144 @@ extension WorkInProgressTests {
         #expect(signals.isEmpty)
         // The late finish lands while the test is still alive: a second resume of the continuation would trap here.
         try await Task.sleep(for: .seconds(1))
+    }
+}
+
+extension WorkInProgressTests {
+    @Test func developerProcessesProtectTheirEnclosingProjects() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("~/Projects/flutter/pubspec.yaml")
+        try fx.file("~/Projects/flutter/lib/main.dart")
+        try fx.file("~/Projects/flutter/android/settings.gradle")
+        try fx.file("~/Projects/android/settings.gradle.kts")
+        try fx.file("~/Projects/android/app/build.gradle.kts")
+        try ProjectProtectionFixture.text(fx, "~/Projects/rust/Cargo.toml", "[workspace]\nmembers = [\"crates/core\"]\n")
+        try ProjectProtectionFixture.text(fx, "~/Projects/rust/crates/core/Cargo.toml", "[package]\nname = \"core\"\n")
+        try fx.file("~/Projects/docker/compose.yaml")
+        try fx.dir("~/Projects/docker/service")
+        try fx.file("~/Projects/idea/.idea/workspace.xml")
+        try fx.file("~/home-flutter/pubspec.yaml")
+
+        let cases: [(String, String, String, String)] = [
+            ("dart", "~/Projects/flutter/android", "~/Projects/flutter", "Dart is running in it"),
+            ("studio", "~/Projects/android/app", "~/Projects/android", "Open in Android Studio"),
+            ("cargo", "~/Projects/rust/crates/core", "~/Projects/rust", "Cargo is running in it"),
+            ("docker-compose", "~/Projects/docker/service", "~/Projects/docker", "Docker is running in it"),
+            ("fsnotifier", "~/Projects/idea/.idea", "~/Projects/idea", "Open in JetBrains"),
+            ("flutter", "~/home-flutter", "~/home-flutter", "Flutter is running in it"),
+        ]
+        let output = cases.enumerated().map { index, c in
+            "p\(index + 1)\nc\(c.0)\nfcwd\nn\(fx.resolve(c.1).path)\n"
+        }.joined() + "p99\ncflutter\nfcwd\nn\(fx.home.path)\n"
+        let runner = RecordingCommandRunner { _, _ in CommandResult(status: 0, stdout: output, stderr: "") }
+        let signals = await WorkInProgress.snapshot(roots: fx.roots, runner: runner, now: Self.now)
+        let found = Dictionary(uniqueKeysWithValues: signals.workplaces.map { ($0.path, $0.reason) })
+        for c in cases { #expect(found[fx.resolve(c.2).path] == c.3, "\(c.0): \(found)") }
+        #expect(signals.workplaces.count == cases.count)
+    }
+
+    @Test func jetBrainsAndAndroidStudioRecentProjectsUseTheirOwnDates() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        func millis(_ days: Double) -> Int64 {
+            Int64(Self.now.addingTimeInterval(-days * 86_400).timeIntervalSince1970 * 1000)
+        }
+        for name in ["idea", "old", "android", "rust", "broken"] { try fx.dir("~/Projects/\(name)") }
+        try ProjectProtectionFixture.text(fx,
+            "~/Library/Application Support/JetBrains/IntelliJIdea2025.2/options/recentProjects.xml", """
+            <application><component name="RecentProjectsManager"><option name="additionalInfo"><map>
+            <entry key="$USER_HOME$/Projects/idea"><value><RecentProjectMetaInfo opened="true">
+            <option name="activationTimestamp" value="\(millis(1))" /></RecentProjectMetaInfo></value></entry>
+            <entry key="$USER_HOME$/Projects/old"><value><RecentProjectMetaInfo>
+            <option name="activationTimestamp" value="\(millis(30))" /></RecentProjectMetaInfo></value></entry>
+            <entry key="$USER_HOME$"><value><RecentProjectMetaInfo /></value></entry>
+            </map></option></component></application>
+            """)
+        try ProjectProtectionFixture.text(fx,
+            "~/Library/Application Support/Google/AndroidStudio2025.1/options/recentProjects.xml", """
+            <application><component name="RecentProjectsManager"><option name="additionalInfo"><map>
+            <entry key="\(fx.resolve("~/Projects/android").path)"><value><RecentProjectMetaInfo>
+            <option name="activationTimestamp" value="\(millis(2))" /></RecentProjectMetaInfo></value></entry>
+            </map></option></component></application>
+            """)
+        let rust = try ProjectProtectionFixture.text(fx,
+            "~/Library/Application Support/JetBrains/RustRover2025.1/options/recentProjects.xml", """
+            <application><component name="RecentProjectsManager"><option name="recentPaths"><list>
+            <option value="$USER_HOME$/Projects/rust" />
+            </list></option></component></application>
+            """)
+        try FileManager.default.setAttributes([.modificationDate: Self.now], ofItemAtPath: rust.path)
+        try ProjectProtectionFixture.text(fx,
+            "~/Library/Application Support/JetBrains/PyCharm2025.1/options/recentProjects.xml",
+            "<application><entry key=\"$USER_HOME$/Projects/broken\">")
+
+        let places = WorkInProgress.editorWorkplaces(roots: fx.roots, now: Self.now)
+        let found = Dictionary(uniqueKeysWithValues: places.map { ($0.path, $0.reason) })
+        #expect(found[fx.resolve("~/Projects/idea").path] == "Open in IntelliJ IDEA")
+        #expect(found[fx.resolve("~/Projects/android").path] == "Opened in Android Studio 2 days ago")
+        #expect(found[fx.resolve("~/Projects/rust").path] == "Opened in RustRover today")
+        #expect(places.count == 3, "\(places)")
+    }
+
+    @Test func dockerContainersProtectComposeProjectsAndBindMounts() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for name in ["compose", "dev", "mounted", "stopped"] { try fx.dir("~/Projects/\(name)") }
+        let config = try fx.file("~/Projects/config/nginx.conf")
+        let containers: [[String: Any]] = [
+            ["State": "running", "Labels": [
+                "com.docker.compose.project.working_dir": fx.resolve("~/Projects/compose").path,
+            ]],
+            ["State": "running", "Labels": [
+                "devcontainer.local_folder": fx.resolve("~/Projects/dev").path,
+            ]],
+            ["State": "paused", "Mounts": [
+                ["Type": "bind", "Source": fx.resolve("~/Projects/mounted").path],
+                ["Type": "bind", "Source": config.path],
+                ["Type": "bind", "Source": fx.home.path],
+                ["Type": "volume", "Source": fx.resolve("~/Projects/volume").path],
+            ]],
+            ["State": "exited", "Labels": [
+                "com.docker.compose.project.working_dir": fx.resolve("~/Projects/stopped").path,
+            ]],
+        ]
+        let data = try JSONSerialization.data(withJSONObject: containers)
+        let places = WorkInProgress.dockerWorkplaces(from: data, context: "local", areas: ProjectAreas(roots: fx.roots))
+        #expect(Set(places.map(\.path)) == Set(["compose", "dev", "mounted", "config"].map {
+            fx.resolve("~/Projects/\($0)").path
+        }))
+        #expect(places.allSatisfy { $0.reason == "Used by a running Docker container (local)" })
+        #expect(WorkInProgress.dockerWorkplaces(from: Data("invalid".utf8), context: "local",
+                                                areas: ProjectAreas(roots: fx.roots)).isEmpty)
+    }
+
+    @Test func dockerResponsesSupportLengthDelimitedAndChunkedBodies() {
+        let plain = Data("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]".utf8)
+        #expect(DockerSocket.body(of: plain, complete: false) == Data("[]".utf8))
+        let chunked = Data("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\n[\r\n1\r\n]\r\n0\r\n\r\n".utf8)
+        #expect(DockerSocket.body(of: chunked, complete: false) == Data("[]".utf8))
+        let closing = Data("HTTP/1.0 200 OK\r\n\r\n[]".utf8)
+        #expect(DockerSocket.body(of: closing, complete: false) == nil)
+        #expect(DockerSocket.body(of: closing, complete: true) == Data("[]".utf8))
+        let failed = Data("HTTP/1.1 500 Error\r\nContent-Length: 2\r\n\r\n[]".utf8)
+        #expect(DockerSocket.body(of: failed, complete: true) == nil)
+    }
+
+    @Test func fixtureDockerDiscoveryIgnoresRemoteAndExternalContexts() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        for (index, host) in ["ssh://example.invalid", "tcp://127.0.0.1:2375", "unix:///var/run/docker.sock"].enumerated() {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "Name": "context-\(index)", "Endpoints": ["docker": ["Host": host]],
+            ])
+            try fx.file("~/ .docker".replacingOccurrences(of: " ", with: "") + "/contexts/meta/\(index)/meta.json",
+                        contents: data)
+        }
+        #expect(WorkInProgress.dockerEndpoints(roots: fx.roots).isEmpty)
+        let places = await WorkInProgress.dockerWorkplaces(roots: fx.roots, timeout: .seconds(1))
+        #expect(places.isEmpty)
+
+        for path in ["~/.docker/contexts/meta/0/meta.json", "~/.docker/config.json",
+                     "~/.cargo/credentials.toml", "~/.android/avd/Pixel/config.ini"] {
+            let file = try fx.file(path)
+            #expect(!PathGuardTests.makeGuard(fx).allows(file, within: file.deletingLastPathComponent()), "\(path)")
+        }
     }
 }

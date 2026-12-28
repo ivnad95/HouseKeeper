@@ -61,9 +61,10 @@ struct CompanionDrivesCard: View {
                     }
                 }
             } else {
-                Text(drives == nil ? "Looking for drives…" : "No external drives connected.")
+                Text(drives == nil ? "Looking for drives…" : "No external drives connected. Connect a drive to see its available space.")
                     .font(TypeScale.caption)
-                    .foregroundStyle(CompanionInk.muted)
+                    .foregroundStyle(CompanionInk.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .workingText(drives == nil) // until the first status reading
             }
         }
@@ -84,11 +85,14 @@ private struct DriveRow: View {
                 IconTile(symbol: "externaldrive.fill", accent: CompanionTint.drives, size: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(drive.name).font(TypeScale.rowTitle).foregroundStyle(CompanionInk.primary)
-                        .lineLimit(1).truncationMode(.middle)
-                    Text(subtitle).font(TypeScale.caption).monospacedDigit().foregroundStyle(CompanionInk.muted).lineLimit(1)
+                        .lineLimit(2).truncationMode(.middle)
+                        .help(drive.name)
+                    Text(subtitle).font(TypeScale.caption).monospacedDigit().foregroundStyle(CompanionInk.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if drive.volumes.count > 1 {
                         Text(drive.volumes.map(\.name).joined(separator: ", "))
-                            .font(TypeScale.footnote).foregroundStyle(CompanionInk.muted).lineLimit(1).truncationMode(.tail)
+                            .font(TypeScale.footnote).foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 6)

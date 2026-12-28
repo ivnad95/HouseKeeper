@@ -63,6 +63,11 @@ public struct PathGuard: Sendable {
             ("~/Library/Mobile Documents", "Library/Mobile Documents", nil),
             ("~/Library/Messages", "Library/Messages", nil),
             ("~/Library/Mail", "Library/Mail", "Mail Downloads"),
+            ("Docker contexts", ".docker/contexts", nil),
+            ("Docker configuration", ".docker/config.json", nil),
+            ("Cargo credentials", ".cargo/credentials", nil),
+            ("Cargo credentials", ".cargo/credentials.toml", nil),
+            ("Android emulators", ".android/avd", nil),
         ]
         for (name, relative, except) in homeRules {
             add(name, roots.home(relative), except: except)
@@ -103,19 +108,58 @@ public struct PathGuard: Sendable {
 
         for path in [logical, location, target] { try checkDenyRules(path) }
 
+        let user = ProtectedLocationsCache.shared.read(roots: roots)
+        if user.unreadable {
+            throw .denied(path: logical, rule: "couldn't read your protected locations from Settings")
+        }
+        for protected in user.paths {
+            for path in [logical, location, target] {
+                if PathUtils.isInside(path, protected, caseInsensitive: true)
+                    || PathUtils.isInside(protected, path, caseInsensitive: true) {
+                    throw .denied(path: logical, rule: "protected in Settings: \(protected)")
+                }
+            }
+        }
+        if !user.paths.isEmpty, let linked = ProjectProtection.associatedProject(of: target, roots: roots) {
+            for protected in user.paths where PathUtils.isInside(linked, protected, caseInsensitive: true) {
+                throw .denied(path: logical, rule: "build data for a project protected in Settings: \(protected)")
+            }
+        }
+
         for path in [location, target] {
             if path == root { throw .isAllowedRoot(path) }
             guard PathUtils.isStrictlyInside(path, root) else { throw .outsideAllowedRoot(path) }
         }
 
+        if let reason = ProjectProtection.directReason(for: target, roots: roots) {
+            throw .denied(path: logical, rule: reason)
+        }
+        let developer = ProjectProtection.isWithinDeveloperArtefact(target, roots: roots)
+            || (logical != target && ProjectProtection.isWithinDeveloperArtefact(logical, roots: roots))
+        if developer, ProjectProtection.isInsideGit(target) || ProjectProtection.isInsideGit(logical) {
+            throw .denied(path: logical, rule: ProjectProtection.gitMetadataReason)
+        }
+
         if checkDescendants, PathUtils.isDirectory(target) {
-            switch FileWalker.searchDirectories(in: URL(fileURLWithPath: target), where: Self.isPhotosLibrary) {
-            case .found: throw .denied(path: logical, rule: "contains a Photos library")
-            case .incomplete: throw .denied(path: logical, rule: "could not check every folder for protected libraries")
-            case .clear: break
+            var walker = FileWalker()
+            walker.directoryFilter = { name, _ in Self.isPhotosLibrary(name) ? .stop : .descend }
+            walker.entryProtection = { entry in ProjectProtection.classify(entry, includeGit: developer) }
+            let state = walker.run([URL(fileURLWithPath: target)])
+            if state.wasStopped {
+                throw .denied(path: logical, rule: state.protectionReason ?? "contains a Photos library")
+            }
+            let totals = state.totals[0]
+            if totals.rootError != 0 || totals.unreadable > 0 || totals.datalessSkipped > 0 || totals.mountsSkipped > 0 {
+                throw .denied(path: logical, rule: "could not check every folder for protected libraries")
             }
         }
         return URL(fileURLWithPath: location)
+    }
+
+    /// Built-in locations shown in Settings, without duplicate fixture and system entries.
+    public var protectedLocationNames: [String] {
+        var seen: Set<String> = []
+        return rules.map(\.name).filter { seen.insert($0).inserted }
     }
 
     /// Non-throwing convenience for scanners deciding what to list as actionable.

@@ -31,7 +31,17 @@ public struct SmartCareOrchestrator: Sendable {
                 group.addTask {
                     onEvent(.started(part))
                     let clock = ContinuousClock.now
-                    let output = await source(rules, progress)
+                    var output = await source(rules, progress)
+                    if progress.isCancelled {
+                        if part == .cleanup {
+                            // Cleanup keeps only categories that finished before Stop.
+                            output.categories = output.categories.filter { !$0.isMeasuring && !$0.wasInterrupted }
+                        } else {
+                            // An interrupted check may be incomplete. In particular, duplicate sets must be complete
+                            // before any copy is offered for removal.
+                            output = SmartCarePartResult(note: "Stopped before this check finished.")
+                        }
+                    }
                     let elapsed = ContinuousClock.now - clock
                     let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
                     onEvent(.finished(SmartCarePartSummary(part: part, result: output, seconds: seconds)))

@@ -113,7 +113,12 @@ struct ItemColumn: View {
     }
 
     @ViewBuilder private func emptyState(_ category: CategoryResult) -> some View {
-        if !flow.search.isEmpty {
+        if flow.usesScanExperience, let tier = flow.reviewTier, !category.isMeasuring {
+            StatePanel(symbol: "line.3.horizontal.decrease.circle", tint: Palette.secondary,
+                       title: "No matching items in this category",
+                       message: "No items here are marked \(tier.title)\(flow.search.isEmpty ? "" : " and match your search"). Choose another category or show all items.",
+                       layout: .page, actionTitle: "Show All Items", action: { flow.reviewTier = nil })
+        } else if !flow.search.isEmpty {
             EmptyStateView(symbol: "magnifyingglass", tint: Palette.tertiary, title: "No matches",
                            message: "No items match \u{201C}\(flow.search)\u{201D}.")
         } else if category.isMeasuring {

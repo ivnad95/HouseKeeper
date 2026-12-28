@@ -1,3 +1,4 @@
+import AppKit
 import HousekeepingCore
 import SwiftUI
 
@@ -44,8 +45,17 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(0)
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.header) {
-                    TierBreakdown(counts: tierCounts(folded))
-                        .staggeredAppear(1)
+                    let counts = tierCounts(folded)
+                    VStack(alignment: .leading, spacing: Metrics.compact) {
+                        TierBreakdown(counts: counts)
+                        if (counts[.advanced] ?? 0) > 0 {
+                            Text("Advanced items may need administrator access, or may take time and an internet connection to recreate. Check the categories below before moving them.")
+                                .font(TypeScale.caption)
+                                .foregroundStyle(Palette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .staggeredAppear(1)
                     CategoryBreakdown(flow: flow, items: folded)
                 .staggeredAppear(2)
             if let check = flow.pendingCheck {
@@ -75,6 +85,23 @@ struct ConfirmTrashSheet: View {
                         model.showSettings("general")
                     }
                 }
+                if flow.usesScanExperience {
+                    HStack(alignment: .center, spacing: Metrics.control) {
+                        Label("Open apps and active projects are checked again before anything moves.",
+                              systemImage: "arrow.clockwise")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button("Check Again") {
+                            Task { await flow.refreshConfirmation() }
+                        }
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
+                        .disabled(flow.refreshingConfirmation || flow.quittingOwners)
+                    }
+                    .padding(Metrics.inner)
+                    .insetSurface(cornerRadius: Metrics.panelRowRadius)
+                }
                 if !blocked.isEmpty {
                     SkippedList(blocked: blocked)
                     if blocked.contains(where: { $0.block == .needsFullDiskAccess }) {
@@ -88,12 +115,18 @@ struct ConfirmTrashSheet: View {
                     }
                     .buttonStyle(SecondaryButtonStyle())
                 }
-                if check.sharedBytes > 0 {
-                    Label("Up to \(Format.bytes(check.sharedBytes)) is shared with copies elsewhere, so emptying the \(TrashWording.name) frees less.",
-                          systemImage: "link")
-                        .font(TypeScale.caption)
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                if !movable.isEmpty {
+                    let estimate = CleanupEstimate(items: movable)
+                    VStack(alignment: .leading, spacing: Metrics.compact) {
+                        if estimate.sharedBytes > 0 {
+                            Label("Up to \(Format.bytes(estimate.sharedBytes)) is shared with copies elsewhere, so emptying the \(TrashWording.name) frees less.",
+                                  systemImage: "link")
+                        }
+                        Text(ResultWording.estimateDetail(estimated: estimate.estimatedReclaimBytes, format: Format.bytes))
+                    }
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 HStack(spacing: Metrics.compact) {
@@ -132,17 +165,36 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(3)
         }
         .sheetChrome() // M26 D1
+        .task {
+            guard flow.usesScanExperience else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                await flow.refreshConfirmation()
+            }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification).receive(on: RunLoop.main)) { _ in
+            if flow.usesScanExperience { Task { await flow.refreshConfirmation() } }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification).receive(on: RunLoop.main)) { _ in
+            if flow.usesScanExperience { Task { await flow.refreshConfirmation() } }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm Move to \(TrashWording.name)")
     }
 
     private func tierCounts(_ items: [ScanItem]) -> [CleaningTier: Int] {
         var counts: [CleaningTier: Int] = [:]
-        let work = flow.pendingWork
+        let check = flow.pendingCheck
+        let blocks = Dictionary((check?.blocked ?? []).map { ($0.item.id, $0.block) }, uniquingKeysWith: { first, _ in first })
+        let working = Dictionary((check?.working ?? []).map { ($0.item.id, $0.reason) }, uniquingKeysWith: { first, _ in first })
+        let openApps = Set((check?.openApps ?? []).map(\.bundleID))
         let categories = Dictionary((flow.result?.categories ?? []).map { ($0.id, $0) },
                                     uniquingKeysWith: { first, _ in first })
         for item in items {
-            let tier = CleaningTierClassifier.tier(for: item, category: categories[item.category], work: work)
+            var tier = CleaningTierClassifier.tier(for: item, category: categories[item.category],
+                                                   work: flow.pendingWork, openApps: openApps, block: blocks[item.id])
+            if working[item.id] != nil { tier = tier.combining(.reviewRequired) }
             counts[tier, default: 0] += 1
         }
         return counts

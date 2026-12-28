@@ -14,14 +14,14 @@ struct ClutterItemColumn: View {
         category.id.hasPrefix("dupes.") && category.id != ClutterCatalog.unchecked.id || category.id == ClutterCatalog.similarImages.id
     }
 
-    /// "2 sets · frees 3.6 MB", "9 items · 212.9 MB", "Needs access" or "None" (column rows and the header).
+    /// "2 sets · up to 3.6 MB", "9 items · 212.9 MB", "Needs access" or "None" (column rows and the header).
     static func line(_ category: CategoryResult, report: ClutterReport?) -> String {
         if category.needsPermission != nil && category.items.isEmpty { return "Needs access" }
         if category.items.isEmpty { return "None" }
         let sets = report?.sets(in: category.id) ?? []
         if !sets.isEmpty {
             let noun = sets[0].kind == .duplicates ? "set" : "group"
-            return "\(sets.count) \(noun)\(sets.count == 1 ? "" : "s") · frees \(Format.bytes(sets.reduce(0) { $0 + $1.reclaimable }))"
+            return "\(sets.count) \(noun)\(sets.count == 1 ? "" : "s") · up to \(Format.bytes(sets.reduce(0) { $0 + $1.reclaimable }))"
         }
         return "\(Format.items(category.items.count)) · \(Format.bytes(category.totalSize))"
     }
@@ -177,12 +177,13 @@ private struct SetHeader: View {
             Text(name).font(TypeScale.rowTitle).lineLimit(1).truncationMode(.middle)
             Badge(text: kind == .duplicates ? (items.count == 1 ? "1 copy" : "\(items.count) copies") : "\(items.count) similar")
             Spacer(minLength: 8)
-            Text("frees \(Format.bytes(section.group.reclaimable))")
+            Text("Up to \(Format.bytes(section.group.reclaimable))")
                 .font(TypeScale.rowTitle)
                 .foregroundStyle(Palette.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
+                .help("Estimated space after emptying the \(TrashWording.name)")
         }
         .padding(.horizontal, Metrics.header)
         .padding(.vertical, Metrics.compact)
@@ -192,7 +193,7 @@ private struct SetHeader: View {
         // A heading for the set, with the "every copy but one" checkbox as its action.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(section.group.title)
-        .accessibilityValue("\(Format.items(items.count)), frees \(Format.bytes(section.group.reclaimable))")
+        .accessibilityValue("\(Format.items(items.count)), estimated space after emptying the \(TrashWording.name): \(Format.bytes(section.group.reclaimable))")
         .accessibilityAddTraits(.isHeader)
         .accessibilityActions {
             if items.contains(where: \.canTrash) {

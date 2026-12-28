@@ -19,13 +19,17 @@ public struct QuickCleanPlan: Sendable, Equatable {
     /// When the scan behind the plan started: its sizes are reused for the move only while fresh.
     public let measuredAt: Date
 
-    public static func isEligible(_ item: ScanItem) -> Bool { item.risk == .safe && item.selected && item.canTrash }
+    public static func isEligible(_ item: ScanItem) -> Bool {
+        item.category != CleanupCatalog.projectDependencies.id && item.category != "cleanup.projectDependencies"
+            && item.risk == .safe && item.canTrash && item.isPreselected && item.activityReason == nil
+    }
 
     public init(result: ModuleResult) {
         var seen = Set<String>()
         var items: [ScanItem] = []
         var categories: [Category] = []
         for category in result.categories {
+            guard category.info.actionable, !category.isMeasuring, !category.wasInterrupted else { continue }
             let picked = category.items.filter { Self.isEligible($0) && seen.insert($0.id).inserted }
             guard !picked.isEmpty else { continue }
             items += picked
@@ -57,12 +61,14 @@ public struct QuickCleanReceipt: Sendable, Equatable {
     public let moved: Int
     public let bytes: Int64
     public let failures: [String]
+    public let details: CleanupReceipt?
 
-    public init(_ outcome: TrashOutcome) {
+    public init(_ outcome: TrashOutcome, selected: [ScanItem]? = nil) {
         batch = outcome.batch
         moved = outcome.moved.count
         bytes = outcome.bytesFreed
         failures = outcome.failures.map { "\(($0.path as NSString).lastPathComponent): \($0.reason)" }
+        details = selected.map { CleanupReceipt(selected: $0.map(CleanupReceipt.Line.init), outcome: outcome) }
     }
 }
 
@@ -80,6 +86,7 @@ public struct QuickClean: Sendable, Equatable {
     }
 
     public private(set) var phase: Phase = .idle
+    private var cleaningItems: [ScanItem]?
 
     public init() {}
 
@@ -107,6 +114,14 @@ public struct QuickClean: Sendable, Equatable {
         phase = result.wasCancelled ? .idle : .found(QuickCleanPlan(result: result))
     }
 
+    /// The user stopped the scan and chose to review completed categories.
+    public mutating func finishCancelledScan(_ result: ModuleResult) {
+        guard phase == .scanning else { return }
+        let kept = result.completedCategoriesOnly
+        let plan = QuickCleanPlan(result: kept)
+        phase = plan.isEmpty ? .idle : .found(plan)
+    }
+
     public mutating func cancelScan() {
         if phase == .scanning { phase = .idle }
     }
@@ -127,12 +142,14 @@ public struct QuickClean: Sendable, Equatable {
     public mutating func confirm() -> ConfirmedQuickClean? {
         guard case .confirming(let plan) = phase else { return nil }
         phase = .cleaning(plan)
+        cleaningItems = plan.items
         return ConfirmedQuickClean(plan: plan)
     }
 
     public mutating func finishCleaning(_ outcome: TrashOutcome) {
         guard case .cleaning = phase else { return }
-        phase = .cleaned(QuickCleanReceipt(outcome))
+        phase = .cleaned(QuickCleanReceipt(outcome, selected: cleaningItems))
+        cleaningItems = nil
     }
 
     /// Starts Undo of the last clean; returns its batch.

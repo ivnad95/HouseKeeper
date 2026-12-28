@@ -24,6 +24,7 @@ struct ClutterItemRow: View {
     var body: some View {
         let facet = model.facet(item)
         let selected = flow.isSelected(item)
+        VStack(alignment: .leading, spacing: 0) {
         ListRow(title: item.title, subtitle: item.detail ?? Format.path(item.url.path, roots: model.roots),
                 icon: thumbnail ? nil : .tile(symbol(facet), IconTile.neutral), iconSize: 26,
                 minHeight: thumbnail ? 50 : Metrics.rowHeight, titleTruncation: .middle, titleSymbol: glyph(facet)) {
@@ -37,8 +38,11 @@ struct ClutterItemRow: View {
             HStack(spacing: Metrics.control) {
                 if case .keeper(let kind) = role {
                     keepTag(kind)
-                } else if !compact {
-                    ClassificationChip(tier: clutterTier(facet), compact: true)
+                }
+                if !(compact && isKeeper) {
+                    let displayedTier = clutterTier(facet)
+                    ClassificationChip(tier: displayedTier, compact: true)
+                        .help(CleaningTierClassifier.explanation(for: item, tier: displayedTier))
                 }
                 // Size over date in one trailing column, so names keep the room.
                 VStack(alignment: .trailing, spacing: Metrics.pair) {
@@ -73,10 +77,13 @@ struct ClutterItemRow: View {
             if item.canTrash { Button(selected ? "Deselect" : "Select") { model.toggle(item, flow: flow) } }
             Button("Reveal in Finder") { appModel.reveal(item.url) }
         }
+        ProjectItemDetails(item: item, liveActivity: flow.pendingWork.activity(for: item))
+        }
     }
 
     private func accessibilityValue(facet: ClutterFacet?, selected: Bool) -> String {
         var parts = [Format.bytes(facet?.isPlaceholder == true ? item.logicalSize : item.allocatedSize)]
+        parts.append(clutterTier(facet).title)
         let date = dateText(facet)
         if !date.isEmpty { parts.append(date) }
         switch role {
@@ -84,17 +91,17 @@ struct ClutterItemRow: View {
         case .member(.duplicates) where item.canTrash: if let reason = facet?.neverPreselected { parts.append(reason) }
         default: if facet?.isPlaceholder == true { parts.append("in iCloud, not downloaded") }
         }
-        if !isKeeper { parts.append(clutterTier(facet).title) }
         parts.append(item.canTrash ? (selected ? "selected" : "not selected") : "locked, list only")
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
+        parts += ProjectItemDetails.lines(item: item, roots: appModel.roots,
+                                          liveActivity: flow.pendingWork.activity(for: item))
         return parts.joined(separator: ", ")
     }
 
     private var isKeeper: Bool { if case .keeper = role { true } else { false } }
 
     private func clutterTier(_ facet: ClutterFacet?) -> CleaningTier {
-        let category = flow.result?.categories.first { $0.id == item.category }
-        let tier = CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
+        let tier = flow.cleaningTier(of: item)
         if tier == .recommended, facet?.neverPreselected != nil || facet?.isPlaceholder == true {
             return .reviewRequired
         }
@@ -169,6 +176,9 @@ struct ClutterItemRow: View {
         }
         Button("Ignore This Folder") {
             appModel.addIgnoreRule(IgnoreRule(module: .myClutter, target: .pathPrefix(item.url.deletingLastPathComponent().path)))
+        }
+        Button("Protect This Item in All Modules") {
+            appModel.protectLocation(item.url.path)
         }
     }
 }

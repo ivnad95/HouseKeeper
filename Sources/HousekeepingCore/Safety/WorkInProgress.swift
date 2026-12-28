@@ -28,6 +28,15 @@ public struct WorkSignals: Sendable, Equatable {
 
     public var isEmpty: Bool { workplaces.isEmpty }
 
+    /// Activity in the item itself or in the project it serves.
+    public func activity(for item: ScanItem) -> String? {
+        guard !workplaces.isEmpty else { return nil }
+        if let project = item.project, let reason = activity(for: WorkInProgress.xcodeProjectFolder(project)) {
+            return reason
+        }
+        return activity(for: item.url.path)
+    }
+
     /// Why `path` is being worked on, or nil: it sits in a workplace (or is one), or holds one (a parent folder
     /// chosen in Space Lens). Process workplaces come first, so a live terminal wins over last week's editor.
     /// Siblings don't count: a terminal in `~/Developer/App/web` says nothing about `~/Developer/App/App.xcodeproj`.
@@ -51,9 +60,10 @@ public enum WorkInProgress {
     public static func snapshot(roots: Roots, runner: any CommandRunning, now: Date = Date(),
                                 timeout: Duration = lsofTimeout) async -> WorkSignals {
         async let processes = processWorkplaces(roots: roots, runner: runner, timeout: timeout)
+        async let containers = dockerWorkplaces(roots: roots, timeout: timeout)
         let editors = await runBlocking { editorWorkplaces(roots: roots, now: now) }
         var seen: Set<String> = []
-        let all = (await processes + editors).filter { seen.insert($0.path.lowercased()).inserted }
+        let all = (await processes + containers + editors).filter { seen.insert($0.path.lowercased()).inserted }
         return WorkSignals(workplaces: all)
     }
 
@@ -88,7 +98,9 @@ public enum WorkInProgress {
             switch tag {
             case "c": command = value
             case "n":
-                guard let path = areas.workplacePath(value), seen.insert(path.lowercased()).inserted else { continue }
+                guard let original = areas.workplacePath(value) else { continue }
+                let path = developerTool(command).map { areas.enclosingProject(of: original, tool: $0) } ?? original
+                guard seen.insert(path.lowercased()).inserted else { continue }
                 places.append(WorkSignals.Workplace(path: path, reason: processReason(command)))
             default: break
             }
@@ -111,6 +123,11 @@ public enum WorkInProgress {
     static func processReason(_ command: String) -> String {
         let name = command.lowercased()
         if shells.contains(name) { return "A terminal is open in it" }
+        if let tool = developerTool(command) {
+            let builders: Set<String> = ["Flutter", "Dart", "Gradle", "Cargo", "Rust", "rust-analyzer", "Docker", "Podman",
+                                         "Android Debug Bridge", "Android Emulator"]
+            return builders.contains(tool) ? "\(tool) is running in it" : "Open in \(tool)"
+        }
         if let editor = editorProcesses.first(where: { name.hasPrefix($0.prefix) }) { return "Open in \(editor.app)" }
         return "\(command) is running in it"
     }
@@ -153,53 +170,6 @@ public enum WorkInProgress {
         ("VSCodium", "VSCodium"), ("Zed", "Zed"),
     ]
 
-    /// JetBrains and Android Studio keep recent project paths under Application Support.
-    static func jetBrainsWorkplaces(roots: Roots, now: Date, areas: ProjectAreas) -> [(place: WorkSignals.Workplace, used: Date)] {
-        let support = roots.home("Library/Application Support")
-        guard case .success(let entries) = DirectoryListing.list(support) else { return [] }
-        var found: [(place: WorkSignals.Workplace, used: Date)] = []
-        for entry in entries where entry.isDirectory && !entry.isSymlink {
-            let name = entry.name
-            let appName: String? = if name.hasPrefix("JetBrains") {
-                name.replacingOccurrences(of: "JetBrains", with: "").trimmingCharacters(in: .whitespaces) + " (JetBrains)"
-            } else if name.hasPrefix("Google/AndroidStudio") {
-                "Android Studio"
-            } else {
-                nil
-            }
-            guard let appName else { continue }
-            let recent = entry.url.appendingPathComponent("options/recentProjects.xml")
-            guard let data = try? Data(contentsOf: recent),
-                  let text = String(data: data, encoding: .utf8) else { continue }
-            let used = modificationDate(recent) ?? entry.modified
-            guard now.timeIntervalSince(used) <= recentWindow else { continue }
-            for path in recentProjectPaths(in: text) {
-                guard let place = areas.workplacePath(path) else { continue }
-                found.append((WorkSignals.Workplace(path: place, reason: "Opened in \(appName) \(ago(used, now: now))"), used))
-            }
-        }
-        var seen: Set<String> = []
-        return found.sorted { $0.used > $1.used }.filter { seen.insert($0.place.path.lowercased()).inserted }
-    }
-
-    /// Rough parse of JetBrains `recentProjects.xml` entries (`$PROJECT_DIR$/…` or absolute paths).
-    static func recentProjectPaths(in xml: String) -> [String] {
-        var paths: [String] = []
-        let markers = ["<option value=\"", "<entry key=\""]
-        for marker in markers {
-            var search = xml[...]
-            while let range = search.range(of: marker) {
-                search = search[range.upperBound...]
-                guard let end = search.firstIndex(of: "\"") else { break }
-                var value = String(search[..<end])
-                if value.hasPrefix("$PROJECT_DIR$/") { continue }
-                if value.hasPrefix("file://") { value = URL(string: value)?.path ?? value }
-                if value.hasPrefix("/") { paths.append(value) }
-            }
-        }
-        return paths
-    }
-
     /// `{"folder":"file:///…"}` is the folder; `{"workspace":"file:///…/x.code-workspace"}` means its folder.
     static func codeWorkspaceFolder(_ json: URL) -> String? {
         guard let data = try? Data(contentsOf: json),
@@ -237,7 +207,7 @@ public enum WorkInProgress {
     public static func heldBack(_ items: [ScanItem], signals: WorkSignals) -> [(item: ScanItem, reason: String)] {
         guard !signals.isEmpty else { return [] }
         return items.compactMap { item in
-            signals.activity(for: item.project ?? item.url.path).map { (item, heldBackReason($0)) }
+            signals.activity(for: item).map { (item, heldBackReason($0)) }
         }
     }
 
@@ -270,7 +240,12 @@ struct ProjectAreas {
         let path = PathUtils.resolvePartially(PathUtils.normalize(raw))
         if PathUtils.isStrictlyInside(path, home, caseInsensitive: true) {
             let relative = components(of: path, below: home)
-            guard relative.count >= 2, relative[0].caseInsensitiveCompare("Library") != .orderedSame else { return nil }
+            guard relative[0].caseInsensitiveCompare("Library") != .orderedSame else { return nil }
+            if relative.count == 1 {
+                // A project kept directly in the home folder, such as ~/my-flutter-app.
+                return Self.developerMarkers.contains { FileManager.default.fileExists(atPath: PathUtils.join(path, $0)) }
+                    ? path : nil
+            }
             return path
         }
         if PathUtils.isStrictlyInside(path, volumes, caseInsensitive: true) {
@@ -278,6 +253,50 @@ struct ProjectAreas {
         }
         if PathUtils.isStrictlyInside(path, shared, caseInsensitive: true) { return path }
         return nil
+    }
+
+    static let developerMarkers = ["pubspec.yaml", "Cargo.toml", "build.gradle", "build.gradle.kts",
+                                   "settings.gradle", "settings.gradle.kts", ".idea", "Dockerfile",
+                                   "compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"]
+
+    /// Developer tools often run in a subfolder: Flutter in android/, Cargo in a workspace crate, Docker in a service.
+    func enclosingProject(of path: String, tool: String) -> String {
+        let markers: [String]
+        switch tool {
+        case "Flutter", "Dart": markers = ["pubspec.yaml"]
+        case "Cargo", "Rust", "rust-analyzer": markers = ["Cargo.toml"]
+        case "Android Studio", "Gradle", "Android Debug Bridge", "Android Emulator":
+            markers = ["settings.gradle", "settings.gradle.kts", "pubspec.yaml", "build.gradle", "build.gradle.kts"]
+        case "Docker", "Podman":
+            markers = ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml", "Dockerfile"]
+        default: markers = [".idea", "Cargo.toml", "pubspec.yaml", "settings.gradle", "settings.gradle.kts"]
+        }
+        var current = path
+        var found: String?
+        while workplacePath(current) != nil {
+            let has = { (marker: String) in PathUtils.lstatError(PathUtils.join(current, marker)) == 0 }
+            if markers.contains(where: has) {
+                if found == nil {
+                    found = current
+                } else if tool == "Flutter" || tool == "Dart" {
+                    // Flutter's platform folders can sit below the Dart package.
+                    if has("pubspec.yaml") && (has(".dart_tool") || has("lib")) { found = current }
+                } else if ["Cargo", "Rust", "rust-analyzer"].contains(tool) {
+                    if let data = DeveloperMetadata.read(PathUtils.join(current, "Cargo.toml")),
+                       let text = String(data: data, encoding: .utf8), text.contains("[workspace]") {
+                        found = current
+                    }
+                } else if ["Android Studio", "Gradle", "Android Debug Bridge", "Android Emulator"].contains(tool) {
+                    if has("settings.gradle") || has("settings.gradle.kts") || has("pubspec.yaml") { found = current }
+                }
+            }
+            // A repository boundary separates unrelated nested projects, unless the tool's own project continues above.
+            if found != nil, has(".git") { break }
+            let parent = (current as NSString).deletingLastPathComponent
+            if parent == current { break }
+            current = parent
+        }
+        return found ?? path
     }
 
     private func components(of path: String, below ancestor: String) -> [String] {

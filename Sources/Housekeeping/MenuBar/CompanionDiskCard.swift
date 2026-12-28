@@ -29,12 +29,13 @@ struct CompanionDiskCard: View {
                 ring(disk, tint: tint)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: Metrics.inset) {
-                        Text((disk?.name ?? "Startup disk").uppercased())
-                            .font(TypeScale.micro)
-                            .tracking(0.8)
-                            .foregroundStyle(CompanionInk.muted)
-                            .lineLimit(1)
+                        Text(disk?.name ?? "Startup disk")
+                            .font(TypeScale.captionStrong)
+                            .foregroundStyle(CompanionInk.secondary)
+                            .lineLimit(2)
                             .truncationMode(.middle)
+                            .help(disk?.name ?? "Startup disk")
+                            .accessibilityAddTraits(.isHeader)
                         Spacer(minLength: 4)
                         if let blip = space.blip {
                             DiskChangeBadge(blip: blip).transition(reduceMotion ? .opacity : .diskBlip)
@@ -56,11 +57,12 @@ struct CompanionDiskCard: View {
                                  : "\(DiskSpaceFormat.bytes(disk.used)) used of \(DiskSpaceFormat.bytes(disk.total))")
                             .font(TypeScale.caption)
                             .monospacedDigit()
-                            .foregroundStyle(low ? Palette.warning : CompanionInk.muted)
-                            .lineLimit(1)
+                            .foregroundStyle(low ? Palette.warning : CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("Reading…").font(TypeScale.cardStat)
-                            .foregroundStyle(CompanionInk.muted)
+                        Text("Reading disk space…").font(TypeScale.bodyStrong)
+                            .foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                             .workingText()
                     }
                 }

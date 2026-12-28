@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// M21: what a real-Mac audit found that Cleanup missed. Project dependency folders that a lockfile can rebuild,
@@ -44,7 +45,9 @@ extension CleanupSources {
                        rebuildHint: "Rebuilds with pip/uv/poetry"),
         DependencyKind(folder: "venv", title: "Python environment", needs: [pythonManifests], marker: ["pyvenv.cfg"],
                        rebuildHint: "Rebuilds with pip/uv/poetry"),
-        DependencyKind(folder: "target", title: "Rust build", needs: [["Cargo.toml"]], marker: ["CACHEDIR.TAG"],
+        DependencyKind(folder: "target", title: "Rust build", needs: [["Cargo.toml"]],
+                       marker: ["CACHEDIR.TAG", ".rustc-info.json"],
+                       detail: "Keep Cargo.toml and Cargo.lock to rebuild these files",
                        rebuildHint: "Rebuilds with cargo build"),
         // Apple
         DependencyKind(folder: ".build", title: "Swift package build", needs: [["Package.swift", "Package.resolved"]],
@@ -52,10 +55,19 @@ extension CleanupSources {
         DependencyKind(folder: "Pods", title: "CocoaPods", needs: [["Podfile.lock"]], marker: ["Manifest.lock"],
                        sameAs: (inside: "Manifest.lock", beside: "Podfile.lock"), rebuildHint: "Rebuilds with pod install"),
         // Dart, Flutter, Android
-        DependencyKind(folder: ".dart_tool", title: "Dart tool cache", needs: [["pubspec.lock"]], marker: ["package_config.json"],
+        DependencyKind(folder: ".dart_tool", title: "Dart tool cache", needs: [["pubspec.lock"]],
+                       marker: ["package_config.json", "flutter_build"],
                        rebuildHint: "Rebuilds with dart/flutter pub get"),
         DependencyKind(folder: "build", title: "Flutter build", needs: [["pubspec.lock"]], marker: [".last_build_id"], risk: .review,
                        rebuildHint: "Rebuilds with flutter build"),
+        DependencyKind(folder: ".kotlin", title: "Kotlin build cache", needs: [gradleFiles],
+                       marker: ["sessions", "errors", "compileKotlin", "compileDebugKotlin"], risk: .review,
+                       rebuildHint: "Rebuilds with gradle build"),
+        DependencyKind(folder: ".externalNativeBuild", title: "Android native build", needs: [gradleFiles],
+                       marker: ["cmake", "ndkBuild"], risk: .review, rebuildHint: "Rebuilds with gradle build"),
+        DependencyKind(folder: "DerivedData", title: "Xcode project build", needs: [["*.xcodeproj", "*.xcworkspace", "Package.swift"]],
+                       marker: ["Build", "Index.noindex", "ModuleCache.noindex", "info.plist"], risk: .review,
+                       rebuildHint: "Rebuilds with xcodebuild"),
         DependencyKind(folder: ".gradle", title: "Gradle cache", needs: [gradleFiles], marker: ["buildOutputCleanup"],
                        rebuildHint: "Rebuilds with gradle"),
         DependencyKind(folder: "build", title: "Gradle build", needs: [gradleFiles, [".gradle"]],
@@ -143,9 +155,7 @@ extension CleanupSources {
     static let protectedHomeFolders: Set<String> = ["Desktop", "Documents", "Downloads"]
 
     /// Dependency folders of projects in the home folder, or in the folders chosen in Settings › Scanning (up to 3 levels
-    /// down). Ticked only when ticking is on, the project has a lockfile or manifest to rebuild them from, and neither
-    /// the project nor the folder changed for `dependencyDays` (60 unless changed).
-    // ponytail: no git check (ignored, clean); a folder whose files git tracks still comes back from the Trash.
+    /// down). Listed when the project has a lockfile or manifest to rebuild them from. Never preselected.
     static func projectDependencies(_ ctx: CleanupContext) -> CategoryResult {
         let info = CleanupCatalog.projectDependencies
         let settings = ctx.options.settings
@@ -205,7 +215,23 @@ extension CleanupSources {
                         hints[key] = kind.rebuildHint
                         candidates.append(dependencyCandidate(ctx, kind: kind, entry: entry, project: folder, activity: activity))
                     }
-                    continue // a project's own sub-folders aren't searched
+                    // Flutter platforms and Rust workspaces have their own generated folders. Never descend into
+                    // the artefact folders themselves or into dependency checkouts.
+                    guard depth < projectSearchDepth else { continue }
+                    let names = Set(entries.map(\.name))
+                    if names.contains("pubspec.yaml") {
+                        queue += entries.filter { searchable($0) && ["android", "ios", "macos", "linux", "windows", "packages"].contains($0.name) }
+                            .map { (url: $0.url, depth: depth + 1) }
+                    } else if names.contains("Cargo.toml") {
+                        queue += entries.filter { searchable($0) && ["crates", "packages", "apps"].contains($0.name) }
+                            .map { (url: $0.url, depth: depth + 1) }
+                    } else if names.contains(".git") {
+                        // Nested repositories in a monorepo are separate projects.
+                        queue += entries.filter {
+                            searchable($0) && PathUtils.lstatError($0.url.appendingPathComponent(".git").path) == 0
+                        }.map { (url: $0.url, depth: depth + 1) }
+                    }
+                    continue
                 }
                 guard depth < projectSearchDepth else { continue }
                 queue += entries.filter(searchable).map { (url: $0.url, depth: depth + 1) }
@@ -258,7 +284,7 @@ extension CleanupSources {
         return (found, deniedFolders.count)
     }
 
-    /// Ticked only when ticking is on, the kind is safe and (CocoaPods) the lockfiles agree; the age rule then decides.
+    /// Every dependency folder requires the user's explicit selection.
     static func dependencyCandidate(_ ctx: CleanupContext, kind: DependencyKind, entry: ListedEntry, project: URL,
                                     activity: Date?) -> Candidate {
         let settings = ctx.options.settings
@@ -266,11 +292,13 @@ extension CleanupSources {
             FileManager.default.contentsEqual(atPath: entry.url.appendingPathComponent(pair.inside).path,
                                               andPath: project.appendingPathComponent(pair.beside).path)
         } ?? true
-        let ticks = settings.tickDependencies && kind.risk == .safe && upToDate
-        let detail = upToDate ? kind.detail : kind.sameAs.map { "\($0.beside) changed since the last install" }
+        var detail = upToDate ? kind.detail : kind.sameAs.map { "\($0.beside) changed since the last install" }
+        if detail == nil, let activity {
+            detail = CleanupText.age(idle: max(0, ctx.options.now.timeIntervalSince(activity)),
+                                     threshold: settings.dependencyStale)
+        }
         var traits = ItemTraits(title: "\(project.lastPathComponent) · \(kind.title)", detail: detail,
-                                risk: ticks ? .safe : .review,
-                                staleAfter: ticks ? settings.dependencyStale : nil, lastUsed: activity)
+                                risk: .review, lastUsed: activity)
         traits.project = project.path
         return Candidate(url: entry.url, allowedRoot: project, isDirectory: true, modified: entry.modified, traits: traits)
     }
@@ -281,9 +309,34 @@ extension CleanupSources {
     static func projectActivity(_ ctx: CleanupContext, entries: [ListedEntry], skipping: Set<String>,
                                 project: URL) -> Date? {
         var dates = entries.filter { !skipping.contains($0.name) && $0.name != ".git" }.map(\.modified)
-        if let log = try? project.appendingPathComponent(".git/logs/HEAD")
-            .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate { dates.append(log) }
+        if let git = gitDirectory(of: project),
+           let log = DeveloperMetadata.modified(PathUtils.join(git, "logs/HEAD")) { dates.append(log) }
+        // Enclosing repositories also record work on nested projects.
+        var parent = project.deletingLastPathComponent()
+        let home = PathUtils.resolvePartially(ctx.roots.home.path)
+        while PathUtils.isStrictlyInside(PathUtils.resolvePartially(parent.path), home, caseInsensitive: true) {
+            if let git = gitDirectory(of: parent),
+               let log = DeveloperMetadata.modified(PathUtils.join(git, "logs/HEAD")) {
+                dates.append(log)
+                break
+            }
+            parent = parent.deletingLastPathComponent()
+        }
         return dates.max()
+    }
+
+    /// A repository's Git folder; worktrees and submodules store a `gitdir:` file instead.
+    static func gitDirectory(of project: URL) -> String? {
+        let git = project.appendingPathComponent(".git").path
+        var info = stat()
+        guard lstat(git, &info) == 0 else { return nil }
+        if (info.st_mode & S_IFMT) == S_IFDIR { return git }
+        guard (info.st_mode & S_IFMT) == S_IFREG,
+              let data = DeveloperMetadata.read(git, limit: 4096),
+              let text = String(data: data, encoding: .utf8), text.hasPrefix("gitdir:") else { return nil }
+        let target = text.dropFirst("gitdir:".count).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return nil }
+        return PathUtils.normalize(target.hasPrefix("/") ? target : PathUtils.join(project.path, target))
     }
 
     /// Temporary folders a developer tool unpacks and leaves behind when it stops early. Ticked when older than an hour.

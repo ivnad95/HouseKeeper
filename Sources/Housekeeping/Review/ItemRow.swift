@@ -13,10 +13,7 @@ struct ItemRow: View {
     @State private var expanded = false
 #endif
 
-    private var tier: CleaningTier {
-        let category = flow.result?.categories.first { $0.id == item.category }
-        return CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
-    }
+    private var tier: CleaningTier { flow.cleaningTier(of: item) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -34,6 +31,7 @@ struct ItemRow: View {
             } trailing: {
                 if !narrow {
                     ClassificationChip(tier: tier, compact: true)
+                        .help(CleaningTierClassifier.explanation(for: item, tier: tier))
                     Text(Format.date(item.lastUsed))
                         .font(TypeScale.caption)
                         .foregroundStyle(Palette.tertiary)
@@ -58,6 +56,8 @@ struct ItemRow: View {
             }
             .accessibilityAction(named: "Reveal in Finder") { model.reveal(item.url) }
 
+            ProjectItemDetails(item: item, liveActivity: flow.pendingWork.activity(for: item))
+
             if expanded {
                 ChildList(url: item.url, depth: 1)
             }
@@ -72,7 +72,7 @@ struct ItemRow: View {
 
     private var subtitle: String {
         let date = Format.date(item.lastUsed)
-        return [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots), item.rebuildHint,
+        return [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots),
                 narrow && !date.isEmpty ? date : nil].compactMap { $0 }
             .joined(separator: " · ")
     }
@@ -84,7 +84,8 @@ struct ItemRow: View {
         parts.append(tier.title)
         if !Format.date(item.lastUsed).isEmpty { parts.append("last used \(Format.date(item.lastUsed))") }
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
-        if let rebuildHint = item.rebuildHint { parts.append(rebuildHint) }
+        parts += ProjectItemDetails.lines(item: item, roots: model.roots,
+                                          liveActivity: flow.pendingWork.activity(for: item))
         return parts.joined(separator: ", ")
     }
 
@@ -93,6 +94,16 @@ struct ItemRow: View {
         Divider()
         Button("Ignore This Item") {
             model.addIgnoreRule(IgnoreRule(module: flow.module, target: .pathPrefix(item.url.path)))
+        }
+        Button("Protect This Item in All Modules") {
+            model.protectLocation(item.url.path)
+        }
+        if let project = item.project, !project.isEmpty {
+            Button("Protect This Project in All Modules") {
+                let ext = (project as NSString).pathExtension.lowercased()
+                model.protectLocation(["xcodeproj", "xcworkspace"].contains(ext)
+                                      ? (project as NSString).deletingLastPathComponent : project)
+            }
         }
         if let owner = item.ownerBundleID, let name = item.ownerName {
             Button("Ignore Everything from \(name)") {

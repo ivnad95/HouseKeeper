@@ -36,6 +36,14 @@ struct LandingView: View {
     let flow: ModuleFlow?
 
     var body: some View {
+        if module == .cleanup && flow?.style == nil {
+            ReclaimLandingView(flow: flow)
+        } else {
+            standardLanding
+        }
+    }
+
+    @ViewBuilder private var standardLanding: some View {
         let style = flow?.style ?? ModuleStyle.of(module)
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.gap) {
@@ -228,6 +236,14 @@ struct ScanningView: View {
     /// The live count and path are read by `Sampled` views (4 Hz and ~8 Hz), never here: this body doesn't run per
     /// `itemsVisited` write (M26 P23).
     var body: some View {
+        if flow.usesScanExperience && flow.module == .cleanup {
+            ReclaimScanningView(flow: flow)
+        } else {
+            standardScanning
+        }
+    }
+
+    @ViewBuilder private var standardScanning: some View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         VStack(spacing: 0) {
             Spacer()
