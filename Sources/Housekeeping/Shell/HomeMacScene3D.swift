@@ -6,14 +6,14 @@ import SwiftUI
 /// display, and a clickable hinge that smoothly opens and closes.
 struct HomeMacScene3D: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @GlassRendering private var rendering
     @State private var isClosed = false
     @State private var orbitYaw: Double = 0
     @State private var orbitPitch: Double = 0
     @State private var dragStart: (yaw: Double, pitch: Double)?
 
     var body: some View {
-        let isOpaque = opaque || GlassSupport.forceOpaque
+        let isOpaque = rendering.isSolid
         ZStack {
             if isOpaque {
                 HomeMacIllustration()
@@ -74,6 +74,8 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
     func makeNSView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero, options: nil)
         view.backgroundColor = .clear
+        view.setAccessibilityElement(false)
+        view.setAccessibilityChildren([])
         view.allowsCameraControl = false
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
@@ -235,6 +237,12 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
         context.coordinator.lastPitch = orbitPitch
         context.coordinator.entered = true
         return view
+    }
+
+    static func dismantleNSView(_ view: SCNView, coordinator: Coordinator) {
+        view.scene?.rootNode.removeAllActions()
+        view.isPlaying = false
+        view.scene = nil
     }
 
     func updateNSView(_ view: SCNView, context: Context) {

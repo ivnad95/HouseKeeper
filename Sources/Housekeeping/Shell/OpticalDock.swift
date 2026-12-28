@@ -9,8 +9,7 @@ import SwiftUI
 struct OpticalDock: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reduceMotionEffective) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorSchemeContrast) private var contrast
+    @GlassRendering private var rendering
     @Namespace private var activeLens
 
     let availableWidth: CGFloat
@@ -24,6 +23,11 @@ struct OpticalDock: View {
     @State private var suppressTooltipDelay = false
     @State private var hoverExitTask: Task<Void, Never>?
     @State private var keyMonitor: Any?
+    @State private var revealedManually = false
+    @FocusState private var focusedItem: NavItem?
+    @FocusState private var focusedControl: DockControl?
+
+    private enum DockControl: Hashable { case more, search }
 
     private static let allItems: [NavItem] = NavItem.mainItems + [.settings]
     private static let compactPrimaryItems: [NavItem] = [
@@ -37,8 +41,8 @@ struct OpticalDock: View {
     private var visibleItems: [NavItem] { useCompactOverflow ? Self.compactPrimaryItems : Self.allItems }
     private var baseSize: CGFloat { availableWidth < 920 ? 34 : 40 }
     private var slotWidth: CGFloat { availableWidth < 920 ? 42 : 48 }
-    private var isOpaque: Bool { opaque || GlassSupport.forceOpaque }
-    private var isHighContrast: Bool { contrast == .increased || GlassSupport.forceHighContrast }
+    private var isOpaque: Bool { rendering.isSolid }
+    private var isHighContrast: Bool { rendering == .highContrast }
     private static let spacing: CGFloat = 11
     // Restrained magnification: a lens that lifts neighbours without covering them or the labels.
     private static let maxScale: CGFloat = 1.38
@@ -49,8 +53,13 @@ struct OpticalDock: View {
         model.sidebarCollapsedByUser || isWorkActive || isSearchOpen
     }
 
+    private var keyboardFocused: Bool {
+        model.keyboardNavigated && (focusedItem != nil || focusedControl != nil)
+    }
+
     private var isAutoHidden: Bool {
-        shouldRetract && !hoveringReveal && pointerX == nil
+        if isSearchOpen { return true }
+        return shouldRetract && !hoveringReveal && pointerX == nil && !revealedManually && !keyboardFocused
     }
 
     var body: some View {
@@ -74,17 +83,38 @@ struct OpticalDock: View {
         )
 
         return ZStack(alignment: .bottom) {
-            if shouldRetract {
+            if shouldRetract && !isSearchOpen {
                 Color.clear
                     .frame(width: min(max(360, availableWidth * 0.5), 620), height: 34)
                     .contentShape(Rectangle())
+                    .allowsHitTesting(isAutoHidden)
                     .overlay(alignment: .bottom) {
                         if isAutoHidden {
-                            Capsule()
-                                .fill(.white.opacity(0.32))
-                                .frame(width: 68, height: 4)
-                                .padding(.bottom, 5)
-                                .transition(.opacity)
+                            Button {
+                                Motion.perform(reduceMotion, Motion.spring) {
+                                    revealedManually = true
+                                    focusedItem = visibleItems.first(where: { isSelected($0) }) ?? .home
+                                }
+                            } label: {
+                                HStack(spacing: Metrics.inset) {
+                                    Image(systemName: "chevron.up")
+                                        .font(TypeScale.glyph)
+                                    Text("Navigation")
+                                        .font(TypeScale.captionStrong)
+                                }
+                                .foregroundStyle(Palette.textPrimary)
+                                .padding(.horizontal, Metrics.inner)
+                                .frame(minHeight: Metrics.minimumTarget)
+                                .glassCapsule(interactive: true)
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .contentShape(.focusEffect, Capsule())
+                            .offset(y: -Metrics.compact)
+                            .help("Show navigation dock")
+                            .accessibilityLabel("Show navigation dock")
+                            .accessibilityHint("Reveals navigation to all workspaces")
+                            .transition(.opacity)
                         }
                     }
                     .onHover { hoveringReveal = $0 }
@@ -118,6 +148,7 @@ struct OpticalDock: View {
             .offset(y: isAutoHidden ? 98 : 0)
             .opacity(isAutoHidden ? 0.01 : 1)
             .allowsHitTesting(!isAutoHidden)
+            .disabled(isAutoHidden)
             .accessibilityHidden(isAutoHidden)
             .motionAnimation(Motion.spring, value: isAutoHidden)
             .onHover { hoveringReveal = $0 }
@@ -138,8 +169,35 @@ struct OpticalDock: View {
             hoveredIndex = nil
             suppressTooltipDelay = false
         }
+        .onChange(of: activeDestination) {
+            revealedManually = false
+        }
+        .onExitCommand {
+            if revealedManually {
+                revealedManually = false
+                focusedItem = nil
+                focusedControl = nil
+            }
+        }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Navigation Dock")
+        .accessibilityLabel("Navigation dock")
+    }
+
+    private var activeDestination: NavItem? {
+        Self.allItems.first(where: { isSelected($0) })
+    }
+
+    private func moveFocus(from item: NavItem, by offset: Int) {
+        let items = visibleItems
+        guard let index = items.firstIndex(of: item) else { return }
+        let next = index + offset
+        model.keyboardNavigated = true
+        if items.indices.contains(next) {
+            focusedItem = items[next]
+        } else if next >= items.count {
+            focusedItem = nil
+            focusedControl = useCompactOverflow ? .more : .search
+        }
     }
 
     private func dockButtons(items: [NavItem], layout: (scales: [CGFloat], totalWidth: CGFloat), effectiveHoveredIndex: Int?) -> some View {
@@ -153,18 +211,24 @@ struct OpticalDock: View {
                     scale: scale,
                     lift: lift,
                     isHovered: effectiveHoveredIndex == index
+                        || (reduceMotion && NSApp.isActive && hoveredIndex == index)
                 )
             }
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())
         .onContinuousHover { phase in
-            guard !reduceMotion, NSApp.isActive else { return }
+            guard NSApp.isActive else { return }
             switch phase {
             case .active(let location):
                 hoverExitTask?.cancel()
                 let nextHover = nearestIndex(x: location.x, scales: layout.scales)
-                if pointerX == nil {
+                if reduceMotion {
+                    Motion.withoutAnimation {
+                        pointerX = location.x
+                        hoveredIndex = nextHover
+                    }
+                } else if pointerX == nil {
                     Motion.perform(reduceMotion, Motion.dockLens) {
                         pointerX = location.x
                         hoveredIndex = nextHover
@@ -185,37 +249,10 @@ struct OpticalDock: View {
     // MARK: Dock Plate Material
 
     private var dockGlassPlate: some View {
-        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        return ZStack {
-            shape.fill(Palette.backgroundInk.opacity(isOpaque ? 0.96 : 0.56))
-            if !isOpaque {
-                shape.fill(.ultraThinMaterial).opacity(0.65)
-                shape.fill(LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(0.16), location: 0),
-                        .init(color: Palette.pool.opacity(0.12), location: 0.35),
-                        .init(color: .black.opacity(0.22), location: 1.0)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ))
-                GlassNoise.fill(shape, opacity: 0.025)
-            }
-            // Sculpted glass rim highlight
-            if isHighContrast {
-                shape.strokeBorder(Palette.cream.opacity(0.65), lineWidth: 1.5)
-            } else {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0.68), Palette.pool.opacity(0.30), .white.opacity(0.14)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 1.1
-                )
-            }
-        }
-        .elevated(.floating)
+        Color.clear
+            .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.06), elevation: .floating)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     // MARK: Dock Items
@@ -247,7 +284,7 @@ struct OpticalDock: View {
                         .overlay(alignment: .topTrailing) {
                             if let badge {
                                 Text(badge)
-                                    .font(.system(size: 8.5, weight: .bold))
+                                    .font(TypeScale.micro.weight(.bold))
                                     .monospacedDigit()
                                     .lineLimit(1)
                                     .fixedSize()
@@ -260,10 +297,10 @@ struct OpticalDock: View {
                             }
                         }
                         .overlay(alignment: .top) {
-                            if isHovered {
+                            if isHovered || (focusedItem == item && model.keyboardNavigated) {
                                 tooltipPill(for: item)
                                     .fixedSize()
-                                    .alignmentGuide(.top) { $0[.bottom] + (badge != nil ? 12 : 8) + (iconSide - iconBaseSize) }
+                                    .offset(y: -((badge != nil ? 12 : 8) + 28 + (iconSide - iconBaseSize)))
                                     .allowsHitTesting(false)
                                     .transition((reduceMotion || suppressTooltipDelay) ? .identity : .opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
                             }
@@ -273,26 +310,52 @@ struct OpticalDock: View {
                 .offset(y: lift)
 
                 Text(dockLabel(for: item))
-                    .font(.system(size: 10.5, weight: selected || isHovered ? .semibold : .medium))
-                    .foregroundStyle(selected || isHovered ? Palette.cream : Palette.secondary)
+                    .font(TypeScale.caption.weight(selected || isHovered ? .semibold : .medium))
+                    .foregroundStyle(selected || isHovered || isHighContrast ? Palette.cream : Palette.secondary)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
 
                 if selected {
                     Capsule()
-                        .fill(item.accent)
+                        .fill(isHighContrast ? Palette.cream : item.accent)
                         .frame(width: 20, height: 3)
-                        .matchedGeometryEffect(id: "dock.activeIndicator", in: activeLens)
+                        .matchedGeometryEffect(id: "dock.activeIndicator", in: activeLens, isSource: !reduceMotion)
                 } else {
                     Color.clear.frame(width: 20, height: 3)
                 }
             }
             // Fixed slot: scaling the icon must not push neighbours or move the pointer target.
             .frame(width: slotWidth)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+                        .fill(item.accent.opacity(isHighContrast ? 0.18 : 0.10))
+                        .padding(.horizontal, -Metrics.tight)
+                        .padding(.vertical, -Metrics.tight)
+                }
+            }
+            .overlay {
+                if focusedItem == item && model.keyboardNavigated {
+                    RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+                        .strokeBorder(Palette.cream, lineWidth: 2)
+                        .padding(-Metrics.tight)
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(DockButtonStyle())
-        .zIndex(isHovered ? 10 : 0)
+        .focused($focusedItem, equals: item)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) {
+            moveFocus(from: item, by: -1)
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            moveFocus(from: item, by: 1)
+            return .handled
+        }
+        .zIndex(isHovered || focusedItem == item ? 10 : 0)
         .contextMenu {
             Button("Open \(item.title)") {
                 model.navigate(to: item.destination)
@@ -312,16 +375,18 @@ struct OpticalDock: View {
             }
         }
         .accessibilityLabel(item.title)
-        .accessibilityValue(badge.map { "\($0)" } ?? (shortcutNum.map { "⌘\($0)" } ?? ""))
+        .accessibilityValue([badge.map { "Last result \($0)" }, shortcutNum.map { "Command \($0)" }]
+            .compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint("Open \(item.title)")
     }
 
     private var dividerBar: some View {
         Rectangle()
-            .fill(LinearGradient(colors: [.clear, Palette.cream.opacity(0.24), .clear], startPoint: .top, endPoint: .bottom))
+            .fill(LinearGradient(colors: [.clear, Palette.cream.opacity(isHighContrast ? 0.65 : 0.24), .clear], startPoint: .top, endPoint: .bottom))
             .frame(width: 1, height: baseSize * 0.95)
             .padding(.bottom, 6)
+            .accessibilityHidden(true)
     }
 
     private var searchDockButton: some View {
@@ -343,7 +408,7 @@ struct OpticalDock: View {
                 .frame(width: baseSize * 0.88, height: baseSize * 0.88)
 
                 Text("Search")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(TypeScale.caption.weight(.medium))
                     .foregroundStyle(Palette.secondary)
                     .lineLimit(1)
 
@@ -351,18 +416,29 @@ struct OpticalDock: View {
             }
         }
         .buttonStyle(DockButtonStyle())
+        .focused($focusedControl, equals: .search)
+        .onKeyPress(.leftArrow) {
+            if useCompactOverflow {
+                focusedControl = .more
+            } else {
+                focusedControl = nil
+                focusedItem = visibleItems.last
+            }
+            return .handled
+        }
         .help("Search workspaces (⌘K)")
         .accessibilityLabel("Search workspaces")
         .accessibilityHint("Opens Command Palette (Command K)")
     }
 
     private var overflowMenuButton: some View {
-        Menu {
+        let current = Self.compactOverflowItems.first(where: { isSelected($0) })
+        return Menu {
             ForEach(Self.compactOverflowItems) { item in
                 Button {
                     Motion.perform(reduceMotion, Motion.module) { model.navigate(to: item.destination) }
                 } label: {
-                    Label(item.title, systemImage: item.symbol)
+                    Label(item.title, systemImage: isSelected(item) ? "checkmark" : item.symbol)
                 }
             }
 #if !APP_STORE
@@ -389,17 +465,24 @@ struct OpticalDock: View {
                 .frame(width: baseSize * 0.88, height: baseSize * 0.88)
 
                 Text("More")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(Palette.secondary)
+                    .font(TypeScale.caption.weight(current == nil ? .medium : .semibold))
+                    .foregroundStyle(current == nil ? Palette.secondary : Palette.cream)
                     .lineLimit(1)
 
-                Color.clear.frame(width: 20, height: 3)
+                if let current {
+                    Capsule().fill(current.accent).frame(width: 20, height: 3)
+                } else {
+                    Color.clear.frame(width: 20, height: 3)
+                }
             }
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .focused($focusedControl, equals: .more)
         .accessibilityLabel("More workspaces")
+        .accessibilityValue(current.map { "Current workspace: \($0.title)" } ?? "")
+        .accessibilityAddTraits(current == nil ? [] : .isSelected)
     }
 
     // MARK: Floating Tooltip
@@ -422,7 +505,7 @@ struct OpticalDock: View {
                     .background(Capsule().fill(item.accent))
             } else if let shortcut {
                 Text(shortcut)
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(TypeScale.caption.weight(.medium).monospaced())
                     .foregroundStyle(Palette.secondary)
             }
         }
@@ -430,7 +513,7 @@ struct OpticalDock: View {
         .padding(.vertical, 5)
         .background(
             Capsule()
-                .fill(Palette.backgroundInk.opacity(isOpaque ? 0.96 : 0.88))
+                .fill(Palette.backgroundInk.opacity(isOpaque ? 1 : 0.94))
                 .overlay(
                     Capsule().strokeBorder(
                         isHighContrast ? Palette.cream.opacity(0.65) : .white.opacity(0.32),
