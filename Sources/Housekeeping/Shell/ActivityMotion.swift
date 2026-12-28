@@ -100,7 +100,7 @@ private struct RollingNumber: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contentTransition(reduceMotion ? .identity : .numericText(value: value))
-            .motionAnimation(Motion.spring, value: value)
+            .motionAnimation(Motion.chart, value: value)
     }
 }
 

@@ -28,6 +28,9 @@ struct ClutterReviewView: View {
             ClutterActionBar(model: model, flow: flow)
                 .padding(Metrics.inner)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            flow.refreshClassificationPaths()
+        }
     }
 
     /// Items the Select menu acts on: what's shown in the third column right now.

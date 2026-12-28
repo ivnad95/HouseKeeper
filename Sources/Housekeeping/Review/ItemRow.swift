@@ -14,8 +14,7 @@ struct ItemRow: View {
 #endif
 
     private var tier: CleaningTier {
-        let category = flow.result?.categories.first { $0.id == item.category }
-        return CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
+        flow.classification(for: item)
     }
 
     var body: some View {

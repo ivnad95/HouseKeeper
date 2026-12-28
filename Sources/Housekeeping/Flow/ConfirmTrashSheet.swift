@@ -138,11 +138,20 @@ struct ConfirmTrashSheet: View {
 
     private func tierCounts(_ items: [ScanItem]) -> [CleaningTier: Int] {
         var counts: [CleaningTier: Int] = [:]
-        let work = flow.pendingWork
         let categories = Dictionary((flow.result?.categories ?? []).map { ($0.id, $0) },
                                     uniquingKeysWith: { first, _ in first })
+        // The confirmation pre-check also walks descendants, which can reveal protected content inside a folder.
+        var refused: Set<String> = []
+        for blocked in flow.pendingCheck?.blocked ?? [] {
+            switch blocked.block {
+            case .guarded, .protectedByMacOS, .gone: refused.insert(blocked.item.id)
+            default: break
+            }
+        }
         for item in items {
-            let tier = CleaningTierClassifier.tier(for: item, category: categories[item.category], work: work)
+            let tier: CleaningTier = refused.contains(item.id)
+                ? .protected
+                : flow.classification(for: item, category: categories[item.category])
             counts[tier, default: 0] += 1
         }
         return counts

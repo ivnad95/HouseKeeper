@@ -15,15 +15,25 @@ final class ModuleFlow {
     private let trash: TrashService
     private let history: HistoryStore
 
-    var phase: Phase = .landing
+    var phase: Phase = .landing {
+        didSet {
+            if phase == .review, oldValue != .review { refreshClassificationPaths() }
+        }
+    }
     var result: ModuleResult? {
         didSet {
             index = ResultIndex(result)
             summary = SelectionSummary(index: index, selection: selection)
             recomputeHeld()
+            refreshClassificationPaths()
             if let result { onResultChange?(result) }
         }
     }
+    /// Display-only path checks, computed in the background. Reading a row's classification never touches the disk.
+    private(set) var classificationPaths = CleaningPathValidation()
+    @ObservationIgnored private var classificationTask: Task<Void, Never>?
+    @ObservationIgnored private var classificationNeedsRefresh = false
+    @ObservationIgnored private var classificationEpoch = 0
     /// M26 P19: per-result and per-selection caches behind `selectedItems`, `items(in:)`, `state(ofGroup:)` and
     /// friends; rebuilt in the `didSet`s above and below, read by the screens (see ModuleFlowSelection.swift).
     private(set) var index = ResultIndex.empty
@@ -108,6 +118,57 @@ final class ModuleFlow {
         self.trash = trash
         self.history = history
         self.scanner = scanner
+    }
+
+    // MARK: Classification
+
+    func classification(for item: ScanItem, category: CategoryResult?) -> CleaningTier {
+        classificationPaths.tier(for: item, category: category, work: pendingWork)
+    }
+
+    func classification(for item: ScanItem) -> CleaningTier {
+        let category = result?.categories.first { $0.id == item.category }
+        return classification(for: item, category: category)
+    }
+
+    /// Coalesces repeated requests so a scan that publishes partial results can't keep cancelling the checks.
+    func refreshClassificationPaths() {
+        guard result != nil || pendingTrash != nil else {
+            classificationEpoch &+= 1
+            classificationTask?.cancel()
+            classificationTask = nil
+            classificationNeedsRefresh = false
+            if classificationPaths != CleaningPathValidation() {
+                classificationPaths = CleaningPathValidation()
+            }
+            return
+        }
+        guard classificationTask == nil else {
+            classificationNeedsRefresh = true
+            return
+        }
+        let epoch = classificationEpoch
+        classificationTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.classificationEpoch == epoch else { return }
+                self.classificationNeedsRefresh = false
+                var items = self.result?.categories.flatMap(\.items) ?? []
+                if let pending = self.pendingTrash { items += pending }
+                let snapshot = items
+                let pathGuard = self.trash.pathGuard
+                let checked = await Task.detached(priority: .utility) {
+                    CleaningPathValidation(items: snapshot, pathGuard: pathGuard)
+                }.value
+                guard !Task.isCancelled, self.classificationEpoch == epoch else { return }
+                if self.classificationPaths != checked {
+                    self.classificationPaths = checked
+                }
+                if !self.classificationNeedsRefresh {
+                    self.classificationTask = nil
+                    return
+                }
+            }
+        }
     }
 
     // MARK: Scanning
@@ -280,6 +341,7 @@ final class ModuleFlow {
         pendingOpen = OpenFileSet()
         let token = UUID()
         pendingToken = token
+        refreshClassificationPaths()
         let openApps = CleanupScanSetup.openAppsNow()
         let trash = trash
         let module = module
