@@ -78,10 +78,18 @@ enum ProjectAnnotations {
         guard let first = relative.first else { return nil }
         if first == "DerivedData" { return "Xcode rebuilds on next build" }
         let kinds = CleanupSources.dependencyKinds.filter { $0.folder == first }
+        var entries: [String]?
         for kind in kinds {
             let matches = kind.needs.allSatisfy { group in
                 group.contains { name in
-                    !name.hasPrefix("*") && PathUtils.lstatError(PathUtils.join(project, name)) == 0
+                    if name.hasPrefix("*") {
+                        if entries == nil {
+                            entries = ((try? DirectoryListing.list(URL(fileURLWithPath: PathUtils.resolvePartially(project))).get()) ?? [])
+                                .map(\.name)
+                        }
+                        return CleanupSources.hasAny(of: [name], in: entries ?? [])
+                    }
+                    return PathUtils.lstatError(PathUtils.join(project, name)) == 0
                 }
             }
             if matches {
