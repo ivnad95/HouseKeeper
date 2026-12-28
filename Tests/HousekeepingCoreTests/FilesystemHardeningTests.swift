@@ -155,21 +155,17 @@ struct FilesystemHardeningTests {
             "/f/z", "/f/a", "/f/é/child", "/f/é", "/f", "/f/other",
             "/f/x/y/../../q/r/s", "/f/q", "/f/q/r",
         ]
-        func reference(_ values: [String]) -> [String] {
-            var keptPaths = Set<String>()
-            var kept: [String] = []
-            for value in values.sorted(by: { $0.count < $1.count }) {
-                let path = PathUtils.normalize(value)
-                var ancestor = (path as NSString).deletingLastPathComponent
-                var nested = false
-                while ancestor.count > 1 {
-                    if keptPaths.contains(ancestor) { nested = true; break }
-                    ancestor = (ancestor as NSString).deletingLastPathComponent
+        // Pairwise reference: keep a path unless another input is one of its ancestors.
+        func reference(_ values: [String]) -> Set<String> {
+            let normalised = values.map { PathUtils.normalize(URL(fileURLWithPath: $0).path) }
+            var result = Set<String>()
+            for path in normalised {
+                let nested = normalised.contains { other in
+                    other != "/" && other != path && path.hasPrefix(other + "/")
                 }
-                if nested || !keptPaths.insert(path).inserted { continue }
-                kept.append(value)
+                if !nested { result.insert(path) }
             }
-            return kept
+            return result
         }
         // Use distinct lengths so the reference sort is deterministic.
         var seen = Set<Int>()
@@ -177,17 +173,68 @@ struct FilesystemHardeningTests {
         for count in 0...unique.count {
             let input = Array(unique.suffix(count))
             let actual = PathUtils.outermost(input) { URL(fileURLWithPath: $0) }
-            #expect(actual == reference(input))
+            let normalised = actual.map { PathUtils.normalize(URL(fileURLWithPath: $0).path) }
+            #expect(Set(normalised) == reference(input))
+            #expect(normalised.count == Set(normalised).count)
         }
 
         let childFirst = ["/f/long/../../f/z/child", "/f/z", "/f/z/another-child"]
-        #expect(PathUtils.outermost(childFirst) { URL(fileURLWithPath: $0) } == reference(childFirst))
+        #expect(PathUtils.outermost(childFirst) { URL(fileURLWithPath: $0) } == ["/f/z"])
         let siblings = ["/f/parent/one", "/f/parent/two", "/f/parent-other"]
         #expect(PathUtils.outermost(siblings) { URL(fileURLWithPath: $0) }.count == 3)
         let requests = ["/f/p/child", "/f/p", "/f/p"].map {
             TrashRequest(url: URL(fileURLWithPath: $0), allowedRoot: URL(fileURLWithPath: "/f"))
         }
         #expect(TrashService.removingNested(requests).map(\.url.path) == ["/f/p"])
+    }
+
+    @Test func nestedRemovalUsesNormalisedDepth() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let root = try fx.dir("~/Library/Caches")
+        let child = try fx.file("~/Library/Caches/z/child.bin", bytes: 8_000)
+        let parent = child.deletingLastPathComponent()
+        let sibling = try fx.file("~/Library/Caches/z-other/keep.bin", bytes: 8_000)
+        let longParent = URL(fileURLWithPath: root.path + "/a-very-long-folder-name/../../Caches/z")
+        let duplicateParent = URL(fileURLWithPath: root.path + "/./z")
+        #expect(child.path.count < longParent.path.count)
+        #expect(PathUtils.normalize(longParent.path) == parent.path)
+
+        let urls = [child, sibling, longParent, duplicateParent, parent]
+        let expected = [parent.path, sibling.path]
+        #expect(PathUtils.outermost(urls) { $0 }.map(\.path) == expected)
+        #expect(PathUtils.outermost(Array(urls.reversed())) { $0 }.map(\.path) == [parent.path, sibling.path])
+
+        let items = urls.map {
+            ScanItem(url: $0, allowedRoot: root, allocatedSize: 8_192, logicalSize: 8_000,
+                     category: "userCaches", risk: .review, isDirectory: false, canTrash: true)
+        }
+        #expect(ScanItemFolding.outermost(items).map(\.url.path) == expected)
+
+        let roots = Roots.fromEnvironment(["HK_ROOT": fx.root.path])
+        try #require(roots.isOverridden)
+        let trash = TrashService(roots: roots)
+        let requests = [child, longParent, parent].map { TrashRequest(url: $0, allowedRoot: root) }
+        for request in requests {
+            try #require(PathUtils.isStrictlyInside(PathUtils.normalize(request.url.path), fx.root.path))
+        }
+        #expect(TrashService.removingNested(requests).map(\.url.path) == [parent.path])
+
+        let outcome = trash.moveToTrash(requests, module: .cleanup)
+        defer {
+            _ = trash.undo(batch: outcome.batch)
+            for entry in trash.ledger.entries(inBatch: outcome.batch) {
+                var info = stat()
+                if lstat(entry.trashed, &info) == 0, entry.inode == UInt64(info.st_ino) {
+                    try? FileManager.default.removeItem(atPath: entry.trashed)
+                }
+            }
+        }
+        #expect(outcome.failures.isEmpty)
+        #expect(outcome.moved.count == 1)
+        #expect(PathUtils.lstatError(parent.path) != 0)
+        #expect(PathUtils.lstatError(sibling.path) == 0)
+        #expect(trash.undo(batch: outcome.batch).restored.count == 1)
+        #expect(try Data(contentsOf: child).count == 8_000)
     }
 
     @Test func helperRespectsEverySystemProtectionFlag() {

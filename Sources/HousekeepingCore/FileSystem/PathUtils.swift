@@ -147,15 +147,24 @@ public enum PathUtils {
 }
 
 extension PathUtils {
-    /// Keeps the first occurrence of each path and drops paths below another kept path.
-    /// Shortest original paths come first, so a parent is normally considered before its children.
+    /// Keeps the shortest spelling of each path and drops paths below another kept path.
+    /// Normalised depth puts every parent before its children, whatever spelling the caller used.
     static func outermost<T>(_ items: [T], url: (T) -> URL) -> [T] {
         guard !items.isEmpty else { return [] }
-        var entries = items.map { item -> (item: T, length: Int, path: String) in
+        var entries = items.enumerated().map { index, item -> (item: T, depth: Int, length: Int, index: Int, path: String) in
             let original = url(item).path
-            return (item, original.count, normalize(original))
+            let path = normalize(original)
+            var depth = 0
+            if path != "/" {
+                for byte in path.utf8 where byte == 0x2F { depth += 1 }
+            }
+            return (item, depth, original.count, index, path)
         }
-        entries.sort { $0.length < $1.length }
+        entries.sort {
+            if $0.depth != $1.depth { return $0.depth < $1.depth }
+            if $0.length != $1.length { return $0.length < $1.length }
+            return $0.index < $1.index
+        }
 
         var keptPaths = Set<String>()
         keptPaths.reserveCapacity(entries.count)
@@ -184,10 +193,6 @@ extension PathUtils {
             for folder in chain { covered[folder] = nested }
             if nested || !keptPaths.insert(path).inserted { continue }
             kept.append(entry.item)
-            // An unusual spelling can put a child before its parent. Discard cached answers in that case.
-            if covered[path] != nil {
-                covered.removeAll(keepingCapacity: true)
-            }
         }
         return kept
     }
