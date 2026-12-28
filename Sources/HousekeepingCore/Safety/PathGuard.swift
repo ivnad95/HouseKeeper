@@ -134,9 +134,9 @@ public struct PathGuard: Sendable {
         if let reason = ProjectProtection.directReason(for: target, roots: roots) {
             throw .denied(path: logical, rule: reason)
         }
-        let developer = ProjectProtection.isDeveloperArtefact(target, roots: roots)
-            || ProjectProtection.isDeveloperArtefact(logical, roots: roots)
-        if developer, ProjectProtection.isInsideGit(target) {
+        let developer = ProjectProtection.isWithinDeveloperArtefact(target, roots: roots)
+            || (logical != target && ProjectProtection.isWithinDeveloperArtefact(logical, roots: roots))
+        if developer, ProjectProtection.isInsideGit(target) || ProjectProtection.isInsideGit(logical) {
             throw .denied(path: logical, rule: ProjectProtection.gitMetadataReason)
         }
 

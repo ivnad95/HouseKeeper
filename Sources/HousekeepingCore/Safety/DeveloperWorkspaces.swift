@@ -340,7 +340,11 @@ enum DockerSocket {
             let key = parts[0].lowercased()
             let value = parts[1].trimmingCharacters(in: .whitespaces).lowercased()
             if key == "transfer-encoding", value.contains("chunked") { chunked = true }
-            if key == "content-length" { length = Int(value) }
+            if key == "content-length" {
+                guard let parsed = Int(value), parsed >= 0 else { return nil }
+                if let previous = length, previous != parsed { return nil }
+                length = parsed
+            }
         }
         if chunked {
             var result = Data()
