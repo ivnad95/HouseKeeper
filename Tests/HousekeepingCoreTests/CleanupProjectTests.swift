@@ -65,11 +65,11 @@ struct CleanupProjectTests {
         let found = try Self.items(await CleanupDeveloperTests.scan(fx), CleanupCatalog.projectDependencies)
         func item(_ path: String) -> ScanItem? { found[fx.resolve(path).path] }
         let old = try #require(item("~/Developer/old-app/node_modules"))
-        #expect(old.risk == .safe && !old.selected && old.cleaningTier == .advanced && old.title == "old-app · Node packages")
+        #expect(old.risk == .review && !old.selected && old.canTrash && old.cleaningTier == .advanced && old.title == "old-app · Node packages")
         #expect(old.allocatedSize >= 25_000) // nested packages counted inside, not listed on their own
         let active = try #require(item("~/Developer/active-app/node_modules"))
         #expect(active.risk == .review && !active.selected)
-        #expect(item("~/old-py/.venv")?.risk == .safe)
+        #expect(item("~/old-py/.venv")?.risk == .review)
         let rusty = try #require(item("~/Developer/rusty/target"))
         #expect(rusty.title == "rusty · Rust build" && rusty.risk == .review)
         for path in ["~/Developer/no-lock/node_modules", "~/Developer/not-a-venv/venv", "~/Documents/doc-app/node_modules",
@@ -82,7 +82,7 @@ struct CleanupProjectTests {
 
         let withAccess = try Self.items(await CleanupDeveloperTests.scan(fx, options: CleanupOptions(fullDiskAccess: true)),
                                         CleanupCatalog.projectDependencies)
-        #expect(withAccess[fx.resolve("~/Documents/doc-app/node_modules").path]?.risk == .safe)
+        #expect(withAccess[fx.resolve("~/Documents/doc-app/node_modules").path]?.risk == .review)
     }
 
     @Test func toolLeftoversOlderThanAnHourAreTicked() async throws {
@@ -154,12 +154,12 @@ extension CleanupProjectTests {
             let label = "\(kind.folder) (\(kind.title))"
             let item = try #require(found[fx.resolve("~/Developer/kind-\(index)/\(kind.folder)").path], "\(label)")
             #expect(item.title == "kind-\(index) · \(kind.title)", "\(label)")
-            #expect(item.risk == kind.risk && !item.selected && item.cleaningTier == .advanced, "\(label)")
+            #expect(item.risk == .review && !item.selected && item.canTrash && item.cleaningTier == .advanced, "\(label)")
         }
         #expect(found.count == kinds.count)
     }
 
-    @Test func podsAreTickedOnlyWhenManifestMatchesPodfileLock() async throws {
+    @Test func podsRequireReviewAndExplainMismatchedLockfiles() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         let lock = Data("PODS:\n  - Alamofire (5.9.1)\n".utf8)
         try fx.file("~/Developer/same/Podfile.lock", contents: lock)
@@ -170,7 +170,7 @@ extension CleanupProjectTests {
         try fx.file("~/Developer/changed/Pods/Alamofire/Source/A.swift", bytes: 9_000)
         for path in ["~/Developer/same", "~/Developer/changed"] { try Self.ageTree(fx, path, days: 90) }
         let found = try Self.items(await CleanupDeveloperTests.scan(fx), CleanupCatalog.projectDependencies)
-        #expect(found[fx.resolve("~/Developer/same/Pods").path]?.risk == .safe)
+        #expect(found[fx.resolve("~/Developer/same/Pods").path]?.risk == .review)
         let changed = try #require(found[fx.resolve("~/Developer/changed/Pods").path])
         #expect(changed.risk == .review && !changed.selected)
         #expect(changed.detail == "Podfile.lock changed since the last install")
@@ -185,7 +185,7 @@ extension CleanupProjectTests {
         try fx.file("~/Developer/script/build/intermediates/x.o", bytes: 9_000)
         for path in ["~/Developer/android", "~/Developer/script"] { try Self.ageTree(fx, path, days: 90) }
         let found = try Self.items(await CleanupDeveloperTests.scan(fx), CleanupCatalog.projectDependencies)
-        #expect(found[fx.resolve("~/Developer/android/.gradle").path]?.risk == .safe)
+        #expect(found[fx.resolve("~/Developer/android/.gradle").path]?.risk == .review)
         let build = try #require(found[fx.resolve("~/Developer/android/build").path])
         #expect(build.risk == .review && !build.selected && build.title == "android · Gradle build")
         #expect(found[fx.resolve("~/Developer/script/build").path] == nil)
@@ -212,5 +212,84 @@ extension CleanupProjectTests {
         let never: Set<String> = ["Saved", "Build", "Builds", "zig-out", "MemoryCaptures", "dist", "coverage", "out", "public"]
         #expect(kinds.allSatisfy { !never.contains($0.folder) })
         #expect(kinds.allSatisfy { !$0.needs.isEmpty && !$0.marker.isEmpty })
+    }
+}
+
+extension CleanupProjectTests {
+    @Test func flutterAndroidAndRustBuildsAreListedForReview() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("~/flutter-app/pubspec.yaml")
+        try fx.file("~/flutter-app/pubspec.lock")
+        try fx.file("~/flutter-app/.dart_tool/flutter_build/output", bytes: 9_000)
+        try fx.file("~/flutter-app/build/.last_build_id")
+        try fx.file("~/flutter-app/build/app", bytes: 9_000)
+        try fx.file("~/flutter-app/android/settings.gradle")
+        try fx.file("~/flutter-app/android/.gradle/buildOutputCleanup/data", bytes: 9_000)
+        try fx.file("~/flutter-app/android/.kotlin/sessions/data", bytes: 9_000)
+        try fx.file("~/flutter-app/android/.externalNativeBuild/cmake/data", bytes: 9_000)
+
+        try ProjectProtectionFixture.text(fx, "~/rust-app/Cargo.toml", "[workspace]\n")
+        try fx.file("~/rust-app/target/.rustc-info.json")
+        try fx.file("~/rust-app/target/debug/app", bytes: 9_000)
+        try ProjectProtectionFixture.text(fx, "~/rust-app/crates/core/Cargo.toml", "[package]\n")
+        try fx.file("~/rust-app/crates/core/target/CACHEDIR.TAG")
+        try fx.file("~/rust-app/crates/core/target/debug/core", bytes: 9_000)
+
+        try fx.dir("~/mac-app/Mac.xcodeproj")
+        try fx.file("~/mac-app/DerivedData/Build/app.o", bytes: 9_000)
+        try fx.file("~/personal/DerivedData/notes.txt", bytes: 9_000)
+        for path in ["~/flutter-app", "~/rust-app", "~/mac-app", "~/personal"] {
+            try Self.ageTree(fx, path, days: 90)
+        }
+        let found = try Self.items(await CleanupDeveloperTests.scan(fx), CleanupCatalog.projectDependencies)
+        let expected = [
+            "~/flutter-app/.dart_tool", "~/flutter-app/build", "~/flutter-app/android/.gradle",
+            "~/flutter-app/android/.kotlin", "~/flutter-app/android/.externalNativeBuild",
+            "~/rust-app/target", "~/rust-app/crates/core/target", "~/mac-app/DerivedData",
+        ]
+        #expect(Set(found.keys) == Set(expected.map { fx.resolve($0).path }))
+        for item in found.values {
+            #expect(item.risk == .review && !item.selected && item.canTrash, "\(item.url.path)")
+            #expect(item.project != nil && item.rebuildHint != nil)
+            #expect(!QuickCleanPlan.isEligible(item))
+        }
+    }
+
+    @Test func excludingAProjectAlsoExcludesItsXcodeBuildData() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try ProjectProtectionFixture.plant(fx)
+        let project = fx.resolve(ProjectProtectionFixture.project).path
+        let inner = fx.resolve(ProjectProtectionFixture.project + "/nested/node_modules/left-pad").path
+        let ignore = [
+            IgnoreRule(module: .cleanup, target: .pathPrefix(project)),
+        ]
+        let scanner = CleanupScanner(roots: fx.roots, ignore: ignore, pathGuard: PathGuardTests.makeGuard(fx))
+        let result = await scanner.scan()
+        #expect(!result.allItems.contains { $0.url.path.hasPrefix(project + "/") })
+        #expect(!result.allItems.contains { $0.url.path == fx.resolve(ProjectProtectionFixture.derived).path })
+
+        let nested = CleanupScanner(roots: fx.roots,
+                                    ignore: [IgnoreRule(module: .cleanup, target: .pathPrefix(inner))],
+                                    pathGuard: PathGuardTests.makeGuard(fx))
+        let nestedResult = await nested.scan()
+        #expect(!nestedResult.allItems.contains {
+            $0.url.path == fx.resolve(ProjectProtectionFixture.project + "/nested/node_modules").path
+        })
+        #expect(nestedResult.allItems.contains {
+            $0.url.path == fx.resolve(ProjectProtectionFixture.project + "/node_modules").path
+        })
+    }
+
+    @Test func worktreeGitLogsDescribeRecentProjectActivity() async throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try Self.node(fx, "~/Developer/worktree")
+        try ProjectProtectionFixture.text(fx, "~/Developer/worktree/.git", "gitdir: ../../metadata/worktree\n")
+        let log = try fx.file("~/metadata/worktree/logs/HEAD")
+        try Self.ageTree(fx, "~/Developer/worktree", days: 90)
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: log.path)
+        let found = try Self.items(await CleanupDeveloperTests.scan(fx), CleanupCatalog.projectDependencies)
+        let item = try #require(found[fx.resolve("~/Developer/worktree/node_modules").path])
+        #expect(item.detail == CleanupText.age(idle: 0, threshold: CleanupSettings().dependencyStale))
+        #expect(!item.selected && item.risk == .review)
     }
 }

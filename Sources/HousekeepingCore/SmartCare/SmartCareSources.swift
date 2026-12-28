@@ -54,6 +54,7 @@ public struct SmartCareSources: Sendable {
             duplicates: { ignore, progress in
                 var scanner = ClutterScanner(roots: roots, target: roots.home, ignore: ignore, options: duplicateOptions)
                 scanner.memo = memo
+                scanner.work = await cleanupOptions().work
                 let report = await scanner.scan(progress: progress)
                 memo?.saveInBackground() // after the scan, into the app's own data, without holding up the result
                 return duplicatesPart(report)

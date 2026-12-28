@@ -115,7 +115,7 @@ public enum CleanupCatalog {
     // M21
     public static let projectDependencies = CategoryInfo(
         id: "projectDependencies", group: developer, title: "Old Project Dependencies", symbol: "shippingbox",
-        explanation: "Packages your projects installed (node_modules, Python environments, Rust builds). The project's lockfile installs them again exactly when you next work on it. Nothing here is preselected. Choose the projects whose dependencies you want to install again later; your own files in the project are never listed.",
+        explanation: "Packages your projects installed (node_modules, Python environments, Rust builds). The project's lockfile installs them again exactly when you next work on it. These folders are never preselected: review them and select each one yourself. Your own files in the project are never listed.",
         actionable: true)
     public static let toolLeftovers = CategoryInfo(
         id: "toolLeftovers", group: developer, title: "Developer Tool Leftovers", symbol: "wrench.and.screwdriver",

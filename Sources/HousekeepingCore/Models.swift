@@ -86,6 +86,8 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public var scanActivity: String? = nil
     /// A more cautious tier from another module that found the same item.
     var mergedCleaningTier: CleaningTier? = nil
+    /// Why the project or item was considered active when scanned.
+    public var activityReason: String? = nil
 
     public init(
         url: URL, allowedRoot: URL, title: String? = nil, detail: String? = nil,

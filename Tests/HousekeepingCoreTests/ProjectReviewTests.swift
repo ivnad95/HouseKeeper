@@ -40,7 +40,7 @@ struct ProjectReviewTests {
         #expect(group.items.count == 2)
         #expect(group.items[0].allocatedSize >= group.items[1].allocatedSize)
         #expect(group.totalBytes == outerNM.allocatedSize + derived.allocatedSize)
-        #expect(group.selectedBytes == (derived.selected ? derived.allocatedSize : 0))
+        #expect(group.selectedBytes == derived.allocatedSize)
         #expect(!group.isActiveWork)
     }
 
@@ -72,7 +72,7 @@ struct ProjectReviewTests {
             fx.resolve("~/Developer/cmake/build").path,
         ])
         let rusty = try #require(deps.items.first { $0.url.path == fx.resolve("~/Developer/rusty/target").path })
-        #expect(rusty.risk == .safe && !rusty.selected && rusty.cleaningTier == .advanced && rusty.rebuildHint == "Rebuilds with cargo build")
+        #expect(rusty.risk == .review && !rusty.selected && rusty.canTrash && rusty.cleaningTier == .advanced && rusty.rebuildHint == "Rebuilds with cargo build")
 
         let cmake = try #require(deps.items.first { $0.url.path == fx.resolve("~/Developer/cmake/build").path })
         #expect(cmake.risk == .review && !cmake.selected && cmake.rebuildHint == "Rebuilds with cmake --build")
@@ -197,7 +197,7 @@ struct ProjectReviewTests {
         let idleNM = try #require(deps.items.first { $0.url.path == fx.resolve("~/Developer/idle-app/node_modules").path })
         #expect(activeNM.risk == .review && !activeNM.selected)
         #expect(activeDD.risk == .review && !activeDD.selected)
-        #expect(idleNM.risk == .safe && !idleNM.selected && idleNM.cleaningTier == .advanced)
+        #expect(idleNM.risk == .review && !idleNM.selected && idleNM.canTrash && idleNM.cleaningTier == .advanced)
 
         let index = ProjectReviewIndex(items: deps.items + xcode.items, work: work)
         let activeGroup = try #require(index.groups.first { $0.name == "active-app" })

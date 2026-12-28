@@ -105,7 +105,7 @@ public enum CleaningTierClassifier: Sendable {
         var result: CleaningTier
         if CleaningTierCatalog.isAdvanced(item.category) || permission == .administrator {
             result = .advanced
-        } else if activity != nil || item.scanActivity != nil || ownerIsOpen(item, openApps: openApps) {
+        } else if activity != nil || item.scanActivity != nil || item.activityReason != nil || ownerIsOpen(item, openApps: openApps) {
             result = .reviewRequired
         } else if item.risk == .review || !item.selected || ambiguous || permission == .fullDiskAccess {
             result = .reviewRequired
@@ -165,9 +165,7 @@ public enum CleaningTierClassifier: Sendable {
     }
 
     private static func activity(for item: ScanItem, work: WorkSignals) -> String? {
-        guard !work.isEmpty else { return nil }
-        if let project = item.project, let reason = work.activity(for: project) { return reason }
-        return work.activity(for: item.url.path)
+        work.activity(for: item)
     }
 
     /// Also checks the path on disk. Call off the main thread; the move itself checks again.
@@ -194,7 +192,7 @@ public enum CleaningTierClassifier: Sendable {
     }
 
     public static func explanation(for item: ScanItem, tier: CleaningTier) -> String {
-        if tier != .protected, let activity = item.scanActivity {
+        if tier != .protected, let activity = item.scanActivity ?? item.activityReason {
             return "\(tier.explanation) \(activity)."
         }
         return tier.explanation
