@@ -14,8 +14,8 @@ struct ScanExperienceTests {
         try CleanupScannerTests.populate(fx)
         let progress = ScanProgress()
         let skipped = Set([CleanupCatalog.iosBackups.id])
-        let scanned = await CleanupScanner(roots: fx.roots, skipping: skipped,
-                                           pathGuard: PathGuardTests.makeGuard(fx)).scan(progress: progress)
+        let scanned = await CleanupScanner(roots: fx.roots, pathGuard: PathGuardTests.makeGuard(fx),
+                                           skipping: skipped).scan(progress: progress)
         let statuses = progress.categoryStatuses
         #expect(!scanned.wasCancelled)
         #expect(Set(statuses.map(\.id)) == Set(CleanupCatalog.all.map(\.id)).subtracting(skipped))

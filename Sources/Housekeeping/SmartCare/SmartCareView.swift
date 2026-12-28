@@ -158,10 +158,8 @@ struct SystemOverviewDashboard: View {
 
     private var storageCapacityBand: some View {
         let disk = app.diskSpace.disk
-        let total = max(1, disk?.total ?? 1)
-        let free = min(total, max(0, disk?.available ?? 0))
-        let used = total - free
-        let ratio = Double(used) / Double(total)
+        let used = disk?.used ?? 0
+        let ratio = DiskSpaceFormat.usedRingFraction(disk)
 
         return VStack(alignment: .leading, spacing: Metrics.inner) {
             Label("Mac storage", systemImage: "internaldrive")
@@ -169,11 +167,11 @@ struct SystemOverviewDashboard: View {
                 .accessibilityAddTraits(.isHeader)
             if let disk {
                 HStack(alignment: .firstTextBaseline, spacing: Metrics.inset) {
-                    Text(Format.bytes(disk.available))
+                    Text(DiskSpaceFormat.bytes(disk.available))
                         .font(TypeScale.statValue)
                         .monospacedDigit()
                         .foregroundStyle(Palette.textPrimary)
-                    Text("available of \(Format.bytes(disk.total))")
+                    Text("available of \(DiskSpaceFormat.bytes(disk.total))")
                         .font(TypeScale.body)
                         .foregroundStyle(Palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -189,11 +187,13 @@ struct SystemOverviewDashboard: View {
                 .frame(height: 12)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Mac storage used")
-                .accessibilityValue("\(Int((ratio * 100).rounded())) percent, \(Format.bytes(used)) of \(Format.bytes(disk.total))")
+                .accessibilityValue(DiskSpaceFormat.usedPercent(disk).map {
+                    "\($0) percent, \(DiskSpaceFormat.bytes(used)) of \(DiskSpaceFormat.bytes(disk.total))"
+                } ?? "not measured")
                 HStack {
-                    Text("\(Format.bytes(used)) used")
+                    Text("\(DiskSpaceFormat.bytes(used)) used")
                     Spacer()
-                    Text("\(Int((ratio * 100).rounded()))% used")
+                    Text("\(DiskSpaceFormat.usedPercentText(disk)) used")
                 }
                 .font(TypeScale.caption)
                 .foregroundStyle(Palette.secondary)

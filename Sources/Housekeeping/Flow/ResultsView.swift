@@ -290,41 +290,49 @@ private struct GroupCard: View {
         let visibleCategories = categories.filter { !$0.items.isEmpty || $0.needsPermission != nil || $0.isMeasuring }
 
         return VStack(alignment: .leading, spacing: Metrics.inset) {
-            Button {
-                flow.review(group: group)
-            } label: {
-                HStack(spacing: Metrics.control) {
-                    if !flow.usesScanExperience {
-                        Image(systemName: selected.isEmpty ? "square" :
-                              selected.count == items.count ? "checkmark.square.fill" : "minus.square.fill")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(selected.isEmpty ? Palette.secondary : Palette.freeAction)
+            HStack(alignment: .center, spacing: Metrics.control) {
+                if flow.usesScanExperience {
+                    TriCheckbox(state: flow.state(of: items), enabled: items.contains(where: \.canTrash),
+                                label: "Select all in \(group.title)") {
+                        flow.toggleAll(items)
+                    }
+                }
+                Button {
+                    flow.review(group: group)
+                } label: {
+                    HStack(spacing: Metrics.control) {
+                        if !flow.usesScanExperience {
+                            Image(systemName: selected.isEmpty ? "square" :
+                                  selected.count == items.count ? "checkmark.square.fill" : "minus.square.fill")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(selected.isEmpty ? Palette.secondary : Palette.freeAction)
+                                .accessibilityHidden(true)
+                        }
+                        IconTile(symbol: group.symbol, accent: accent, size: 36, prominent: true)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group.title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
+                            Text(group.summary).font(TypeScale.caption).foregroundStyle(Palette.secondary)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: Metrics.inset)
+                        VStack(alignment: .trailing, spacing: Metrics.pair) {
+                            Text(Format.bytes(total)).font(TypeScale.bodyStrong).monospacedDigit()
+                                .fixedSize()
+                            if flow.usesScanExperience {
+                                Text("\(selected.count) selected")
+                                    .font(TypeScale.caption).monospacedDigit()
+                                    .foregroundStyle(Palette.secondary)
+                            }
+                        }
+                        Image(systemName: "chevron.right").foregroundStyle(Palette.secondary)
                             .accessibilityHidden(true)
                     }
-                    IconTile(symbol: group.symbol, accent: accent, size: 36, prominent: true)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(group.title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
-                        Text(group.summary).font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                            .lineLimit(2)
-                    }
-                    Spacer(minLength: Metrics.inset)
-                    VStack(alignment: .trailing, spacing: Metrics.pair) {
-                        Text(Format.bytes(total)).font(TypeScale.bodyStrong).monospacedDigit()
-                            .fixedSize()
-                        if flow.usesScanExperience {
-                            Text("\(selected.count) selected")
-                                .font(TypeScale.caption).monospacedDigit()
-                                .foregroundStyle(Palette.secondary)
-                        }
-                    }
-                    Image(systemName: "chevron.right").foregroundStyle(Palette.secondary)
-                        .accessibilityHidden(true)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Review \(group.title), \(Format.bytes(total)), \(selected.count) selected")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Review \(group.title), \(Format.bytes(total)), \(selected.count) selected")
             HStack(spacing: Metrics.inset) {
                 chip(items: items, selected: selected)
                 if !visibleCategories.isEmpty {

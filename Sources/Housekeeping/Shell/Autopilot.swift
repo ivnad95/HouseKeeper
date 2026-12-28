@@ -59,8 +59,19 @@ enum Autopilot {
             model.showUtilities()
         case "scanning":
             model.showModule(.cleanup)
+            if model.roots.isOverridden {
+                flow.startScan()
+                guard await waitUntil({ flow.phase == .results }) else { return }
+            }
             flow.previewScanning(path: model.roots.home("Library/Caches/com.example.browser/Cache_Data/f_01a2b3").path,
                                  items: 48_213)
+        case "stopped":
+            guard model.roots.isOverridden else { return }
+            model.showModule(.cleanup)
+            flow.startScan()
+            guard await waitUntil({ flow.phase == .results }), let result = flow.result else { return }
+            flow.show(ModuleResult(module: result.module, categories: Array(result.categories.prefix(max(1, result.categories.count / 2))),
+                                   startedAt: result.startedAt, finishedAt: result.finishedAt, wasCancelled: true))
         case "settings":
             model.showSettings(ProcessInfo.processInfo.environment["HK_SETTINGS_TAB"])
         case "emptyTrash": // M24: the sidebar's Empty Trash confirm (the fixture's Trash holds a file)
@@ -75,6 +86,7 @@ enum Autopilot {
                 let group = env["HK_AUTOPILOT_GROUP"].flatMap { id in flow.result?.groups.first { $0.id == id } }
                 flow.review(group: group)
                 if let category = env["HK_AUTOPILOT_CATEGORY"] { flow.focusedCategoryID = category } // M18
+                if let tier = env["HK_AUTOPILOT_TIER"].flatMap(CleaningTier.init(rawValue:)) { flow.review(tier: tier) }
             }
             // M18: `HK_AUTOPILOT_SELECT=all` ticks everything first, so the sheet shows open apps and skipped items.
             if step == "confirm" && env["HK_AUTOPILOT_SELECT"] == "all" { flow.selectAll() }
@@ -147,6 +159,21 @@ extension ModuleFlow {
     func previewScanning(path: String, items: Int) {
         currentPath = path
         itemsVisited = items
+        if usesScanExperience, !categoryStatuses.isEmpty {
+            categoryStatuses = categoryStatuses.enumerated().map { index, status in
+                var status = status
+                if index % 4 == 1 {
+                    status.state = .scanning
+                    status.itemCount = 0
+                    status.bytes = 0
+                } else if index % 4 == 3 {
+                    status.state = .waiting
+                    status.itemCount = 0
+                    status.bytes = 0
+                }
+                return status
+            }
+        }
         phase = .scanning
     }
 }
