@@ -24,7 +24,7 @@ struct SmartCareView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.phase)
+        .motionAnimation(Motion.screen, value: flow.phase)
         .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
                              set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
             ConfirmTrashSheet(flow: flow, items: pending.items)
@@ -289,12 +289,8 @@ struct PartChip: View {
             Text(part.title).foregroundStyle(Palette.cream.opacity(0.86))
         }
         .font(TypeScale.label)
-        .lineLimit(1)
+        .chipSurface(tint: Palette.cream)
         .fixedSize()
-        .padding(.horizontal, 11)
-        .padding(.vertical, Metrics.inset)
-        .background(Capsule().fill(Palette.cream.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Palette.cream.opacity(0.09), lineWidth: 0.75))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Checks \(part.title)")
     }

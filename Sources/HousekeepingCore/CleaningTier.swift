@@ -31,13 +31,13 @@ public enum CleaningTier: String, Codable, Sendable, CaseIterable, Identifiable 
     public var explanation: String {
         switch self {
         case .recommended:
-            "High confidence and low risk when this category applies."
+            "Safe to move to the \(TrashWording.name), where you can put it back."
         case .reviewRequired:
-            "Worth reading the path and reason before you include it."
+            "Check the path and the reason before you include it."
         case .advanced:
-            "Powerful cleanup; check consequences and dependencies first."
+            "Check what depends on this item before you remove it."
         case .protected:
-            "Housekeeper will not move this; it may be system data or outside the allowed folder."
+            "Housekeeper won't move this item. It may be system data or outside the allowed folder."
         }
     }
 }
@@ -53,30 +53,79 @@ public enum CleaningTierCatalog: Sendable {
         CleanupCatalog.simulatorCaches.id,
         CleanupCatalog.xcodeArchives.id,
         CleanupCatalog.deviceSupport.id,
+        CleanupCatalog.systemCaches.id,
+        CleanupCatalog.systemLogs.id,
     ]
+
+    /// System Overview prefixes combined categories with the part that found them (`cleanup.packageCaches`).
+    static func isAdvanced(_ category: String) -> Bool {
+        if advancedCategories.contains(category) { return true }
+        let prefix = SmartCarePart.cleanup.rawValue + "."
+        return category.hasPrefix(prefix) && advancedCategories.contains(String(category.dropFirst(prefix.count)))
+    }
 }
 
+/// Describes an item for display. Classification never changes selection or authorises a removal.
 public enum CleaningTierClassifier: Sendable {
     /// - Parameter activity: Why the path is in active use (`WorkInProgress`), if known.
     /// - Parameter categoryActionable: False when the whole category is list-only.
+    /// - Parameter pathError: A previous `PathGuard` refusal. Any refusal makes the item protected.
+    /// - Parameter ambiguous: The item's project or owner is uncertain.
     public static func tier(
         for item: ScanItem,
         activity: String? = nil,
-        categoryActionable: Bool = true
+        categoryActionable: Bool = true,
+        permission: PermissionNeed? = nil,
+        pathError: PathGuardError? = nil,
+        ambiguous: Bool = false
     ) -> CleaningTier {
-        guard item.canTrash, categoryActionable else { return .protected }
+        guard item.canTrash, categoryActionable, pathError == nil else { return .protected }
         if activity != nil || item.quitOwnerFirst { return .reviewRequired }
-        if CleaningTierCatalog.advancedCategories.contains(item.category) { return .advanced }
-        if item.risk == .review { return .reviewRequired }
+        if CleaningTierCatalog.isAdvanced(item.category) || permission == .administrator { return .advanced }
+        if item.risk == .review || ambiguous || permission == .fullDiskAccess { return .reviewRequired }
         return .recommended
     }
 
     public static func tier(
         for item: ScanItem,
         work: WorkSignals,
-        categoryActionable: Bool = true
+        categoryActionable: Bool = true,
+        permission: PermissionNeed? = nil,
+        pathError: PathGuardError? = nil,
+        ambiguous: Bool = false
     ) -> CleaningTier {
-        tier(for: item, activity: work.activity(for: item.url.path), categoryActionable: categoryActionable)
+        tier(for: item, activity: activity(for: item, work: work), categoryActionable: categoryActionable,
+             permission: permission, pathError: pathError, ambiguous: ambiguous)
+    }
+
+    /// The same classification for every view that shows a category's items.
+    public static func tier(for item: ScanItem, category: CategoryResult?, work: WorkSignals) -> CleaningTier {
+        let result = tier(for: item, work: work, categoryActionable: category?.info.actionable ?? true,
+                          permission: category?.needsPermission)
+        if result == .recommended || result == .reviewRequired, let category,
+           CleaningTierCatalog.isAdvanced(category.id),
+           activity(for: item, work: work) == nil, !item.quitOwnerFirst {
+            return .advanced
+        }
+        return result
+    }
+
+    /// Checks the path now, without walking descendants. Call outside repeated view rendering;
+    /// the removal action validates the item again.
+    public static func validatedTier(for item: ScanItem, category: CategoryResult? = nil,
+                                     work: WorkSignals = WorkSignals(), pathGuard: PathGuard) -> CleaningTier {
+        do {
+            try pathGuard.validate(item.url, within: item.allowedRoot, checkDescendants: false)
+        } catch {
+            return tier(for: item, pathError: error)
+        }
+        return tier(for: item, category: category, work: work)
+    }
+
+    private static func activity(for item: ScanItem, work: WorkSignals) -> String? {
+        guard !work.isEmpty else { return nil }
+        if let project = item.project, let reason = work.activity(for: project) { return reason }
+        return work.activity(for: item.url.path)
     }
 }
 

@@ -48,8 +48,8 @@ struct WiFiCard: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: model.wifiOutcome)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.working)
+        .motionAnimation(Motion.spring, value: model.wifiOutcome)
+        .motionAnimation(Motion.snappy, value: model.working)
         .sheet(item: Binding(get: { model.pendingWiFi.map(NetworksBox.init) }, set: { if $0 == nil { model.pendingWiFi = nil } })) { box in
             SystemStepConfirmSheet(
                 title: box.networks.count == 1 ? "Forget \(box.networks[0].ssid)?" : "Forget \(box.networks.count) networks?",
@@ -218,8 +218,8 @@ private struct GrantRow: View {
                             .allowsHitTesting(hovering)
                     }
                 }
-                .animation(reduceMotion ? nil : Motion.spring, value: model.revokeOutcomes[grant.id])
-                .animation(reduceMotion ? nil : Motion.snappy, value: model.working)
+                .motionAnimation(Motion.spring, value: model.revokeOutcomes[grant.id])
+                .motionAnimation(Motion.snappy, value: model.working)
                 Menu { menuItems } label: {
                     Image(systemName: "ellipsis.circle").font(TypeScale.lead)
                 }

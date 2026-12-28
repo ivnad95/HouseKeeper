@@ -43,7 +43,7 @@ struct SpaceLandingView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                 .staggeredAppear(2)
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: model.targetError)
+        .motionAnimation(Motion.spring, value: model.targetError)
         .onAppear { model.refreshTargets() } // a drive plugged in since launch is offered (M22 D16)
     }
 
@@ -89,7 +89,7 @@ struct SpaceLandingView: View {
                         .staggeredAppear(3 + targets.count)
                 }
                 // M26 P25: the volumes are listed after launch (and a drive may come or go): they ease in.
-                .animation(reduceMotion ? nil : Motion.spring, value: model.targets)
+                .motionAnimation(Motion.spring, value: model.targets)
             }
             .frame(maxWidth: 780)
             .padding(.top, compact ? Metrics.inner : Metrics.section) // tuned
@@ -147,7 +147,7 @@ private struct ScanBar: View {
         .padding(.trailing, Metrics.control)
         .padding(.vertical, Metrics.control)
         .glassSurface(cornerRadius: Metrics.cardRadius)
-        .animation(reduceMotion ? nil : Motion.snappy, value: target.id)
+        .motionAnimation(Motion.snappy, value: target.id)
         .accessibilityElement(children: .contain)
     }
 }

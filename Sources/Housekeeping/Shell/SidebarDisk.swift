@@ -67,9 +67,9 @@ struct SidebarDiskIndicator: View {
         .contentShape(Rectangle())
         .onHover(perform: onHover)
         .help(collapsed ? "" : space.explanation)
-        .animation(reduceMotion ? nil : Motion.snappy, value: space.blip)
-        .animation(reduceMotion ? nil : Motion.spring, value: space.trashNote)
-        .animation(reduceMotion ? nil : Motion.snappy, value: space.emptying)
+        .motionAnimation(Motion.snappy, value: space.blip)
+        .motionAnimation(Motion.spring, value: space.trashNote)
+        .motionAnimation(Motion.snappy, value: space.emptying)
         .onAppear { gauge.space = space }
         .sheet(isPresented: $model.showingEmptyTrash) { // M24: the Trash line's confirm
             if let trash = model.diskSpace.trash { EmptyTrashSheet(trash: trash) }
@@ -180,12 +180,12 @@ struct SidebarDiskIndicator: View {
                         style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .shadow(color: tint.opacity(0.45), radius: 3)
-                .animation(reduceMotion ? nil : Motion.chart, value: fraction)
+                .motionAnimation(Motion.chart, value: fraction)
             Image(systemName: "internaldrive")
                 .font(TypeScale.badge)
                 .foregroundStyle(Palette.secondary)
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.activity != nil)
+        .motionAnimation(Motion.snappy, value: model.activity != nil)
         .onChange(of: space.emptying) { was, now in
             if was, !now, space.trash.map({ $0.isMeasured && $0.items == 0 }) ?? false { bursts += 1 }
         }

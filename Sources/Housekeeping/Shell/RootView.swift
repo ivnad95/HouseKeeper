@@ -48,8 +48,8 @@ struct RootView: View {
                     }
                 }
                 .padding(.top, showsBannerRow || access == .card ? 0 : 22)
-                .animation(reduceMotion ? nil : Motion.spring, value: access)
-                .animation(reduceMotion ? nil : Motion.spring, value: model.access.justGranted)
+                .motionAnimation(Motion.spring, value: access)
+                .motionAnimation(Motion.spring, value: model.access.justGranted)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
                 .onChange(of: access == .card && contentHeight > areaHeight + 1) { _, cardOverflows in
                     if cardOverflows { blockCardIfStillOverflowing() }
@@ -108,6 +108,14 @@ struct RootView: View {
             windowEdge(softened: showingLens)
 #endif
         }
+#if HOUSEKEEPER_DEV
+        .overlay {
+            if model.roots.isOverridden, let page = DesignSystemGallery.page {
+                DesignSystemGallery(page: page)
+                    .environment(\.reduceMotionEffective, reduceMotion)
+            }
+        }
+#endif
         .overlay {
             if showCommandPalette {
                 CommandPaletteOverlay(isPresented: $showCommandPalette)
@@ -248,7 +256,7 @@ struct RootView: View {
                 .zIndex(2)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: destination)
+        .motionAnimation(Motion.screen, value: destination)
     }
 
     private var currentDestination: ShellDestination {

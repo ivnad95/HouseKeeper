@@ -67,9 +67,9 @@ struct SpaceReviewSheet: View {
         }
         .sheetChrome(.wide) // M26 D1
         .tint(Palette.amber)
-        .animation(reduceMotion ? nil : Motion.snappy, value: nodes.count)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.workingSelection.map(\.node.id))
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.workChecked)
+        .motionAnimation(Motion.snappy, value: nodes.count)
+        .motionAnimation(Motion.snappy, value: model.workingSelection.map(\.node.id))
+        .motionAnimation(Motion.snappy, value: model.workChecked)
         .onChange(of: nodes.isEmpty) { _, empty in if empty { dismiss() } }
         .task { await model.refreshWork() } // M24
     }
@@ -192,7 +192,7 @@ struct SpaceSummaryView: View {
             }
             Spacer()
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.undoOutcome != nil)
+        .motionAnimation(Motion.screen, value: model.undoOutcome != nil)
         .padding(Metrics.stateInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -247,7 +247,7 @@ struct SpaceSummaryView: View {
             }
         }
         .padding(.top, Metrics.block)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.undoing)
+        .motionAnimation(Motion.snappy, value: model.undoing)
         Button { app.openTrash() } label: {
             Label("Open \(TrashWording.name)", systemImage: "arrow.up.forward.app")
         }

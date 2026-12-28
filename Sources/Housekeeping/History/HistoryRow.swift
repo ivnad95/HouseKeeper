@@ -36,8 +36,8 @@ struct HistoryRow: View {
             // A ZStack keeps the column's width even when there's no status (EmptyView has no frame).
             ZStack(alignment: .trailing) { Color.clear.frame(width: 0, height: 0); status }
                 .frame(width: 150, alignment: .trailing)
-                .animation(reduceMotion ? nil : Motion.spring, value: state)
-                .animation(reduceMotion ? nil : Motion.snappy, value: working)
+                .motionAnimation(Motion.spring, value: state)
+                .motionAnimation(Motion.snappy, value: working)
                 .shake(on: partials) // some of it couldn't come back
                 .onChange(of: state) { _, new in if new == .putBack(partial: true) { partials += 1 } }
         }

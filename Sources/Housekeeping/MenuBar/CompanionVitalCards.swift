@@ -70,7 +70,7 @@ private struct GatedRollingNumber: ViewModifier {
         // fraction of the work, and the gate below still decides when a change is worth showing.
         content
             .contentTransition(shouldRoll ? .opacity : .identity)
-            .animation(shouldRoll ? .easeOut(duration: 0.18) : nil, value: gate.trigger)
+            .motionAnimation(shouldRoll ? Motion.section : nil, value: gate.trigger)
     }
 
     private func nextShouldRoll() -> Bool {
@@ -151,7 +151,7 @@ struct CompanionCPUCard: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: vitals.topApps)
+        .motionAnimation(Motion.spring, value: vitals.topApps)
     }
 
     /// "Apple M4 Pro · 10 P + 4 E cores"; "Intel… · 8 cores" where all cores are one kind.

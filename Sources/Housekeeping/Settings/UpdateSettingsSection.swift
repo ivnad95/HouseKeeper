@@ -46,7 +46,7 @@ private struct UpdateSettingsContent: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: updates.status)
+        .motionAnimation(Motion.snappy, value: updates.status)
     }
 
     @ViewBuilder private var releaseCard: some View {

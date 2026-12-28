@@ -34,7 +34,7 @@ struct CompanionCleanPanel: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : Motion.spring, value: cleaner.phase)
+        .motionAnimation(Motion.spring, value: cleaner.phase)
     }
 }
 

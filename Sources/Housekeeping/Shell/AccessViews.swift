@@ -22,7 +22,7 @@ struct OnboardingAccessCard: View {
                     .foregroundStyle(access.stillOffAfterCheck ? Palette.warning : Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
-                    .animation(reduceMotion ? nil : Motion.snappy, value: access.stillOffAfterCheck)
+                    .motionAnimation(Motion.snappy, value: access.stillOffAfterCheck)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(1)

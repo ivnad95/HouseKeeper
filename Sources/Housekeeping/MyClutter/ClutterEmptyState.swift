@@ -20,39 +20,9 @@ struct ClutterEmptyState: View {
     var action: Action?
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            IconTile(symbol: symbol, accent: tint, size: large ? 64 : 48, prominent: large)
-            Text(title)
-                .font(large ? TypeScale.title : TypeScale.columnTitle)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, large ? Metrics.header : Metrics.gap)
-            if count != nil || !message.isEmpty {
-                VStack(spacing: Metrics.compact) {
-                    if let count { Badge(text: count) }
-                    if !message.isEmpty {
-                        Text(message)
-                            .font(TypeScale.body)
-                            .foregroundStyle(Palette.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 420)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .padding(.top, Metrics.compact)
-            }
-            if let action {
-                Button(action.title, action: action.run)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityHint(action.hint)
-                    .padding(.top, Metrics.section)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(large ? Metrics.stateInset : Metrics.block)
+        StatePanel(symbol: symbol, tint: tint, title: title, message: message, count: count,
+                   layout: large ? .page : .panel, actionTitle: action?.title,
+                   prominent: true, actionHint: action?.hint, action: action?.run)
     }
 }
 

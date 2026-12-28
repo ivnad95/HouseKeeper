@@ -35,7 +35,11 @@ struct ClutterItemRow: View {
             }
         } trailing: {
             HStack(spacing: Metrics.control) {
-                if case .keeper(let kind) = role { keepTag(kind) }
+                if case .keeper(let kind) = role {
+                    keepTag(kind)
+                } else if !compact {
+                    ClassificationChip(tier: clutterTier(facet), compact: true)
+                }
                 // Size over date in one trailing column, so names keep the room.
                 VStack(alignment: .trailing, spacing: Metrics.pair) {
                     Text(Format.bytes(facet?.isPlaceholder == true ? item.logicalSize : item.allocatedSize))
@@ -54,7 +58,7 @@ struct ClutterItemRow: View {
         .background {
             RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous).fill(fill(selected: selected))
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: selected)
+        .motionAnimation(Motion.snappy, value: selected)
         .padding(.vertical, 1)
         .onTapGesture { model.toggle(item, flow: flow) }
         .contextMenu { menu }
@@ -80,12 +84,22 @@ struct ClutterItemRow: View {
         case .member(.duplicates) where item.canTrash: if let reason = facet?.neverPreselected { parts.append(reason) }
         default: if facet?.isPlaceholder == true { parts.append("in iCloud, not downloaded") }
         }
+        if !isKeeper { parts.append(clutterTier(facet).title) }
         parts.append(item.canTrash ? (selected ? "selected" : "not selected") : "locked, list only")
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
         return parts.joined(separator: ", ")
     }
 
     private var isKeeper: Bool { if case .keeper = role { true } else { false } }
+
+    private func clutterTier(_ facet: ClutterFacet?) -> CleaningTier {
+        let category = flow.result?.categories.first { $0.id == item.category }
+        let tier = CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
+        if tier == .recommended, facet?.neverPreselected != nil || facet?.isPlaceholder == true {
+            return .reviewRequired
+        }
+        return tier
+    }
 
     private func fill(selected: Bool) -> Color {
         if selected { return Palette.amber.opacity(0.08) }

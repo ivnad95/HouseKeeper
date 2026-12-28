@@ -69,7 +69,7 @@ struct AppRow: View, Equatable {
                         .strokeBorder(Palette.cream.opacity(0.07), lineWidth: 0.5))
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: expanded)
+        .motionAnimation(Motion.snappy, value: expanded)
     }
 
     private func accessibilityValue(selected: Bool, expanded: Bool) -> String {

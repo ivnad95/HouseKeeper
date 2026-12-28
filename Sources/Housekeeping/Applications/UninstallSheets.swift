@@ -191,8 +191,8 @@ struct UninstallProgressView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(Metrics.stateInset)
-        .animation(reduceMotion ? nil : Motion.screen, value: model.step)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.stopRequested)
+        .motionAnimation(Motion.screen, value: model.step)
+        .motionAnimation(Motion.snappy, value: model.stopRequested)
     }
 
     private var title: String {
@@ -220,7 +220,7 @@ struct UninstallItemLog: View {
             .scrollIndicators(.never)
             .onChange(of: results.count) { _, _ in
                 guard let last = results.last?.id else { return }
-                if reduceMotion { proxy.scrollTo(last, anchor: .bottom) } else { withAnimation(Motion.snappy) { proxy.scrollTo(last, anchor: .bottom) } }
+                Motion.perform(reduceMotion, Motion.snappy) { proxy.scrollTo(last, anchor: .bottom) }
             }
         }
         .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.panel))

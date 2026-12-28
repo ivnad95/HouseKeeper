@@ -99,7 +99,7 @@ struct PartProgressRow: View {
                     .shadow(color: part.accent.opacity(0.15), radius: 8)
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: state)
+        .motionAnimation(Motion.snappy, value: state)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(part.title)
         .accessibilityValue(accessibilityValue)

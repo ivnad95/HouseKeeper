@@ -74,7 +74,7 @@ private struct Breadcrumb: View {
         }
         .padding(Metrics.pair)
         .glassCapsule()
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.current)
+        .motionAnimation(Motion.snappy, value: model.current)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Path")
     }

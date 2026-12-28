@@ -85,7 +85,7 @@ private struct WorkingText: ViewModifier {
                 .mask { content }
                 .allowsHitTesting(false)
                 .onAppear {
-                    withAnimation(Motion.shimmer) { phase = 1.1 }
+                    Motion.perform(reduceMotion, Motion.shimmer) { phase = 1.1 }
                 }
                 .onDisappear { phase = -0.6 } // re-arm: the same label can start working again later
             }
@@ -100,7 +100,7 @@ private struct RollingNumber: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contentTransition(reduceMotion ? .identity : .numericText(value: value))
-            .animation(reduceMotion ? nil : .snappy, value: value)
+            .motionAnimation(Motion.spring, value: value)
     }
 }
 

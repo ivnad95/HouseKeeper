@@ -120,7 +120,7 @@ struct OpticalRing<Content: View>: View {
         }
         .padding(width * 0.5)
         .frame(width: side, height: side)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: measured)
+        .motionAnimation(Motion.screen, value: measured)
     }
 }
 

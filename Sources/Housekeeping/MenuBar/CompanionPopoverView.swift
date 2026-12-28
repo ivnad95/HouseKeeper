@@ -119,8 +119,8 @@ struct CompanionPopoverView: View {
                     .accessibilityHidden(true)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: rows)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: companion.live.vitals.tab)
+        .motionAnimation(Motion.spring, value: rows)
+        .motionAnimation(Motion.section, value: companion.live.vitals.tab)
         .onAppear { companion.openMainWindowAction = openWindow }
     }
 

@@ -19,7 +19,7 @@ struct PerformanceView: View {
                 PerformanceResultsView(model: model).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.phase)
+        .motionAnimation(Motion.screen, value: model.phase)
         .onAppear {
             // The sidebar badge follows every new report, also when one arrives while another module is open.
             let app = app
@@ -81,7 +81,7 @@ private struct PerformanceResultsView: View {
             .id(model.section)
             .transition(.opacity)
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: model.section)
+        .motionAnimation(Motion.section, value: model.section)
     }
 
     private func subtitle(_ flagged: Int) -> String {

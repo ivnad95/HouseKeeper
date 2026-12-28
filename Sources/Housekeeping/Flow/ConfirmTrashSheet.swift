@@ -139,9 +139,10 @@ struct ConfirmTrashSheet: View {
     private func tierCounts(_ items: [ScanItem]) -> [CleaningTier: Int] {
         var counts: [CleaningTier: Int] = [:]
         let work = flow.pendingWork
+        let categories = Dictionary((flow.result?.categories ?? []).map { ($0.id, $0) },
+                                    uniquingKeysWith: { first, _ in first })
         for item in items {
-            let actionable = flow.result?.categories.first { $0.id == item.category }?.info.actionable ?? true
-            let tier = CleaningTierClassifier.tier(for: item, work: work, categoryActionable: actionable)
+            let tier = CleaningTierClassifier.tier(for: item, category: categories[item.category], work: work)
             counts[tier, default: 0] += 1
         }
         return counts

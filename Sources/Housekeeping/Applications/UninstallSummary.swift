@@ -19,7 +19,7 @@ struct UninstallSummaryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(Metrics.stateInset)
-        .animation(reduceMotion ? nil : Motion.screen, value: model.undoOutcome == nil)
+        .motionAnimation(Motion.screen, value: model.undoOutcome == nil)
         // ⌘Z (M26 D10), while the Undo button is offered.
         .focusedSceneValue(\.undoCommand, ScreenCommand(title: "Undo Uninstall",
                                                       enabled: model.outcome != nil && model.undoOutcome == nil && !model.undoing) {
@@ -87,7 +87,7 @@ struct UninstallSummaryView: View {
             }
         }
         .padding(.top, Metrics.block)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.undoing)
+        .motionAnimation(Motion.snappy, value: model.undoing)
         Button { shell.openTrash() } label: {
             Label("Open \(TrashWording.name)", systemImage: "arrow.up.forward.app")
         }
@@ -162,7 +162,7 @@ struct UninstallSummaryView: View {
         .padding(.trailing, Metrics.gap)
         .padding(.vertical, Metrics.control)
         .glassSurface(cornerRadius: Metrics.glassRadius)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.forgetState)
+        .motionAnimation(Motion.snappy, value: model.forgetState)
         .shake(on: forgetFailure)
     }
 

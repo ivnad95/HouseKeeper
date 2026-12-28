@@ -78,8 +78,8 @@ struct CompanionDiskCard: View {
                 CleanRunningRim(cornerRadius: Self.cornerRadius).transition(.opacity)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: running)
-        .animation(reduceMotion ? nil : Motion.snappy, value: space.blip)
+        .motionAnimation(Motion.screen, value: running)
+        .motionAnimation(Motion.snappy, value: space.blip)
         .onChange(of: presented, initial: true) { _, isPresented in space.setVisible(isPresented, consumer: "menu-bar") }
         .onDisappear { space.setVisible(false, consumer: "menu-bar") }
     }
@@ -180,7 +180,14 @@ private struct CleanRunningRim: View {
             .shadow(color: Palette.accentCyan.opacity(0.35), radius: 6)
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(Motion.orbit) { angle = 360 }
+                Motion.perform(reduceMotion, Motion.orbit) { angle = 360 }
+            }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced {
+                    Motion.withoutAnimation { angle = 0 }
+                } else {
+                    Motion.perform(false, Motion.orbit) { angle = 360 }
+                }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -209,6 +216,6 @@ struct CompanionResourceApps: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: apps)
+        .motionAnimation(Motion.spring, value: apps)
     }
 }

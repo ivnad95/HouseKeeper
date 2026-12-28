@@ -127,7 +127,7 @@ struct CompanionLiveTab: View {
                 .transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: detail)
+        .motionAnimation(Motion.spring, value: detail)
         // The sampler reads only what these tiles need.
         .onChange(of: shown, initial: true) { _, tiles in vitals.tiles = tiles }
     }

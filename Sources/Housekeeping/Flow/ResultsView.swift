@@ -243,14 +243,7 @@ private struct GroupCard: View {
                     }
                 }
                 .padding(Metrics.compact)
-                .background(
-                    RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
-                        .fill(Palette.backgroundInk.opacity(0.45))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
-                        .strokeBorder(Palette.cream.opacity(0.10), lineWidth: 0.75)
-                )
+                .insetSurface(cornerRadius: Metrics.panelRowRadius)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -346,35 +339,6 @@ private struct GroupCard: View {
     }
 }
 
-struct Chip: View {
-    let text: String
-    let symbol: String
-    var tint: Color = Palette.secondary
-    /// A working label ("Measuring…"): the light sweep runs while the chip is shown (M25).
-    var working = false
-    var body: some View {
-        Group {
-            if working { Label(text, systemImage: symbol).workingText() } else { Label(text, systemImage: symbol) }
-        }
-            .font(TypeScale.caption.weight(.medium))
-            .lineLimit(1)
-            .foregroundStyle(tint)
-            .padding(.horizontal, 9)
-            .padding(.vertical, Metrics.tight)
-            .background(Capsule().fill(tint.opacity(0.12)))
-    }
-}
-
-struct StatusChip: View {
-    let need: PermissionNeed
-    var body: some View {
-        switch need {
-        case .fullDiskAccess: Chip(text: "Needs Full Disk Access", symbol: "lock", tint: Palette.warning)
-        case .administrator: Chip(text: "Needs administrator", symbol: "person.badge.key", tint: Palette.secondary)
-        }
-    }
-}
-
 struct PermissionBanner: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -393,35 +357,5 @@ struct PermissionBanner: View {
         .padding(Metrics.section)
         .glassSurface(cornerRadius: Metrics.glassRadius, tint: Palette.warning.opacity(0.12))
         .accessibilityElement(children: .contain)
-    }
-}
-
-struct EmptyStateView: View {
-    let symbol: String
-    let tint: Color
-    let title: String
-    let message: String
-    /// A working state ("Still measuring"): the title carries the light sweep (M25).
-    var working = false
-    var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            IconTile(symbol: symbol, accent: tint, size: 64, prominent: true)
-            Group {
-                if working { Text(title).workingText() } else { Text(title) }
-            }
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Metrics.header)
-            Text(message)
-                .font(TypeScale.body)
-                .foregroundStyle(Palette.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, Metrics.inset)
-                .accessibilityHidden(message.isEmpty)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
-        .padding(Metrics.stateInset)
     }
 }

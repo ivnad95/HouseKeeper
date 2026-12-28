@@ -13,9 +13,8 @@ struct ItemRow: View {
 #endif
 
     private var tier: CleaningTier {
-        let actionable = flow.result?.categories.first { $0.id == item.category }?.info.actionable ?? true
-        let activity = flow.pendingWork.activity(for: item.url.path)
-        return CleaningTierClassifier.tier(for: item, activity: activity, categoryActionable: actionable)
+        let category = flow.result?.categories.first { $0.id == item.category }
+        return CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
     }
 
     var body: some View {
@@ -24,8 +23,7 @@ struct ItemRow: View {
                     value: Format.bytes(item.allocatedSize),
                     icon: .tile(item.isDirectory ? "folder" : "doc", IconTile.neutral), iconSize: 26,
                     titleTruncation: .middle,
-                    titleSymbol: tier == .recommended ? nil
-                        : (tier.symbol, tierForeground.opacity(0.9), tier.title)) {
+                    titleSymbol: nil) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: $expanded, visible: item.isDirectory, label: item.title)
                     TriCheckbox(state: flow.isSelected(item) ? .all : .none, enabled: item.canTrash, label: item.title) {
@@ -64,15 +62,6 @@ struct ItemRow: View {
     }
 
     /// M18: a noticeable shared part (APFS clones, other hard links) comes first: emptying the Trash frees less.
-    private var tierForeground: Color {
-        switch tier {
-        case .recommended: Palette.mint
-        case .reviewRequired: Palette.warning
-        case .advanced: Palette.pool
-        case .protected: Palette.tertiary
-        }
-    }
-
     private var sharedNote: String? {
         guard item.sharedSize >= 1 << 20, item.sharedSize * 20 >= item.allocatedSize else { return nil }
         return "\(Format.bytes(item.sharedSize)) shared"
@@ -87,7 +76,7 @@ struct ItemRow: View {
         var parts = [Format.bytes(item.allocatedSize)]
         if let sharedNote { parts.append("\(sharedNote) with other files, so emptying the \(TrashWording.name) frees less") }
         parts.append(item.canTrash ? (flow.isSelected(item) ? "selected" : "not selected") : "list only")
-        if item.risk == .review && item.canTrash { parts.append("review before removing") }
+        parts.append(tier.title)
         if !Format.date(item.lastUsed).isEmpty { parts.append("last used \(Format.date(item.lastUsed))") }
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
         if let rebuildHint = item.rebuildHint { parts.append(rebuildHint) }

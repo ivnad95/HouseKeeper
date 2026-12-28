@@ -98,7 +98,7 @@ struct StatTile<Footer: View>: View {
         case .count(let count, let unit):
             StatReadout.text("\(count.formatted()) \(unit)")
                 .contentTransition(reduceMotion ? .identity : .numericText(value: Double(count)))
-                .animation(reduceMotion ? nil : Motion.snappy, value: count)
+                .motionAnimation(Motion.snappy, value: count)
         case .text(let text):
             StatReadout.text(text)
         }

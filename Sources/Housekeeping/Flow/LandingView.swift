@@ -17,7 +17,7 @@ struct ModuleFlowView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.phase)
+        .motionAnimation(Motion.screen, value: flow.phase)
         .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
                              set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
             ConfirmTrashSheet(flow: flow, items: pending.items)
@@ -212,7 +212,7 @@ private struct ScanButtonStyle: ButtonStyle {
             }
             .brightness(configuration.isPressed && reduceMotion ? -0.09 : hovering ? 0.045 : 0)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(reduceMotion ? nil : Motion.scanPress, value: configuration.isPressed)
+            .motionAnimation(Motion.scanPress, value: configuration.isPressed)
             .contentShape(shape)
     }
 }

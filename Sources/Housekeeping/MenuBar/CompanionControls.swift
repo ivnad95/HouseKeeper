@@ -44,7 +44,7 @@ struct CompanionPillButtonStyle: ButtonStyle {
             .opacity(isEnabled ? 1 : 0.5)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
             .brightness(configuration.isPressed ? -0.06 : 0)
-            .animation(reduceMotion ? nil : Motion.snappy, value: configuration.isPressed)
+            .motionAnimation(Motion.snappy, value: configuration.isPressed)
             .contentShape(Capsule())
             .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }
     }
@@ -70,7 +70,7 @@ struct CompanionPrimaryButtonStyle: ButtonStyle {
             .shadow(color: glowTint.opacity(hovering ? 0.50 : 0.32), radius: hovering ? 16 : 11, y: 5)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
             .brightness(configuration.isPressed ? -0.05 : (hovering ? 0.03 : 0))
-            .animation(reduceMotion ? nil : Motion.snappy, value: configuration.isPressed)
+            .motionAnimation(Motion.snappy, value: configuration.isPressed)
             .contentShape(Capsule())
             .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }
     }
@@ -110,7 +110,7 @@ struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
-            .animation(reduceMotion ? nil : Motion.snappy, value: configuration.isPressed)
+            .motionAnimation(Motion.snappy, value: configuration.isPressed)
     }
 }
 

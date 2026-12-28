@@ -40,7 +40,7 @@ struct ClutterActionBar: View {
                     .accessibilityHint(count == 0 ? "Select files first" : "Asks for confirmation before moving anything")
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: model.notice)
+        .motionAnimation(Motion.spring, value: model.notice)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selection actions")
     }

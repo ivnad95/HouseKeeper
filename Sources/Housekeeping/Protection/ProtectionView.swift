@@ -19,7 +19,7 @@ struct ProtectionView: View {
                 ProtectionResultsView(model: model).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.phase)
+        .motionAnimation(Motion.screen, value: model.phase)
         .onAppear {
             // The sidebar badge follows every new report, also when one arrives while another module is open.
             let app = app
@@ -60,8 +60,8 @@ private struct ProtectionResultsView: View {
             WiFiCard(model: model).staggeredAppear(2)
             PermissionsCard(model: model).staggeredAppear(3)
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: model.message)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.working)
+        .motionAnimation(Motion.spring, value: model.message)
+        .motionAnimation(Motion.snappy, value: model.working)
         .sheet(item: Binding(get: { model.pendingTrash.map(PlanBox.init) }, set: { if $0 == nil { model.pendingTrash = nil } })) { _ in
             PrivacyConfirmSheet(model: model)
         }

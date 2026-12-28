@@ -70,7 +70,7 @@ private struct TaskCard: View {
                 .overlay(shape.strokeBorder(selected ? accent : Palette.stroke, lineWidth: selected ? 1.5 : 1))
         }
         .contentShape(Rectangle())
-        .animation(reduceMotion ? nil : Motion.snappy, value: selected)
+        .motionAnimation(Motion.snappy, value: selected)
         .onTapGesture { model.toggle(task) }
         .help(task.info.whenItHelps)
         .contextMenu {
@@ -128,8 +128,8 @@ private struct TaskCard: View {
             .accessibilityLabel("About \(task.info.title)")
         }
         .frame(minHeight: 24)
-        .animation(reduceMotion ? nil : Motion.spring, value: model.runningTask == task.id)
-        .animation(reduceMotion ? nil : Motion.spring, value: model.outcomes[task.id])
+        .motionAnimation(Motion.spring, value: model.runningTask == task.id)
+        .motionAnimation(Motion.spring, value: model.outcomes[task.id])
     }
 
     /// The one chip: why it can't run, else its risk. (What it would free is shown under the title.)

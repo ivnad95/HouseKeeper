@@ -18,12 +18,12 @@ struct AuroraBackdrop: View {
             let radius = max(size.width, size.height)
             ZStack {
                 LinearGradient(stops: [
-                    .init(color: Color(hex: 0x101F25), location: 0),
-                    .init(color: Color(hex: 0x0B171E), location: 0.44),
+                    .init(color: Palette.backdropTop, location: 0),
+                    .init(color: Palette.backdropMiddle, location: 0.44),
                     .init(color: Palette.backgroundDeep, location: 1),
                 ], startPoint: .topLeading, endPoint: .bottom)
 
-                if !opaque {
+                if !opaque && !GlassSupport.forceOpaque {
                     glow(primaryGlow, opacity: 0.23, radius: radius * 0.68)
                         .position(x: size.width * 0.94, y: size.height * 0.46)
                     glow(secondaryGlow, opacity: 0.20, radius: radius * 0.72)
@@ -42,8 +42,8 @@ struct AuroraBackdrop: View {
                     .allowsHitTesting(false)
             }
             .scaleEffect(entered && !reduceMotion ? 1 : 1.02)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.9), value: entered)
-            .animation(reduceMotion ? nil : Motion.screen, value: accent)
+            .motionAnimation(Motion.backdrop, value: entered)
+            .motionAnimation(Motion.screen, value: accent)
             .onAppear { entered = true }
         }
         .ignoresSafeArea()

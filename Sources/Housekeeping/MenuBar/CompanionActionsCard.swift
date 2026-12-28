@@ -35,8 +35,8 @@ struct CompanionActionsCard: View {
                     .transition(.blurFade.combined(with: .scale(scale: 0.96, anchor: .top)))
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: actions.open)
-        .animation(reduceMotion ? nil : Motion.spring, value: actions.phase)
+        .motionAnimation(Motion.spring, value: actions.open)
+        .motionAnimation(Motion.spring, value: actions.phase)
     }
 
     private func subtitle(_ action: CompanionQuickActions.Action) -> String {

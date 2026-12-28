@@ -245,7 +245,7 @@ struct HomeView: View {
                     .foregroundStyle(Palette.cream)
                     .monospacedDigit()
                     .contentTransition(reduceMotion ? .identity : .numericText())
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: value)
+                    .motionAnimation(Motion.screen, value: value)
             }
         }
     }
@@ -294,7 +294,7 @@ struct HomeView: View {
                     .font(TypeScale.glyph)
                     .foregroundStyle(hoveredModule == module ? tint : Palette.secondary)
                     .offset(x: hoveredModule == module && !reduceMotion ? 3 : 0)
-                    .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: hoveredModule == module)
+                    .motionAnimation(Motion.spring, value: hoveredModule == module)
                     .accessibilityHidden(true)
             }
             .padding(Metrics.control)

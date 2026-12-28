@@ -92,7 +92,7 @@ struct SummaryView: View {
             }
         }
         .padding(.top, Metrics.inner)
-        .animation(reduceMotion ? nil : Motion.snappy, value: flow.undoing)
+        .motionAnimation(Motion.snappy, value: flow.undoing)
         Button { model.openTrash() } label: {
             Label("Open \(TrashWording.name)", systemImage: "arrow.up.forward.app")
         }
@@ -341,8 +341,8 @@ struct GlassProgressBar: View {
                 }
             }
             .padding(3)
-            .animation(reduceMotion ? nil : Motion.screen, value: fraction)
-            .animation(reduceMotion ? nil : Motion.screen, value: done)
+            .motionAnimation(Motion.screen, value: fraction)
+            .motionAnimation(Motion.screen, value: done)
         }
         .frame(height: 14)
         .glassCapsule()

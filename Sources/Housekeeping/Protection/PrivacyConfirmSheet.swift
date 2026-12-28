@@ -57,7 +57,7 @@ struct PrivacyConfirmSheet: View {
                     .disabled(plan.count == 0 || !plan.blocked.isEmpty)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: plan.blocked.keys.sorted { $0.rawValue < $1.rawValue })
+        .motionAnimation(Motion.spring, value: plan.blocked.keys.sorted { $0.rawValue < $1.rawValue })
         .m5SheetChrome(width: 500)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm Move to \(TrashWording.name)")

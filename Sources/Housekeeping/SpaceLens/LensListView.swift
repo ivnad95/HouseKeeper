@@ -73,8 +73,8 @@ struct LensListView: View {
                                 }
                                 .padding(.horizontal, Metrics.compact)
                                 .padding(.bottom, Metrics.compact)
-                                .animation(reduceMotion ? nil : Motion.spring, value: model.groupExpansion)
-                                .animation(reduceMotion ? nil : Motion.spring, value: model.listSort)
+                                .motionAnimation(Motion.spring, value: model.groupExpansion)
+                                .motionAnimation(Motion.spring, value: model.listSort)
                             }
 #if HOUSEKEEPER_DEV
                             .defaultScrollAnchor(Autopilot.scrollToEnd ? .bottom : .top)
@@ -323,7 +323,7 @@ private struct LensListRow: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: covered)
+        .motionAnimation(Motion.snappy, value: covered)
         .help([node.displayName, protection?.explanation ?? (node.isDirectory ? "Double-click to open" : "")]
             .filter { !$0.isEmpty }.joined(separator: " · "))
         .contextMenu { LensNodeMenu(model: model, node: node, protection: protection) }

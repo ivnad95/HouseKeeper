@@ -18,7 +18,7 @@ struct LensSizeBar: View {
                 .fill(LinearGradient(colors: [color.opacity(0.55), color.opacity(0.95)], startPoint: .leading, endPoint: .trailing))
                 .frame(width: shown || reduceMotion ? width : 2)
                 .elevated(.rest, tint: color)
-                .animation(reduceMotion ? nil : Motion.spring, value: fraction)
+                .motionAnimation(Motion.spring, value: fraction)
         }
         .frame(height: height)
         .onAppear { Motion.perform(reduceMotion, Motion.spring.delay(0.08)) { shown = true } }

@@ -34,7 +34,7 @@ struct ItemColumn: View {
                     .transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.focusedCategoryID)
+        .motionAnimation(Motion.screen, value: flow.focusedCategoryID)
     }
 
     private func groupMode(for category: CategoryResult) -> GroupMode {
@@ -109,8 +109,9 @@ struct ItemColumn: View {
             EmptyStateView(symbol: "magnifyingglass", tint: Palette.tertiary, title: "No matches",
                            message: "No items match \u{201C}\(flow.search)\u{201D}.")
         } else if category.isMeasuring {
-            EmptyStateView(symbol: "hourglass", tint: Palette.tertiary, title: "Still measuring",
-                           message: "This one holds many files. It fills in by itself in a moment.", working: true)
+            LoadingStateView(title: "Still measuring",
+                             message: "This one holds many files. It fills in by itself in a moment.")
+                .frame(maxHeight: .infinity, alignment: .top)
         } else if category.needsPermission == .fullDiskAccess {
             EmptyStateView(symbol: "lock.shield", tint: Palette.warning, title: "Needs Full Disk Access",
                            message: "macOS hasn't let HouseKeeper read this location yet.")
@@ -296,12 +297,9 @@ private struct ActiveWorkBadge: View {
     var body: some View {
         Label("Active work", systemImage: "hand.raised.fill")
             .font(TypeScale.micro.weight(.medium))
-            .lineLimit(1)
-            .fixedSize()
             .foregroundStyle(Palette.warning)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2.5)
-            .background(Capsule().fill(Palette.warning.opacity(0.14)))
+            .chipSurface(tint: Palette.warning, compact: true)
+            .fixedSize()
             .help(reason ?? "Active project — not preselected")
     }
 }
@@ -309,11 +307,7 @@ private struct ActiveWorkBadge: View {
 private struct SectionHeaderBackground: View {
     var body: some View {
         // Pinned: rows pass under it, softened by a short fade at its lower edge.
-        Rectangle().fill(.ultraThinMaterial)
-            .overlay(Palette.backgroundTop.opacity(0.75))
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.92),
-                                         .init(color: .black.opacity(0.0), location: 1)],
-                                 startPoint: .top, endPoint: .bottom))
+        PinnedHeaderBackground()
     }
 }
 

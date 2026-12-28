@@ -158,7 +158,7 @@ private struct M5Card: ViewModifier {
                     .opacity(selected ? 1 : 0)
                     .allowsHitTesting(false)
             }
-            .animation(reduceMotion ? nil : Motion.snappy, value: selected)
+            .motionAnimation(Motion.snappy, value: selected)
             .contentShape(shape)
             .cardHover(accent)
             .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }

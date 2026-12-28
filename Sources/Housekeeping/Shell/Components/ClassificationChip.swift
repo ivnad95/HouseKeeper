@@ -7,36 +7,31 @@ struct ClassificationChip: View {
     var compact = false
 
     var body: some View {
-        Label(compact ? shortTitle : tier.title, systemImage: tier.symbol)
-            .font(compact ? TypeScale.micro : TypeScale.captionStrong)
-            .foregroundStyle(foreground)
-            .padding(.horizontal, compact ? Metrics.tight : Metrics.inset)
-            .padding(.vertical, compact ? 2 : Metrics.tight)
-            .background(Capsule().fill(background))
-            .accessibilityLabel(tier.title)
-            .accessibilityHint(tier.explanation)
-    }
-
-    private var shortTitle: String {
-        switch tier {
-        case .recommended: "Rec."
-        case .reviewRequired: "Review"
-        case .advanced: "Adv."
-        case .protected: "Locked"
+        HStack(spacing: Metrics.tight) {
+            Image(systemName: tier.symbol)
+                .foregroundStyle(tier.colour)
+                .accessibilityHidden(true)
+            Text(compact && tier == .reviewRequired ? "Review" : tier.title)
+                .foregroundStyle(Palette.textPrimary)
         }
+        .font(compact ? TypeScale.micro : TypeScale.captionStrong)
+        .chipSurface(tint: tier.colour, compact: compact)
+        .fixedSize()
+        .help(tier.explanation)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tier.title)
+        .accessibilityHint(tier.explanation)
     }
+}
 
-    private var foreground: Color {
-        switch tier {
-        case .recommended: Palette.mint
-        case .reviewRequired: Palette.warning
-        case .advanced: Palette.pool
-        case .protected: Palette.tertiary
+extension CleaningTier {
+    var colour: Color {
+        switch self {
+        case .recommended: Palette.classificationRecommended
+        case .reviewRequired: Palette.classificationReview
+        case .advanced: Palette.classificationAdvanced
+        case .protected: Palette.classificationProtected
         }
-    }
-
-    private var background: Color {
-        foreground.opacity(0.14)
     }
 }
 
@@ -50,7 +45,7 @@ struct TierBreakdown: View {
             FlowLayout(spacing: Metrics.compact) {
                 ForEach(ordered) { tier in
                     HStack(spacing: Metrics.tight) {
-                        ClassificationChip(tier: tier, compact: true)
+                        ClassificationChip(tier: tier)
                         Text(Format.items(counts[tier] ?? 0))
                             .font(TypeScale.caption)
                             .foregroundStyle(Palette.secondary)
@@ -59,7 +54,7 @@ struct TierBreakdown: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Selection by confidence")
+            .accessibilityLabel("Selection by classification")
         }
     }
 }
@@ -83,7 +78,8 @@ private struct FlowLayout: Layout {
             rowHeight = max(rowHeight, size.height)
             x += size.width + spacing
         }
-        return CGSize(width: maxWidth, height: y + rowHeight)
+        let width = maxWidth.isFinite ? maxWidth : max(0, x - spacing)
+        return CGSize(width: width, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

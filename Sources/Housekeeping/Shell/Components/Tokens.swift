@@ -1,9 +1,19 @@
 import SwiftUI
 
-// MARK: - Housekeeper Design System (v2)
+// MARK: - Housekeeper Design System 1.0
 //
 // Use `TypeScale`, `Metrics`, `Palette` (Theme.swift), `Motion`, and `Glass` modifiers together.
 // Classification labels: `CleaningTier` + `ClassificationChip`.
+//
+// - Typography: `TypeScale`, from `display` (40 pt) to `badge` (9 pt). Derive weights and monospaced
+//   variants from an existing style. Use `.monospacedDigit()` for changing figures.
+// - Spacing: `Metrics`, from `pair` (2 pt) to `stateInset` (40 pt); radii and sheet widths live there too.
+// - Depth: `Elevation` through `View.elevated(_:)`.
+// - Colour: `Palette`; semantic text, action and classification colours are listed in Theme.swift.
+// - Surfaces: outer containers use `glassSurface`; rows and chips inside them use quiet fills.
+// - Components: `PrimaryButtonStyle`, `SecondaryButtonStyle`, `DestructiveButtonStyle`, `LensQuietButtonStyle`,
+//   `LinkButtonStyle`, `Chip`, `Badge`, `ListRow`, and the shared empty, loading and error states.
+// - Motion: `Motion.perform` for explicit changes and `View.motionAnimation` for implicit ones.
 
 /// Design v2 type scale. Numbers always use `.monospacedDigit()` so they don't jitter while they roll.
 /// Variants of a style (a bold caption, a monospaced caption) are `TypeScale.caption.weight(.bold)` and
@@ -95,6 +105,13 @@ enum Metrics {
     static let rowRadius: CGFloat = 13
     static let rowHeight: CGFloat = 44
 
+    /// Minimum pointer target for a small control.
+    static let minimumTarget: CGFloat = 24
+    /// The readable width of a message in an empty, loading or error state.
+    static let stateMessageWidth: CGFloat = 440
+    /// Menu-bar cards.
+    static let companionRadius: CGFloat = 20
+
     /// A confirm sheet (M26 D1: one width for the seven sheets that had five).
     static let sheetWidth: CGFloat = 480
     /// A sheet with a list in it (Space Lens, Uninstall, Maintenance, Privacy).
@@ -140,7 +157,7 @@ extension View {
     func elevated(_ level: Elevation, tint: Color = .black, visible: Bool = true) -> some View {
         self.shadow(color: .black.opacity(visible ? level.shadowOpacity * 0.55 : 0),
                     radius: level.shadowRadius * 0.16, y: level.shadowY * 0.18)
-            .shadow(color: .black.opacity(visible ? level.shadowOpacity * 0.55 : 0),
+            .shadow(color: tint.opacity(visible ? level.shadowOpacity * 0.55 : 0),
                     radius: level.shadowRadius, y: level.shadowY)
     }
 
@@ -150,9 +167,9 @@ extension View {
         return self
             .shadow(color: .black.opacity(target.shadowOpacity * 0.55),
                     radius: target.shadowRadius * 0.16, y: target.shadowY * 0.18)
-            .shadow(color: .black.opacity(target.shadowOpacity * 0.55),
+            .shadow(color: tint.opacity(target.shadowOpacity * 0.55),
                     radius: target.shadowRadius, y: target.shadowY)
-            .animation(Motion.magneticSpring, value: isHovered)
+            .motionAnimation(Motion.magneticSpring, value: isHovered)
     }
 }
 
@@ -170,7 +187,7 @@ struct FocusRing: ViewModifier {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                     .stroke(accent, lineWidth: isFocused ? 2 : 0)
                     .padding(-4)
-                    .animation(reduceMotion ? nil : Motion.magneticSpring, value: isFocused)
+                    .motionAnimation(Motion.magneticSpring, value: isFocused)
                     .allowsHitTesting(false)
             )
     }
@@ -184,7 +201,7 @@ struct PressableScale: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(isPressed && !reduceMotion ? 0.985 : 1)
-            .animation(reduceMotion ? nil : Motion.snappy, value: isPressed)
+            .motionAnimation(Motion.snappy, value: isPressed)
     }
 }
 
@@ -197,7 +214,7 @@ struct MagneticHover: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(isHovered && !reduceMotion ? offset : .zero)
-            .animation(reduceMotion ? nil : Motion.magneticSpring, value: isHovered)
+            .motionAnimation(Motion.magneticSpring, value: isHovered)
     }
 }
 

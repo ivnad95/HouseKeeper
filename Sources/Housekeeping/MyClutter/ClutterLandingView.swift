@@ -89,8 +89,8 @@ struct ClutterLandingView: View {
                     .transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: model.isHomeTarget)
-        .animation(reduceMotion ? nil : Motion.spring, value: model.targetError)
+        .motionAnimation(Motion.spring, value: model.isHomeTarget)
+        .motionAnimation(Motion.spring, value: model.targetError)
     }
 }
 

@@ -23,6 +23,76 @@ enum GlassSupport {
         if #available(macOS 26.0, *) { return true }
         return false
     }
+
+    /// The rendering chosen for a surface. Accessibility settings take precedence over the operating system's material.
+    enum Rendering: Equatable {
+        case liquid, fallback, opaque, highContrast
+
+        var isSolid: Bool { self == .opaque || self == .highContrast }
+    }
+
+    static func rendering(reduceTransparency: Bool, contrast: ColorSchemeContrast) -> Rendering {
+        if contrast == .increased || forceHighContrast { return .highContrast }
+        if reduceTransparency || forceOpaque { return .opaque }
+        return isLiquid ? .liquid : .fallback
+    }
+}
+
+/// Reads the accessibility settings for every shared material.
+@propertyWrapper
+struct GlassRendering: DynamicProperty {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var wrappedValue: GlassSupport.Rendering {
+        GlassSupport.rendering(reduceTransparency: reduceTransparency, contrast: contrast)
+    }
+}
+
+/// A pinned section heading's background. Rows scroll underneath it, so it must keep the heading readable.
+struct PinnedHeaderBackground: View {
+    @GlassRendering private var rendering
+
+    var body: some View {
+        Group {
+            if rendering.isSolid {
+                Rectangle().fill(Palette.backgroundTop)
+            } else {
+                Rectangle().fill(.ultraThinMaterial)
+                    .overlay(Palette.backgroundTop.opacity(0.75))
+            }
+        }
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.92),
+                                     .init(color: .black.opacity(0.0), location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+    }
+}
+
+private struct SheetChrome: ViewModifier {
+    let width: SheetWidth
+    @GlassRendering private var rendering
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+        content
+            .padding(Metrics.block)
+            .frame(width: width.points)
+            .background {
+                shape.fill(rendering.isSolid ? Palette.backgroundBottom : Palette.sheet)
+            }
+            .overlay {
+                Group {
+                    if rendering == .highContrast {
+                        shape.strokeBorder(Palette.cream.opacity(0.65), lineWidth: 1.5)
+                    } else {
+                        shape.strokeBorder(LinearGradient(colors: [Palette.cream.opacity(0.28), Palette.pool.opacity(0.10)],
+                                                          startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+            .foregroundStyle(Palette.cream)
+    }
 }
 
 extension View {
@@ -57,19 +127,32 @@ extension View {
 
     /// A confirm sheet's chrome: block padding, one of two widths, the teal backdrop, cream text.
     func sheetChrome(_ width: SheetWidth = .regular) -> some View {
-        padding(Metrics.block)
-            .frame(width: width.points)
+        modifier(SheetChrome(width: width))
+    }
+
+    /// A quiet fill for a panel inside another glass container, avoiding glass on glass.
+    func insetSurface(cornerRadius: CGFloat = Metrics.panelRadius, tint: Color? = nil) -> some View {
+        modifier(InsetSurface(cornerRadius: cornerRadius, tint: tint))
+    }
+}
+
+private struct InsetSurface: ViewModifier {
+    let cornerRadius: CGFloat
+    let tint: Color?
+    @GlassRendering private var rendering
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
             .background {
-                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                    .fill(Palette.sheet)
+                shape.fill(rendering.isSolid ? Palette.backgroundInk : Palette.backgroundInk.opacity(0.45))
+                if let tint { shape.fill(tint) }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [Palette.cream.opacity(0.28), Palette.pool.opacity(0.10)],
-                                                 startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                shape.strokeBorder(rendering == .highContrast ? Palette.cream.opacity(0.65) : Palette.cream.opacity(0.10),
+                                   lineWidth: rendering == .highContrast ? 1.5 : 0.75)
                     .allowsHitTesting(false)
             }
-            .foregroundStyle(Palette.cream)
     }
 }
 
@@ -80,8 +163,8 @@ enum SheetWidth {
 }
 
 struct GlassSurface<S: InsettableShape>: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorSchemeContrast) private var contrast
+    @GlassRendering private var rendering
+    @Environment(\.reduceMotionEffective) private var reduceMotion
     let shape: S
     let tint: Color?
     let interactive: Bool
@@ -89,9 +172,8 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     let elevation: Elevation?
 
     func body(content: Content) -> some View {
-        let isOpaque = opaque || GlassSupport.forceOpaque
-        let isHighContrast = contrast == .increased || GlassSupport.forceHighContrast
-        if isOpaque || isHighContrast {
+        let isHighContrast = rendering == .highContrast
+        if rendering.isSolid {
             content.background {
                 shape.fill(Palette.backgroundBottom)
                 if let tint { shape.fill(tint) }
@@ -131,7 +213,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     private var glass: Glass {
         var glass = Glass.regular
         if let tint { glass = glass.tint(tint) }
-        if interactive { glass = glass.interactive() }
+        if interactive && !reduceMotion { glass = glass.interactive() }
         return glass
     }
 }
@@ -140,9 +222,10 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 16
     @ViewBuilder let content: () -> Content
+    @GlassRendering private var rendering
 
     var body: some View {
-        if GlassSupport.isLiquid, #available(macOS 26.0, *) {
+        if !rendering.isSolid, GlassSupport.isLiquid, #available(macOS 26.0, *) {
             GlassEffectContainer(spacing: spacing) { content() }
         } else {
             content()
@@ -158,9 +241,10 @@ struct GlassMorphContainer<Content: View>: View {
     var spacing: CGFloat = 20
     let namespace: Namespace.ID
     @ViewBuilder let content: () -> Content
+    @GlassRendering private var rendering
 
     var body: some View {
-        if GlassSupport.isLiquid, #available(macOS 26.0, *) {
+        if !rendering.isSolid, GlassSupport.isLiquid, #available(macOS 26.0, *) {
             GlassEffectContainer(spacing: spacing) { content() }
         } else {
             content()
@@ -176,15 +260,48 @@ struct GlassMorphSelection: ViewModifier {
     let id: String
     let namespace: Namespace.ID
     let accent: Color
+    @GlassRendering private var rendering
+    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if isSelected, GlassSupport.isLiquid, #available(macOS 26.0, *) {
-            content
-                .glassEffect(.regular.tint(accent.opacity(0.22)), in: Capsule(style: .continuous))
-                .glassEffectID(id, in: namespace)
+        if isSelected, rendering.isSolid {
+            content.modifier(SolidSelection(accent: accent, highContrast: rendering == .highContrast))
+        } else if isSelected, GlassSupport.isLiquid, #available(macOS 26.0, *) {
+            if reduceMotion {
+                content.glassEffect(.regular.tint(accent.opacity(0.22)), in: Capsule(style: .continuous))
+            } else {
+                content
+                    .glassEffect(.regular.tint(accent.opacity(0.22)), in: Capsule(style: .continuous))
+                    .glassEffectID(id, in: namespace)
+            }
+        } else if isSelected {
+            content.background {
+                Capsule(style: .continuous)
+                    .fill(accent.opacity(0.22))
+                    .matchedGeometryEffect(id: id, in: namespace, isSource: !reduceMotion)
+            }
         } else {
             content
         }
+    }
+}
+
+private struct SolidSelection: ViewModifier {
+    let accent: Color
+    let highContrast: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                Capsule(style: .continuous).fill(Palette.backgroundBottom)
+                Capsule(style: .continuous).fill(accent.opacity(0.22))
+            }
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(highContrast ? Palette.cream.opacity(0.65) : accent.opacity(0.45),
+                                  lineWidth: highContrast ? 1.5 : 1)
+                    .allowsHitTesting(false)
+            }
     }
 }
 
@@ -224,8 +341,8 @@ struct Pressable<S: Shape>: ViewModifier {
             .scaleEffect(scale(hot: hot))
             .opacity(pressed && reduceMotion ? 0.8 : 1)
             .contentShape(shape)
-            .animation(reduceMotion ? nil : Motion.snappy, value: pressed)
-            .animation(reduceMotion ? nil : Motion.snappy, value: hot)
+            .motionAnimation(Motion.snappy, value: pressed)
+            .motionAnimation(Motion.snappy, value: hot)
             .onHover { inside in
                 hovering = inside
                 onHover?(inside && isEnabled)
@@ -264,19 +381,24 @@ extension View {
 /// *background* is composited above its siblings and covers the text) and morphs to the next tab through
 /// `glassEffectID`; before 26 the caller's matched-geometry fill glides instead.
 struct TabGlass: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @GlassRendering private var rendering
+    @Environment(\.reduceMotionEffective) private var reduceMotion
     let selected: Bool
     let accent: Color
     let id: String
     let namespace: Namespace.ID
 
     func body(content: Content) -> some View {
-        if selected && opaque {
-            content.background(accent.opacity(0.22), in: Capsule())
+        if selected && rendering.isSolid {
+            content.modifier(SolidSelection(accent: accent, highContrast: rendering == .highContrast))
         } else if selected, GlassSupport.isLiquid, #available(macOS 26.0, *) {
-            content
-                .glassEffect(.regular.tint(accent.opacity(0.22)), in: Capsule(style: .continuous))
-                .glassEffectID(id, in: namespace)
+            if reduceMotion {
+                content.glassEffect(.regular.tint(accent.opacity(0.22)), in: Capsule(style: .continuous))
+            } else {
+                content
+                    .glassEffect(.regular.tint(accent.opacity(0.22)), in: Capsule(style: .continuous))
+                    .glassEffectID(id, in: namespace)
+            }
         } else {
             content
         }
@@ -302,8 +424,8 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(TypeScale.bodyStrong)
             .padding(.horizontal, Metrics.header)
-            .padding(.vertical, 10)
-            .foregroundStyle(isEnabled ? Palette.onAccent : Palette.cream.opacity(0.4))
+            .padding(.vertical, Metrics.control)
+            .foregroundStyle(isEnabled ? Palette.onAccent : Palette.disabledInk)
             .background {
                 Capsule().fill(isEnabled
                                ? LinearGradient(colors: [Palette.pool, accent], startPoint: .top, endPoint: .bottom)
@@ -331,7 +453,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .font(compact ? TypeScale.body : TypeScale.bodyEmphasis)
             .padding(.horizontal, compact ? Metrics.inner : 15)
             .padding(.vertical, compact ? Metrics.inset : Metrics.compact)
-            .foregroundStyle(Palette.cream.opacity(isEnabled ? 1 : 0.4))
+            .foregroundStyle(isEnabled ? Palette.cream : Palette.disabledInk)
             .glassCapsule(interactive: isEnabled)
             .overlay {
                 Capsule().strokeBorder(Palette.cream.opacity(isEnabled ? 0.16 : 0.06), lineWidth: 0.8)
@@ -345,10 +467,11 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct LinkButtonStyle: ButtonStyle {
     var ink: Color = Palette.secondary
     @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(hovering ? Palette.cream : ink)
+            .foregroundStyle(!isEnabled ? Palette.disabledInk : hovering ? Palette.cream : ink)
             .padding(.vertical, 5)
             .padding(.horizontal, Metrics.tight)
             .pressable(pressed: configuration.isPressed, lift: false, onHover: { hovering = $0 })
@@ -378,3 +501,37 @@ struct ReplaceScanButton: View {
     }
 }
 
+
+/// The sheet fill for a sheet that defines its own padding and width.
+struct SheetBackground: View {
+    @GlassRendering private var rendering
+
+    var body: some View {
+        rendering.isSolid ? Palette.backgroundBottom : Palette.sheet
+    }
+}
+
+/// A permanent or hard-to-reverse action. Uses a quiet critical tint so the confirmation text remains readable.
+struct DestructiveButtonStyle: ButtonStyle {
+    var compact = false
+    @Environment(\.isEnabled) private var isEnabled
+    @GlassRendering private var rendering
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(compact ? TypeScale.label : TypeScale.bodyStrong)
+            .padding(.horizontal, compact ? Metrics.inner : Metrics.header)
+            .padding(.vertical, compact ? Metrics.inset : Metrics.control)
+            .foregroundStyle(isEnabled ? Palette.cream : Palette.disabledInk)
+            .background {
+                Capsule().fill(Palette.backgroundBottom)
+                Capsule().fill(isEnabled ? Palette.critical.opacity(0.28) : Palette.disabledFill)
+            }
+            .overlay {
+                Capsule().strokeBorder(isEnabled ? Palette.critical.opacity(rendering == .highContrast ? 1 : 0.7) : Palette.hairline,
+                                       lineWidth: rendering == .highContrast ? 1.5 : 1)
+                    .allowsHitTesting(false)
+            }
+            .pressable(pressed: configuration.isPressed)
+    }
+}

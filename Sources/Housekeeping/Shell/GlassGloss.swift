@@ -52,7 +52,7 @@ struct GlassGloss<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         let isOpaque = opaque || GlassSupport.forceOpaque
         let isHighContrast = contrast == .increased || GlassSupport.forceHighContrast
-        if isOpaque {
+        if isOpaque || isHighContrast {
             content.overlay {
                 shape.strokeBorder(isHighContrast ? Palette.cream.opacity(0.65) : Palette.stroke,
                                    lineWidth: isHighContrast ? 1.5 : 1).allowsHitTesting(false)

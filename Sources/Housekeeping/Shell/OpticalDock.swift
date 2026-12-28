@@ -119,7 +119,7 @@ struct OpticalDock: View {
             .opacity(isAutoHidden ? 0.01 : 1)
             .allowsHitTesting(!isAutoHidden)
             .accessibilityHidden(isAutoHidden)
-            .animation(reduceMotion ? nil : Motion.spring, value: isAutoHidden)
+            .motionAnimation(Motion.spring, value: isAutoHidden)
             .onHover { hoveringReveal = $0 }
         }
         .padding(.bottom, 12)
@@ -171,7 +171,7 @@ struct OpticalDock: View {
                         suppressTooltipDelay = true
                     }
                 } else {
-                    withAnimation(Motion.dockFollow) {
+                    Motion.perform(reduceMotion, Motion.dockFollow) {
                         pointerX = location.x
                         hoveredIndex = nextHover
                     }
@@ -532,7 +532,7 @@ private struct DockButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.96 : 1.0))
             .opacity(reduceMotion && configuration.isPressed ? 0.8 : 1.0)
-            .animation(reduceMotion ? nil : Motion.snappy, value: configuration.isPressed)
+            .motionAnimation(Motion.snappy, value: configuration.isPressed)
     }
 }
 

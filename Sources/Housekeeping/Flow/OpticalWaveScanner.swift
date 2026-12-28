@@ -94,7 +94,7 @@ struct HorizontalOpticalWaveField: View {
         }
         .frame(maxWidth: maxWidth)
         .frame(height: height)
-        .animation(reduceMotion ? nil : Motion.snappy, value: clampedProgress ?? -1)
+        .motionAnimation(Motion.snappy, value: clampedProgress ?? -1)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             appActive = true
         }
@@ -271,8 +271,8 @@ struct SegmentedResultBar: View {
                             segmentCapsule(seg, availableWidth: availableWidth)
                         }
                     }
-                    .animation(reduceMotion ? nil : Motion.snappy, value: hoveredID)
-                    .animation(reduceMotion ? nil : Motion.snappy, value: selectedID)
+                    .motionAnimation(Motion.snappy, value: hoveredID)
+                    .motionAnimation(Motion.snappy, value: selectedID)
                 }
                 .frame(height: 14)
 

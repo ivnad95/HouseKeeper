@@ -69,6 +69,23 @@ enum Palette {
     /// Dark ink on vibrant teal fills (measured >= 6:1 AA).
     static let onAccent = Color(hex: 0x081515)
 
+    // Semantic colours for shared components. Each classification also has its own symbol and text.
+    static let textPrimary = cream
+    static let textSecondary = secondary
+    static let textTertiary = tertiary
+    static let success = mint
+    static let classificationRecommended = mint
+    static let classificationReview = warning
+    static let classificationAdvanced = pool
+    static let classificationProtected = tertiary
+    /// Disabled control labels. Kept readable enough to show which action is unavailable.
+    static let disabledInk = cream.opacity(0.55)
+    static let disabledFill = panelStrong
+
+    /// The window backdrop's upper and middle colours.
+    static let backdropTop = Color(hex: 0x101F25)
+    static let backdropMiddle = Color(hex: 0x0B171E)
+
     static var background: LinearGradient {
         LinearGradient(colors: [backgroundTop, backgroundBottom], startPoint: .top, endPoint: .bottom)
     }

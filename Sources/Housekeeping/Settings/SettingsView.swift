@@ -135,7 +135,7 @@ struct SettingsView: View {
             if tab == "ignore" { IgnoreListSettings().transition(.blurFade) }
             if tab == "updates" { UpdateSettingsSection().transition(.blurFade) }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: tab)
+        .motionAnimation(Motion.screen, value: tab)
     }
 
     private var reduceMotion: Bool { systemReduceMotion || model.settings.reduceMotion }

@@ -187,11 +187,7 @@ private struct SetHeader: View {
         .padding(.horizontal, Metrics.header)
         .padding(.vertical, Metrics.compact)
         .background {
-            Rectangle().fill(.ultraThinMaterial)
-                .overlay(Palette.backgroundTop.opacity(0.75))
-                .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.92),
-                                             .init(color: .black.opacity(0.0), location: 1)],
-                                     startPoint: .top, endPoint: .bottom))
+            PinnedHeaderBackground()
         }
         // A heading for the set, with the "every copy but one" checkbox as its action.
         .accessibilityElement(children: .ignore)

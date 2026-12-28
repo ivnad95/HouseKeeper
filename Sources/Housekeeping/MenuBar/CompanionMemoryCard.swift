@@ -185,7 +185,7 @@ struct CompanionMemoryApps: View {
                 .font(TypeScale.footnote).foregroundStyle(CompanionInk.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: live.apps.map(\.pid))
+        .motionAnimation(Motion.spring, value: live.apps.map(\.pid))
     }
 }
 
@@ -237,7 +237,7 @@ struct MemoryAppRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: 3)
                         .scaleEffect(x: max(share, 0.03), anchor: .leading)
-                        .animation(reduceMotion ? nil : Motion.chart, value: share)
+                        .motionAnimation(Motion.chart, value: share)
                         .accessibilityHidden(true)
                 }
                 quitButton(state)
@@ -253,7 +253,7 @@ struct MemoryAppRow: View {
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.cream.opacity(hovering ? 0.09 : 0.045))) // tuned
         .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }
         .shake(on: Self.quitFailed(state)) // M25: a quit that didn't take nudges the row once
-        .animation(reduceMotion ? nil : Motion.snappy, value: state)
+        .motionAnimation(Motion.snappy, value: state)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(app.name), \(value.map(format) ?? Format.memory(app.footprint))")
     }

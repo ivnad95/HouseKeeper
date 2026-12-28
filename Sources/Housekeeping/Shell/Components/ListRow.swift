@@ -27,6 +27,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
     var selection: Namespace.ID?
     let leading: Leading
     let trailing: Trailing
+    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     init(title: String, subtitle: String? = nil, value: String? = nil, icon: RowIcon? = nil, iconSize: CGFloat = 28,
          selected: Bool = false, accent: Color = Palette.amber, minHeight: CGFloat = Metrics.rowHeight,
@@ -107,7 +108,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
                 .fill(LinearGradient(colors: [accent.opacity(0.22), accent.opacity(0.10)], startPoint: .top, endPoint: .bottom))
                 .overlay(capsule.strokeBorder(LinearGradient(colors: [accent.opacity(0.45), accent.opacity(0.08)],
                                                              startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
-            if let selection {
+            if let selection, !reduceMotion {
                 fill.matchedGeometryEffect(id: "list.selection", in: selection)
             } else {
                 fill
