@@ -5,7 +5,7 @@ import Testing
 /// M26 P20 bench: what one Uninstaller body cost before (a localized sort plus three vendor groupings and seven
 /// facet filters per evaluation) against the cached form (built once per input change). The derivations are the
 /// ones in `UninstallerListing` (the app module isn't importable here), copied verbatim.
-/// `HK_BENCH=1 swift test --filter UninstallerListingBench`.
+/// `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --filter UninstallerListingBench`.
 @Suite("UninstallerListingBench", .enabled(if: ProcessInfo.processInfo.environment["HK_BENCH"] == "1"))
 struct UninstallerListingBenchTests {
     static let appCount = 300

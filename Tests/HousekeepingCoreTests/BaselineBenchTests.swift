@@ -4,7 +4,8 @@ import Testing
 @testable import HousekeepingCore
 
 /// WP1 baselines: Smart Care first-result/completion and controllable Space Lens / Cleanup cancellation latency.
-/// Correctness checks always run; timing suites run when `HK_BENCH=1` (e.g. `HK_BENCH=1 swift test -c release --filter BaselineBenchTests`).
+/// Correctness checks always run; timing suites run when `HK_BENCH=1` (e.g. `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --filter BaselineBenchTests`).
+/// Release test builds need `-Xswiftc -DHOUSEKEEPER_DEV` because fixture APIs are otherwise enabled only in debug builds.
 @Suite("BaselineBench")
 struct BaselineBenchTests {
     static let bench = ProcessInfo.processInfo.environment["HK_BENCH"] == "1"

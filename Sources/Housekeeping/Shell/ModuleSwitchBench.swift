@@ -5,8 +5,12 @@ import HousekeepingCore
 import os
 
 /// B10 (M26 D7), development builds only: logs each sidebar switch (`selectedModule` changes) in the `motion`
-/// category. Visited modules now stay mounted, so there is no `onDisappear` to time the switch against;
-/// `HK_SWITCH_BENCH=1` still drives six switches after launch, three into new modules and three back into seen ones.
+/// category. Those ordinary log entries record only when a switch occurs.
+/// `HK_SWITCH_BENCH=1` drives six switches after launch, three into new modules and three back into seen ones,
+/// and records a `module.switch` signpost and a `P6SWITCH` line for each. The duration runs from navigation until
+/// the main run loop has laid out and displayed the window; it does not measure when the display presents a frame.
+/// Set `HK_SWITCH_BENCH_OUTPUT` to a file path to save those lines. The 1.5-second pauses between switches are
+/// programmed delays and are not rendering measurements.
 @MainActor
 enum ModuleSwitchBench {
     static let log = Logger(subsystem: "app.housekeeping", category: "motion")

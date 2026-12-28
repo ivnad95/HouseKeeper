@@ -7,6 +7,7 @@ import Testing
 
 /// M26: before/after timings for the menu-bar readers (P12 battery, P14 process walk). The timings run only with
 /// `HK_BENCH=1` (they print, they don't assert); the correctness checks always run.
+/// Release: `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --filter CompanionBenchTests`.
 @Suite("Companion readers (M26)")
 struct CompanionBenchTests {
     static let bench = ProcessInfo.processInfo.environment["HK_BENCH"] == "1"
