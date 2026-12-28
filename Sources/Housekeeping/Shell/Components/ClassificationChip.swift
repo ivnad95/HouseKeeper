@@ -13,6 +13,7 @@ struct ClassificationChip: View {
             .padding(.horizontal, compact ? Metrics.tight : Metrics.inset)
             .padding(.vertical, compact ? 2 : Metrics.tight)
             .background(Capsule().fill(background))
+            .fixedSize()
             .accessibilityLabel(tier.title)
             .accessibilityHint(tier.explanation)
     }
@@ -50,7 +51,7 @@ struct TierBreakdown: View {
             FlowLayout(spacing: Metrics.compact) {
                 ForEach(ordered) { tier in
                     HStack(spacing: Metrics.tight) {
-                        ClassificationChip(tier: tier, compact: true)
+                        ClassificationChip(tier: tier)
                         Text(Format.items(counts[tier] ?? 0))
                             .font(TypeScale.caption)
                             .foregroundStyle(Palette.secondary)
@@ -83,7 +84,10 @@ private struct FlowLayout: Layout {
             rowHeight = max(rowHeight, size.height)
             x += size.width + spacing
         }
-        return CGSize(width: maxWidth, height: y + rowHeight)
+        let width = maxWidth.isFinite ? maxWidth : subviews.reduce(CGFloat(0)) {
+            $0 + $1.sizeThatFits(.unspecified).width
+        } + spacing * CGFloat(max(0, subviews.count - 1))
+        return CGSize(width: width, height: y + rowHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -97,7 +101,7 @@ private struct FlowLayout: Layout {
                 y += rowHeight + spacing
                 rowHeight = 0
             }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            subview.place(at: CGPoint(x: x, y: y), proposal: .unspecified)
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }

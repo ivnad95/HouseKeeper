@@ -82,6 +82,10 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public var project: String?
     /// WP4: short explanation of how the dependency or build artifact is recreated after removal.
     public var rebuildHint: String? = nil
+    /// Why the item was in use when scanned: its owner app was open or its project was being worked on.
+    public var scanActivity: String? = nil
+    /// A more cautious tier from another module that found the same item.
+    var mergedCleaningTier: CleaningTier? = nil
 
     public init(
         url: URL, allowedRoot: URL, title: String? = nil, detail: String? = nil,
@@ -102,7 +106,7 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         self.lastUsed = lastUsed
         self.isDirectory = isDirectory
         self.canTrash = canTrash
-        self.selected = canTrash && risk == .safe
+        self.selected = canTrash && risk == .safe && !CleaningTierCatalog.isAdvanced(category)
     }
 }
 

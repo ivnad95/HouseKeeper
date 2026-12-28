@@ -87,22 +87,7 @@ struct ReviewView: View {
         .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
-    private var tierLegend: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Metrics.compact) {
-                ForEach(CleaningTier.allCases) { tier in
-                    HStack(spacing: Metrics.tight) {
-                        ClassificationChip(tier: tier, compact: true)
-                        Text(tier.explanation)
-                            .font(TypeScale.fine)
-                            .foregroundStyle(Palette.tertiary)
-                            .lineLimit(1)
-                    }
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
+    private var tierLegend: some View { CleaningTierLegend() }
 
     private var bottomBar: some View {
         let count = flow.selection.count

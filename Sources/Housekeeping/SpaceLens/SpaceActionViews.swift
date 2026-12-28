@@ -45,6 +45,13 @@ struct SpaceReviewSheet: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Selected")
             if !model.workingSelection.isEmpty { WorkingCaution(working: model.workingSelection) }
+            TierBreakdown(counts: nodes.reduce(into: [CleaningTier: Int]()) { counts, node in
+                counts[CleaningTierClassifier.tier(spaceProtection: model.protection(of: node.id)), default: 0] += 1
+            })
+            Text("Moving these items frees no space yet. Emptying the \(TrashWording.name) may free up to \(Format.bytes(model.selectedSize)); data shared with other files can reduce that amount.")
+                .font(TypeScale.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Label("Nothing is deleted. You can put everything back with Undo until you empty the \(TrashWording.name).",
                   systemImage: "arrow.uturn.backward.circle")
                 .font(TypeScale.body)
@@ -104,10 +111,13 @@ private struct ReviewRow: View {
 
     var body: some View {
         let tint = node.kind == .file ? LensColors.file : LensColors.accent
+        let tier = CleaningTierClassifier.tier(spaceProtection: model.protection(of: node.id))
         ListRow(title: node.name, subtitle: model.path(of: node.id), icon: .tile(LensColors.symbol(for: node), tint),
                 iconSize: 26, minHeight: 42, titleTruncation: .middle) {
             EmptyView()
         } trailing: {
+            ClassificationChip(tier: tier, compact: true)
+                .help(model.protection(of: node.id)?.explanation ?? tier.explanation)
             Text(Format.bytes(node.size))
                 .font(TypeScale.rowDetail)
                 .monospacedDigit()
@@ -124,7 +134,7 @@ private struct ReviewRow: View {
         .onHover { hovering = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(node.name), \(Format.bytes(node.size))")
-        .accessibilityValue(model.path(of: node.id))
+        .accessibilityValue("\(CleaningTierClassifier.tier(spaceProtection: model.protection(of: node.id)).title), \(model.path(of: node.id))")
         .accessibilityAction(named: "Keep") { keep() }
     }
 }
@@ -213,13 +223,15 @@ struct SpaceSummaryView: View {
         .accessibilityAddTraits(.isHeader)
         .padding(.top, Metrics.stateTop)
         Text(succeeded
-             ? "\(Format.items(outcome.moved.count)). The map is updated. Empty the \(TrashWording.name) in Finder to get the space back, or put everything back with Undo."
+             ? ResultWording.movedDetail(count: outcome.moved.count) + " The map is updated."
              : ResultWording.nothingMovedDetail(failed: outcome.failures.count + result.refused.count))
             .font(TypeScale.subtitle)
             .foregroundStyle(Palette.secondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: 520)
             .padding(.top, Metrics.compact)
+        CleanupReceiptView(receipt: result.receipt, sharedMeasured: false)
+            .padding(.top, Metrics.gap)
         failures(outcome.failures.map {
                     FailureLine(path: $0.path, reason: $0.block.map { "\($0.nextStep): \($0.reason)" } ?? $0.reason)
                  }

@@ -24,6 +24,7 @@ struct ClutterItemRow: View {
     var body: some View {
         let facet = model.facet(item)
         let selected = flow.isSelected(item)
+        let tier = flow.cleaningTier(of: item)
         ListRow(title: item.title, subtitle: item.detail ?? Format.path(item.url.path, roots: model.roots),
                 icon: thumbnail ? nil : .tile(symbol(facet), IconTile.neutral), iconSize: 26,
                 minHeight: thumbnail ? 50 : Metrics.rowHeight, titleTruncation: .middle, titleSymbol: glyph(facet)) {
@@ -36,6 +37,8 @@ struct ClutterItemRow: View {
         } trailing: {
             HStack(spacing: Metrics.control) {
                 if case .keeper(let kind) = role { keepTag(kind) }
+                ClassificationChip(tier: tier, compact: true)
+                    .help(CleaningTierClassifier.explanation(for: item, tier: tier))
                 // Size over date in one trailing column, so names keep the room.
                 VStack(alignment: .trailing, spacing: Metrics.pair) {
                     Text(Format.bytes(facet?.isPlaceholder == true ? item.logicalSize : item.allocatedSize))
@@ -73,6 +76,7 @@ struct ClutterItemRow: View {
 
     private func accessibilityValue(facet: ClutterFacet?, selected: Bool) -> String {
         var parts = [Format.bytes(facet?.isPlaceholder == true ? item.logicalSize : item.allocatedSize)]
+        parts.append(flow.cleaningTier(of: item).title)
         let date = dateText(facet)
         if !date.isEmpty { parts.append(date) }
         switch role {

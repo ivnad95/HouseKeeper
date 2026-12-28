@@ -29,6 +29,12 @@ public enum SmartCareCombiner {
 
         /// Another part listed the same location: keep one entry with the most careful verdict.
         mutating func fold(_ other: ScanItem, from otherPart: SmartCarePart) {
+            let combined = item.cleaningTier.combining(other.cleaningTier)
+            item.mergedCleaningTier = combined
+            item.scanActivity = item.scanActivity ?? other.scanActivity
+            item.project = item.project ?? other.project
+            item.rebuildHint = item.rebuildHint ?? other.rebuildHint
+            item.sharedSize = max(item.sharedSize, other.sharedSize)
             if other.risk == .review { item.risk = .review }
             item.canTrash = item.canTrash && other.canTrash
             item.selected = item.selected && other.selected
@@ -136,9 +142,14 @@ public enum SmartCareCombiner {
                             allocatedSize: item.allocatedSize, logicalSize: item.logicalSize, category: entry.category,
                             ownerBundleID: item.ownerBundleID, ownerName: item.ownerName, risk: item.risk,
                             lastUsed: item.lastUsed, isDirectory: item.isDirectory, canTrash: item.canTrash)
-        copy.selected = item.selected && item.risk == .safe && item.canTrash
         copy.sharedSize = item.sharedSize
         copy.quitOwnerFirst = item.quitOwnerFirst
+        copy.project = item.project
+        copy.rebuildHint = item.rebuildHint
+        copy.scanActivity = item.scanActivity
+        copy.mergedCleaningTier = item.mergedCleaningTier
+        copy.selected = item.selected && item.risk == .safe && item.canTrash
+        if copy.cleaningTier != .recommended { copy.selected = false }
         return copy
     }
 }

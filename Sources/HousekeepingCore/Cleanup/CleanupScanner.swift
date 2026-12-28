@@ -106,8 +106,11 @@ public struct CleanupScanner: Sendable {
                     await runBlocking {
                         let clock = ContinuousClock()
                         let start = clock.now
-                        let result = source.run(context)
+                        var result = source.run(context)
                         timings.record(source.id, clock.now - start)
+                        // Only categories completed before Stop are kept. An interrupted category may hold
+                        // single files or partial measurements, neither of which should be offered for removal.
+                        if progress.isCancelled { result.items = [] }
                         return result
                     }
                 }
@@ -278,20 +281,24 @@ extension CleanupContext {
 
     /// Measures candidates in one parallel walk; applies the ignore list, the path guard, age rules and open owners.
     func measure(_ candidates: [Candidate], info: CategoryInfo, dropEmpty: Bool) -> CategoryResult {
+        guard !progress.isCancelled else { return CategoryResult(info: info) }
         let kept = candidates.filter { !isIgnored($0.url, owner: $0.traits.ownerBundleID) }
         var walker = FileWalker(progress: progress)
         walker.threadCount = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
         walker.measuresSharing = true
+        walker.detectsPhotosLibraries = true
         let totals = walker.measure(kept.map(\.url))
+        guard !progress.isCancelled else { return CategoryResult(info: info) }
         let closeOwnerFirst = CleanupCatalog.closeOwnerFirst.contains(info.id)
         var items: [ScanItem] = []
         var unreadable = 0
         for (candidate, total) in zip(kept, totals) {
+            guard !progress.isCancelled else { return CategoryResult(info: info) }
             unreadable += total.unreadable + (PathUtils.isPermissionError(total.rootError) ? 1 : 0)
             if total.rootError != 0 { continue }
             if dropEmpty && total.allocated == 0 { continue }
             let traits = candidate.traits
-            let canTrash = info.actionable && traits.canTrash
+            let canTrash = info.actionable && traits.canTrash && !total.containsPhotosLibrary
                 && pathGuard.allows(candidate.url, within: candidate.allowedRoot)
             // The newest file inside is the truest "last change"; the folder's own date only moves when an entry is
             // added or removed right inside it, so it's the fallback. An app's own date (Xcode's) counts too.
@@ -309,9 +316,22 @@ extension CleanupContext {
                 detail = OpenOwners.note(traits.ownerName)
             }
             // M24: nothing of a project being worked on right now is ticked (see `WorkInProgress`).
+            var scanActivity: String?
+            if closeOwnerFirst && canTrash && options.isOpen(traits.ownerBundleID) {
+                scanActivity = "\(traits.ownerName ?? "Its app") was open during the scan"
+            }
             if canTrash, let activity = options.work.activity(for: traits.project ?? candidate.url.path) {
                 risk = .review
                 detail = WorkInProgress.note(activity)
+                scanActivity = activity
+            }
+            if total.containsPhotosLibrary {
+                detail = "Contains a Photos library. Manage it in Photos."
+            } else if canTrash && total.isDirectory
+                        && (total.unreadable > 0 || total.datalessSkipped > 0 || total.mountsSkipped > 0) {
+                // The move checks every folder for protected libraries and refuses if it can't.
+                risk = .review
+                detail = "Some folders inside couldn't be checked for protected libraries."
             }
             var item = ScanItem(
                 url: candidate.url, allowedRoot: candidate.allowedRoot, title: traits.title,
@@ -322,6 +342,7 @@ extension CleanupContext {
             item.sharedSize = total.shared
             item.quitOwnerFirst = closeOwnerFirst && traits.ownerBundleID != nil
             item.project = traits.project
+            item.scanActivity = scanActivity
             items.append(item)
         }
         return CategoryResult(info: info, items: items.sorted { $0.allocatedSize > $1.allocatedSize },
