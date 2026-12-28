@@ -108,6 +108,7 @@ struct CompanionLiveTab: View {
                                 }
                             }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -143,6 +144,7 @@ private struct VitalTile: View {
     let select: () -> Void
     @State private var hovering = false
     @Environment(\.reduceMotionEffective) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let content = tileContent()
@@ -163,7 +165,28 @@ private struct VitalTile: View {
                     valueLabel.gatedRollingNumber(CompanionFigure.rollKey(content.value),
                                                   minimumDelta: vital == .disk ? 0.5 : 5)
                 }
-                if let history = content.history {
+                if vital == .disk, let disk = space.disk {
+                    VStack(alignment: .leading, spacing: Metrics.tight) {
+                        Text("free of \(DiskSpaceFormat.bytes(disk.total))")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let fraction = content.fraction {
+                            GeometryReader { geometry in
+                                Capsule().fill(Palette.cream.opacity(0.14))
+                                    .overlay(alignment: .leading) {
+                                        Capsule().fill(content.tint.opacity(0.85))
+                                            .frame(width: geometry.size.width * min(max(fraction, 0), 1))
+                                    }
+                            }
+                            .frame(height: 4)
+                            .accessibilityHidden(true)
+                        }
+                        Text("\(DiskSpaceFormat.usedPercentText(disk)) used")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(CompanionInk.secondary)
+                    }
+                } else if let history = content.history {
                     Sparkline(history: history, tint: content.tint, ceiling: content.ceiling, minimumCeiling: content.minimumCeiling)
                         .frame(height: 16)
                 } else {
@@ -186,12 +209,13 @@ private struct VitalTile: View {
                     .frame(height: 16, alignment: .leading)
                 }
             }
-            .padding(.horizontal, 9).padding(.vertical, Metrics.compact)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metrics.compact).padding(.vertical, Metrics.compact)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
                 .fill(Palette.cream.opacity(isSelected ? 0.1 : hovering ? 0.07 : 0.045)))
             .overlay(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
-                .strokeBorder(isSelected ? content.tint.opacity(0.75) : Palette.cream.opacity(0.07), lineWidth: isSelected ? 1.5 : 1))
+                .strokeBorder(isSelected ? content.tint.opacity(contrast == .increased ? 1 : 0.75) : Palette.cream.opacity(contrast == .increased ? 0.55 : 0.10),
+                              lineWidth: isSelected ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous))
         }
         .buttonStyle(PressScaleStyle())
