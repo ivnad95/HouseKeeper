@@ -38,6 +38,9 @@ public enum SmartCareCombiner {
             if other.risk == .review { item.risk = .review }
             item.canTrash = item.canTrash && other.canTrash
             item.selected = item.selected && other.selected
+            item.project = item.project ?? other.project
+            item.rebuildHint = item.rebuildHint ?? other.rebuildHint
+            item.activityReason = item.activityReason ?? other.activityReason
             if otherPart != part, !alsoFoundBy.contains(otherPart) { alsoFoundBy.append(otherPart) }
         }
     }
@@ -146,6 +149,7 @@ public enum SmartCareCombiner {
         copy.quitOwnerFirst = item.quitOwnerFirst
         copy.project = item.project
         copy.rebuildHint = item.rebuildHint
+        copy.activityReason = item.activityReason
         copy.scanActivity = item.scanActivity
         copy.mergedCleaningTier = item.mergedCleaningTier
         copy.selected = item.selected && item.risk == .safe && item.canTrash

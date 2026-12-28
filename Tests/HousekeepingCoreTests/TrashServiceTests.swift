@@ -205,7 +205,7 @@ struct TrashServiceTests {
 
     @Test func undoAllowsRestoringSiblingsOfProtectedFoldersUnderHome() throws {
         let fx = try Fixture(); defer { fx.remove() }
-        try fx.file("~/Library/Application Support/Housekeeping/settings.json")
+        try fx.file("~/Library/Application Support/Housekeeping/settings.json", contents: Data("{}".utf8))
         try fx.file("~/Library/Keychains/login.keychain-db")
         let cacheItem = try fx.file("~/Library/Caches/com.example.sibling/blob.bin", bytes: 64)
         let prefItem = try fx.file("~/Library/Preferences/com.example.sibling.plist", bytes: 32)

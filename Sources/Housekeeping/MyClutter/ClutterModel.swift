@@ -58,6 +58,7 @@ final class ClutterModel {
     private func scan(_ progress: ScanProgress) async -> ModuleResult {
         var scanner = ClutterScanner(roots: roots, target: target, ignore: settingsStore.settings.ignoreRules)
         scanner.memo = memo
+        scanner.work = await CleanupScanSetup.workNow(roots: roots)
         let report = await scanner.scan(progress: progress)
         memo?.saveInBackground() // after the scan (it never writes while scanning), without holding up the result
         if !report.result.wasCancelled {

@@ -70,14 +70,8 @@ private struct CleanupAgeSettings: View {
             }
             SettingsHairline()
             SettingsRow("Old project dependencies",
-                        detail: "Ticked when nothing in the project changed for this long. Off: they're listed, never ticked.") {
-                HStack(spacing: Metrics.compact) {
-                    picker(c.dependencyDays, isEnabled: c.tickDependencies) { $0.dependencyDays = $1 }
-                    Toggle("Tick old project dependencies", isOn: Binding(
-                        get: { model.settings.cleanup.tickDependencies },
-                        set: { on in model.updateSettings { $0.cleanup.tickDependencies = on } }))
-                        .labelsHidden().toggleStyle(.switch)
-                }
+                        detail: "Never preselected. Review each folder and select it yourself. This period determines when a project is described as recently used.") {
+                picker(c.dependencyDays) { $0.dependencyDays = $1 }
             }
         }
     }

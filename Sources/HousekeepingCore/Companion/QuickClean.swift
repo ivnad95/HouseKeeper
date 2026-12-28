@@ -20,7 +20,8 @@ public struct QuickCleanPlan: Sendable, Equatable {
     public let measuredAt: Date
 
     public static func isEligible(_ item: ScanItem) -> Bool {
-        item.risk == .safe && item.canTrash && item.isPreselected
+        item.category != CleanupCatalog.projectDependencies.id && item.category != "cleanup.projectDependencies"
+            && item.risk == .safe && item.canTrash && item.isPreselected
     }
 
     public init(result: ModuleResult) {

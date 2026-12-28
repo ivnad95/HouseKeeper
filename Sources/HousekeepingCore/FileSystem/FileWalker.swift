@@ -23,6 +23,9 @@ public struct WalkTotals: Sendable, Equatable {
     public var shared: Int64 = 0
     /// A folder below the measured root is a Photos library (only recorded when detection is enabled).
     var containsPhotosLibrary = false
+    /// A keep marker, or Git metadata inside a developer artefact.
+    public var keepMarker = false
+    public var nestedGit = false
 
     public init() {}
 
@@ -37,6 +40,8 @@ public struct WalkTotals: Sendable, Equatable {
         newest = max(newest, other.newest)
         shared += other.shared
         containsPhotosLibrary = containsPhotosLibrary || other.containsPhotosLibrary
+        keepMarker = keepMarker || other.keepMarker
+        nestedGit = nestedGit || other.nestedGit
         if rootError == 0 { rootError = other.rootError }
     }
 }
@@ -68,6 +73,10 @@ public struct FileWalker: Sendable {
     public var measuresSharing = false
     /// Record nested Photos libraries during the same walk that measures sizes.
     var detectsPhotosLibraries = false
+    /// Record keep markers and Git metadata during the same walk.
+    public var detectsProjectProtection = false
+    /// Stops a safety walk at the first protected file or folder.
+    var entryProtection: (@Sendable (BulkEntry) -> String?)? = nil
 
     public init(progress: ScanProgress? = nil) { self.progress = progress }
 
@@ -167,6 +176,14 @@ public struct FileWalker: Sendable {
                 local[job.bucket].unreadable += 1
                 return
             }
+            if let entryProtection, let reason = entryProtection(entry) {
+                state.stop(reason: reason)
+                return
+            }
+            if detectsProjectProtection, let reason = ProjectProtection.classify(entry, includeGit: true) {
+                if reason == ProjectProtection.gitReason { local[job.bucket].nestedGit = true }
+                else { local[job.bucket].keepMarker = true }
+            }
             if detectsPhotosLibraries && entry.isDirectory && PathGuard.isPhotosLibrary(entry.name) {
                 local[job.bucket].containsPhotosLibrary = true
             }
@@ -237,6 +254,7 @@ final class WalkState: @unchecked Sendable {
     private var stack: [WalkJob] = []
     private var active = 0
     private var stopped = false
+    private var stopReason: String?
     private let inodeLock = NSLock()
     private var inodes = Set<InodeKey>()
     var totals: [WalkTotals]
@@ -281,11 +299,18 @@ final class WalkState: @unchecked Sendable {
         condition.unlock()
     }
 
-    func stop() {
+    func stop(reason: String? = nil) {
         condition.lock()
         stopped = true
+        if stopReason == nil { stopReason = reason }
         condition.broadcast()
         condition.unlock()
+    }
+
+    var protectionReason: String? {
+        condition.lock()
+        defer { condition.unlock() }
+        return stopReason
     }
 
     var wasStopped: Bool {

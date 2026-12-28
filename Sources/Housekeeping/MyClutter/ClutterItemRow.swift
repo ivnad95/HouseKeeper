@@ -25,6 +25,7 @@ struct ClutterItemRow: View {
         let facet = model.facet(item)
         let selected = flow.isSelected(item)
         let tier = flow.cleaningTier(of: item)
+        VStack(alignment: .leading, spacing: 0) {
         ListRow(title: item.title, subtitle: item.detail ?? Format.path(item.url.path, roots: model.roots),
                 icon: thumbnail ? nil : .tile(symbol(facet), IconTile.neutral), iconSize: 26,
                 minHeight: thumbnail ? 50 : Metrics.rowHeight, titleTruncation: .middle, titleSymbol: glyph(facet)) {
@@ -72,6 +73,8 @@ struct ClutterItemRow: View {
             if item.canTrash { Button(selected ? "Deselect" : "Select") { model.toggle(item, flow: flow) } }
             Button("Reveal in Finder") { appModel.reveal(item.url) }
         }
+        ProjectItemDetails(item: item, liveActivity: flow.pendingWork.activity(for: item))
+        }
     }
 
     private func accessibilityValue(facet: ClutterFacet?, selected: Bool) -> String {
@@ -86,6 +89,8 @@ struct ClutterItemRow: View {
         }
         parts.append(item.canTrash ? (selected ? "selected" : "not selected") : "locked, list only")
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
+        parts += ProjectItemDetails.lines(item: item, roots: appModel.roots,
+                                          liveActivity: flow.pendingWork.activity(for: item))
         return parts.joined(separator: ", ")
     }
 
@@ -159,6 +164,9 @@ struct ClutterItemRow: View {
         }
         Button("Ignore This Folder") {
             appModel.addIgnoreRule(IgnoreRule(module: .myClutter, target: .pathPrefix(item.url.deletingLastPathComponent().path)))
+        }
+        Button("Protect This Item in All Modules") {
+            appModel.protectLocation(item.url.path)
         }
     }
 }

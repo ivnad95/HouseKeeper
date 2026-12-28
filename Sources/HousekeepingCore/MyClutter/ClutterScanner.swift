@@ -17,6 +17,8 @@ public struct ClutterScanner: Sendable {
     /// M19: what earlier scans learnt about unchanged files. The scan only reads it and adds to it in memory; the caller
     /// saves it afterwards. Nil: everything is read again.
     public var memo: ContentMemo?
+    /// Active projects, when the caller collected them.
+    public var work = WorkSignals()
 
     public init(roots: Roots, target: URL? = nil, ignore: [IgnoreRule] = [], options: ClutterOptions = ClutterOptions(),
                 pathGuard: PathGuard? = nil) {
@@ -82,8 +84,11 @@ public struct ClutterScanner: Sendable {
         stats.similarClusterSeconds = similar.clusterSeconds
 
         let builder = ClutterReportBuilder(context: context, started: started)
-        let report = builder.build(inventory: inventory, spotlight: await spotlightOutcome, duplicates: duplicates,
-                                   similar: similar, downloads: await downloads, stats: stats)
+        let built = builder.build(inventory: inventory, spotlight: await spotlightOutcome, duplicates: duplicates,
+                                  similar: similar, downloads: await downloads, stats: stats)
+        let roots = roots
+        let work = work
+        let report = await runBlocking { ProjectAnnotations.annotate(built, roots: roots, work: work) }
         coreLog.notice("my clutter scan: \(report.stats.summary, privacy: .public)")
         return report
     }

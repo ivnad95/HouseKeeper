@@ -97,7 +97,7 @@ public enum CleaningTierClassifier: Sendable {
         var result: CleaningTier
         if CleaningTierCatalog.isAdvanced(item.category) {
             result = .advanced
-        } else if activity != nil || item.scanActivity != nil || ownerIsOpen(item, openApps: openApps) {
+        } else if activity != nil || item.scanActivity != nil || item.activityReason != nil || ownerIsOpen(item, openApps: openApps) {
             result = .reviewRequired
         } else if item.risk == .review || !item.selected {
             result = .reviewRequired
@@ -125,7 +125,7 @@ public enum CleaningTierClassifier: Sendable {
         openApps: Set<String>? = nil,
         block: TrashBlock? = nil
     ) -> CleaningTier {
-        let activity = work.isEmpty ? nil : work.activity(for: item.project ?? item.url.path)
+        let activity = work.isEmpty ? nil : work.activity(for: item)
         return tier(for: item, activity: activity, categoryActionable: categoryActionable,
                     openApps: openApps, block: block)
     }
@@ -154,7 +154,7 @@ public enum CleaningTierClassifier: Sendable {
     }
 
     public static func explanation(for item: ScanItem, tier: CleaningTier) -> String {
-        if tier != .protected, let activity = item.scanActivity {
+        if tier != .protected, let activity = item.scanActivity ?? item.activityReason {
             return "\(tier.explanation) \(activity)."
         }
         return tier.explanation
