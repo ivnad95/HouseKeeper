@@ -257,7 +257,11 @@ enum Format {
 
     static func scanned(_ result: ModuleResult) {
         let found = result.allItems.isEmpty ? "nothing found" : "\(Format.bytes(result.totalSize)) found"
-        post(result.isPartial ? "Results ready, still measuring: \(found)" : "Scan finished, \(found)")
+        if result.wasCancelled {
+            post("Scan stopped, \(found)")
+        } else {
+            post(result.isPartial ? "Results ready, still measuring: \(found)" : "Scan finished, \(found)")
+        }
     }
 
     static func moved(_ outcome: TrashOutcome) {

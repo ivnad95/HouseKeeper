@@ -64,10 +64,17 @@ final class ModuleFlow {
     var holdBack: (@MainActor (_ items: [ScanItem]) -> [(item: ScanItem, reason: String)])?
     var currentPath = ""
     var itemsVisited = 0
+    var categoryStatuses: [ScanCategoryStatus] = []
+    /// The user asked to stop and keep the categories that finished; waiting for the scanner to settle.
+    private(set) var stoppingScan = false
+
+    var usesScanExperience: Bool { style == nil && (module == .cleanup || module == .smartCare) }
     var focusedGroupID: String?
     var focusedCategoryID: String?
     var sort: SortKey = .size
     var search = ""
+    /// Classification filter in the Reclaim and System Overview review.
+    var reviewTier: CleaningTier?
     /// Items awaiting confirmation; non-nil shows the confirmation sheet.
     var pendingTrash: [ScanItem]?
     /// M18: the sheet's read-only pre-check of `pendingTrash`; nil while it runs.
@@ -80,6 +87,7 @@ final class ModuleFlow {
     /// M24: one token per `requestTrash`; the pre-check and the quit task act only on the request they started for
     /// (the same items asked for again after a Cancel is a new request).
     private var pendingToken = UUID()
+    private(set) var refreshingConfirmation = false
     /// M18: "Quit and Move" is waiting for apps to close.
     var quittingOwners = false
     /// True when the user chose "Unlock and move" in the confirm sheet: lock flags this account may clear don't
@@ -118,15 +126,24 @@ final class ModuleFlow {
         self.progress = progress
         currentPath = ""
         itemsVisited = 0
+        categoryStatuses = []
+        stoppingScan = false
         phase = .scanning
         let scanner = scanner
         scanTask = Task {
             let poller = Task { @MainActor in
                 var shownVersion = 0
+                var shownCategories = 0
                 while !Task.isCancelled {
+                    guard self.progress === progress else { return }
                     self.currentPath = progress.currentPath
                     self.itemsVisited = progress.itemsVisited
-                    if let partial = progress.partial, partial.version != shownVersion, self.progress === progress {
+                    let categoryVersion = progress.categoryStatusVersion
+                    if categoryVersion != shownCategories {
+                        shownCategories = categoryVersion
+                        self.categoryStatuses = progress.categoryStatuses
+                    }
+                    if !self.stoppingScan, let partial = progress.partial, partial.version != shownVersion {
                         shownVersion = partial.version
                         self.showPartial(partial.result)
                     }
@@ -135,7 +152,22 @@ final class ModuleFlow {
             }
             let result = await scanner(progress)
             poller.cancel()
-            guard !result.wasCancelled, self.progress === progress else { return }
+            guard self.progress === progress else { return }
+            self.categoryStatuses = progress.categoryStatuses
+            if self.stoppingScan {
+                self.stoppingScan = false
+                self.progress = nil
+                self.scanTask = nil
+                self.finishStoppedScan(result)
+                return
+            }
+            guard !result.wasCancelled else {
+                if self.usesScanExperience {
+                    self.progress = nil
+                    self.finishStoppedScan(result)
+                }
+                return
+            }
             if self.result?.isPartial == true, self.phase != .scanning {
                 self.fill(from: result)
             } else {
@@ -150,11 +182,44 @@ final class ModuleFlow {
         progress?.cancel()
         progress = nil // a scan ending right now can't show its results after Stop (M22 D25)
         scanTask = nil
+        stoppingScan = false
+        categoryStatuses = []
         phase = .landing
+    }
+
+    /// Stops scanning and keeps only categories that completed. The scanner settles before its result is shown.
+    func stopAndKeepResults() {
+        guard usesScanExperience, !stoppingScan else { return }
+        guard let progress else {
+#if HOUSEKEEPER_DEV
+            // Screenshot previews have no running scanner.
+            if let result { show(result.completedCategoriesOnly) } else { phase = .landing }
+#endif
+            return
+        }
+        stoppingScan = true
+        progress.cancel()
+        categoryStatuses = progress.categoryStatuses
+    }
+
+    private func finishStoppedScan(_ scanned: ModuleResult) {
+        let completed = scanned.completedCategoriesOnly
+        if let current = result, current.isPartial, phase != .scanning {
+            let before = index.ids
+            let kept = current.stopped(keeping: scanned)
+            result = kept
+            let ids = index.ids
+            selection.formIntersection(ids)
+            selection.formUnion(kept.preselectedIDs.subtracting(before).intersection(ids))
+            Announce.post("Scan stopped. Completed categories are ready to review.")
+        } else {
+            show(completed)
+        }
     }
 
     func show(_ result: ModuleResult) {
         self.result = result
+        reviewTier = nil
         selection = result.preselectedIDs
         focusedGroupID = result.groups.first { group in result.categories(in: group).contains { !$0.items.isEmpty } }?.id
             ?? result.groups.first?.id
@@ -184,6 +249,8 @@ final class ModuleFlow {
     func startOver() {
         progress?.cancel()
         progress = nil // as in stopScan: an abandoned scan never shows up later
+        stoppingScan = false
+        categoryStatuses = []
         result = nil
         selection = []
         outcome = nil
@@ -196,7 +263,25 @@ final class ModuleFlow {
     func review(group: CategoryGroup? = nil) {
         if let group { focusedGroupID = group.id }
         focusedCategoryID = nil
+        reviewTier = nil
         phase = .review
+    }
+
+    /// Opens the first category containing this classification and shows only matching items.
+    func review(tier: CleaningTier) {
+        guard let result else { return }
+        for category in result.categories {
+            if category.items.contains(where: {
+                CleaningTierClassifier.tier(for: $0, category: category, work: pendingWork) == tier
+            }) {
+                focusedGroupID = category.info.group.id
+                focusedCategoryID = category.id
+                search = ""
+                reviewTier = tier
+                phase = .review
+                return
+            }
+        }
     }
 
     var focusedGroup: CategoryGroup? {
@@ -213,9 +298,14 @@ final class ModuleFlow {
     /// Items of a category after search and sort.
     func visibleItems(of category: CategoryResult) -> [ScanItem] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        let filtered = query.isEmpty ? category.items : category.items.filter {
+        var filtered = query.isEmpty ? category.items : category.items.filter {
             $0.title.localizedCaseInsensitiveContains(query) || $0.url.path.localizedCaseInsensitiveContains(query)
                 || ($0.ownerName?.localizedCaseInsensitiveContains(query) ?? false)
+        }
+        if usesScanExperience, let reviewTier {
+            filtered = filtered.filter {
+                CleaningTierClassifier.tier(for: $0, category: category, work: pendingWork) == reviewTier
+            }
         }
         switch sort {
         case .size: return filtered.sorted { $0.allocatedSize > $1.allocatedSize }
@@ -280,7 +370,8 @@ final class ModuleFlow {
         pendingOpen = OpenFileSet()
         let token = UUID()
         pendingToken = token
-        let openApps = CleanupScanSetup.openAppsNow()
+        refreshingConfirmation = false
+        let initialOpenApps = CleanupScanSetup.openAppsNow()
         let trash = trash
         let module = module
         Task {
@@ -295,12 +386,53 @@ final class ModuleFlow {
             }
             let (signals, openFiles) = await (work, open)
             guard self.pendingToken == token else { return } // cancelled or replaced meanwhile
+            let openApps = usesScanExperience ? CleanupScanSetup.openAppsNow() : initialOpenApps
             self.pendingWork = signals
             self.pendingOpen = openFiles
             // Owner apps have their own list (and "Quit and Move"), so they're not part of `working`.
             self.pendingCheck = PendingCheck(blocked: blocked, openApps: OpenOwners.apps(of: actionable, openApps: openApps),
                                              sharedBytes: actionable.reduce(0) { $0 + $1.sharedSize },
                                              working: InUse.heldBack(actionable, openApps: [], work: signals, open: openFiles))
+        }
+    }
+
+    /// Refreshes the open confirmation without clearing its contents. The move itself checks everything again.
+    func refreshConfirmation() async {
+        guard usesScanExperience, let actionable = pendingTrash, pendingCheck != nil,
+              !quittingOwners, !refreshingConfirmation else { return }
+        let token = pendingToken
+        refreshingConfirmation = true
+        defer {
+            if pendingToken == token || pendingTrash == nil { refreshingConfirmation = false }
+        }
+        let trash = trash
+        let module = module
+        let unlock = pendingUnlock
+        let restore = pendingRestoreAccess
+        async let work = CleanupScanSetup.workNow(roots: trash.pathGuard.roots)
+        async let open = CleanupScanSetup.openFilesNow()
+        let blocked = await runBlocking {
+            ScanItemFolding.outermost(actionable).compactMap { item in
+                trash.blocker(for: item.url, within: item.allowedRoot, module: module,
+                              unlockingLocked: unlock, restoringAccess: restore,
+                              checkDescendants: true).map { (item: item, block: $0) }
+            }
+        }
+        let (signals, openFiles) = await (work, open)
+        guard pendingToken == token, pendingTrash != nil, pendingCheck != nil, !quittingOwners else { return }
+        let openApps = CleanupScanSetup.openAppsNow()
+        let previous = Set((pendingCheck?.working ?? []).map(\.item.id))
+            .union((pendingCheck?.blocked ?? []).map(\.item.id))
+        let previousApps = Set((pendingCheck?.openApps ?? []).map(\.bundleID))
+        let next = PendingCheck(blocked: blocked, openApps: OpenOwners.apps(of: actionable, openApps: openApps),
+                                sharedBytes: actionable.reduce(0) { $0 + $1.sharedSize },
+                                working: InUse.heldBack(actionable, openApps: [], work: signals, open: openFiles))
+        pendingWork = signals
+        pendingOpen = openFiles
+        pendingCheck = next
+        let current = Set(next.working.map(\.item.id)).union(next.blocked.map(\.item.id))
+        if previous != current || previousApps != Set(next.openApps.map(\.bundleID)) {
+            Announce.post("The confirmation changed because open apps, active projects or file access changed.")
         }
     }
 

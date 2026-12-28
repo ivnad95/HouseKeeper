@@ -5,6 +5,50 @@ struct ActingView: View {
     let flow: ModuleFlow
 
     var body: some View {
+        if flow.usesScanExperience {
+            ScrollView {
+                VStack(spacing: Metrics.section) {
+                    StatusDisc(symbol: "trash", tint: Palette.amber)
+                    Text("Moving to the \(TrashWording.name)…")
+                        .font(TypeScale.title)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Each item is checked again before it moves. You can undo the move afterwards.")
+                        .font(TypeScale.body)
+                        .foregroundStyle(Palette.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: Metrics.control) {
+                        Text("\(flow.actDone) of \(flow.actTotal) processed")
+                            .font(TypeScale.bodyStrong)
+                            .monospacedDigit()
+                        GlassProgressBar(fraction: Double(flow.actDone) / Double(max(flow.actTotal, 1)), step: flow.actDone)
+                            .accessibilityLabel("Moving progress")
+                            .accessibilityValue("\(flow.actDone) of \(flow.actTotal)")
+                        if !flow.actCurrent.isEmpty {
+                            Text(flow.actCurrent)
+                                .font(TypeScale.caption.monospaced())
+                                .foregroundStyle(Palette.secondary)
+                                .lineLimit(2)
+                                .truncationMode(.middle)
+                        }
+                    }
+                    .padding(Metrics.section)
+                    .insetSurface()
+                }
+                .padding(Metrics.block)
+                .frame(maxWidth: 560)
+                .glassSurface(cornerRadius: Metrics.cardRadius)
+                .padding(Metrics.page)
+                .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center)
+        } else {
+            standardActing
+        }
+    }
+
+    private var standardActing: some View {
         VStack(spacing: 0) {
             Spacer()
             StatusDisc(symbol: "trash", tint: Palette.amber)
@@ -146,6 +190,7 @@ struct SummaryView: View {
                 extra.padding(.top, Metrics.gap)
             }
         }
+        .modifier(ScanReceiptSurface(enabled: flow.usesScanExperience))
     }
 
     @ViewBuilder private func undone(_ undo: UndoOutcome) -> some View {
@@ -346,5 +391,20 @@ struct GlassProgressBar: View {
         .accessibilityElement()
         .accessibilityLabel("Progress")
         .accessibilityValue("\(Int(fraction * 100)) percent")
+    }
+}
+
+private struct ScanReceiptSurface: ViewModifier {
+    let enabled: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content
+                .padding(Metrics.block)
+                .frame(maxWidth: 680)
+                .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .rest)
+        } else {
+            content
+        }
     }
 }

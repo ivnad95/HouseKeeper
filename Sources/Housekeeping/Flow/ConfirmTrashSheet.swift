@@ -1,3 +1,4 @@
+import AppKit
 import HousekeepingCore
 import SwiftUI
 
@@ -84,6 +85,23 @@ struct ConfirmTrashSheet: View {
                         model.showSettings("general")
                     }
                 }
+                if flow.usesScanExperience {
+                    HStack(alignment: .center, spacing: Metrics.control) {
+                        Label("Open apps and active projects are checked again before anything moves.",
+                              systemImage: "arrow.clockwise")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button("Check Again") {
+                            Task { await flow.refreshConfirmation() }
+                        }
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
+                        .disabled(flow.refreshingConfirmation || flow.quittingOwners)
+                    }
+                    .padding(Metrics.inner)
+                    .insetSurface(cornerRadius: Metrics.panelRowRadius)
+                }
                 if !blocked.isEmpty {
                     SkippedList(blocked: blocked)
                     if blocked.contains(where: { $0.block == .needsFullDiskAccess }) {
@@ -147,6 +165,20 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(3)
         }
         .sheetChrome() // M26 D1
+        .task {
+            guard flow.usesScanExperience else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                await flow.refreshConfirmation()
+            }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification).receive(on: RunLoop.main)) { _ in
+            if flow.usesScanExperience { Task { await flow.refreshConfirmation() } }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification).receive(on: RunLoop.main)) { _ in
+            if flow.usesScanExperience { Task { await flow.refreshConfirmation() } }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm Move to \(TrashWording.name)")
     }

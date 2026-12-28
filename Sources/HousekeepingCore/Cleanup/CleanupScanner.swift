@@ -91,8 +91,9 @@ public struct CleanupScanner: Sendable {
             ("toolCaches", CleanupSources.toolCaches),
         ]
         let sources = all.filter { !skipping.contains($0.id) }
-        let collector = PartialResults(started: started, progress: progress,
-                                       expected: CleanupCatalog.all.filter { !skipping.contains($0.id) })
+        let expected = CleanupCatalog.all.filter { !skipping.contains($0.id) }
+        progress.beginCategories(expected)
+        let collector = PartialResults(started: started, progress: progress, expected: expected)
         let timer = partialAfter.map { delay in
             Task {
                 try? await Task.sleep(for: delay)
@@ -106,11 +107,16 @@ public struct CleanupScanner: Sendable {
                     await runBlocking {
                         let clock = ContinuousClock()
                         let start = clock.now
+                        progress.startCategory(source.id)
                         var result = source.run(context)
                         timings.record(source.id, clock.now - start)
                         // Only categories completed before Stop are kept. An interrupted category may hold
                         // single files or partial measurements, neither of which should be offered for removal.
-                        if progress.isCancelled { result.items = [] }
+                        if progress.isCancelled {
+                            result.items = []
+                            result.wasInterrupted = true
+                        }
+                        progress.finishCategory(result)
                         return result
                     }
                 }

@@ -29,7 +29,7 @@ public struct QuickCleanPlan: Sendable, Equatable {
         var items: [ScanItem] = []
         var categories: [Category] = []
         for category in result.categories {
-            guard category.info.actionable else { continue }
+            guard category.info.actionable, !category.isMeasuring, !category.wasInterrupted else { continue }
             let picked = category.items.filter { Self.isEligible($0) && seen.insert($0.id).inserted }
             guard !picked.isEmpty else { continue }
             items += picked
@@ -112,6 +112,14 @@ public struct QuickClean: Sendable, Equatable {
     public mutating func finishScan(_ result: ModuleResult) {
         guard phase == .scanning else { return }
         phase = result.wasCancelled ? .idle : .found(QuickCleanPlan(result: result))
+    }
+
+    /// The user stopped the scan and chose to review completed categories.
+    public mutating func finishCancelledScan(_ result: ModuleResult) {
+        guard phase == .scanning else { return }
+        let kept = result.completedCategoriesOnly
+        let plan = QuickCleanPlan(result: kept)
+        phase = plan.isEmpty ? .idle : .found(plan)
     }
 
     public mutating func cancelScan() {

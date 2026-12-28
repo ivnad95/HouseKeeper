@@ -44,52 +44,93 @@ private struct CleanIdleRow: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: Metrics.control) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Safe junk").font(TypeScale.rowTitle)
-                Text("Caches and logs that apps rebuild").font(TypeScale.caption).foregroundStyle(CompanionInk.muted).lineLimit(1)
+        VStack(alignment: .leading, spacing: Metrics.control) {
+            HStack(alignment: .top, spacing: Metrics.control) {
+                IconTile(symbol: ModuleStyle.of(.cleanup).symbol, accent: Palette.freeAction, size: 32)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Text(cleaner.scanWasCancelled ? "Scan stopped" : "Find recommended items")
+                        .font(TypeScale.bodyStrong)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(cleaner.scanWasCancelled
+                         ? "No recommended items are listed. You can scan again."
+                         : "Look for caches and logs that apps rebuild. Nothing moves until you confirm.")
+                        .font(TypeScale.caption)
+                        .foregroundStyle(CompanionInk.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Spacer(minLength: 6)
-            Button {
-                taps += 1
-                cleaner.scan()
-            } label: {
-                Label("Clean", systemImage: "sparkles")
-                    .symbolEffect(.bounce, value: reduceMotion ? 0 : taps)
+            HStack(spacing: Metrics.compact) {
+                Button {
+                    taps += 1
+                    cleaner.scan()
+                } label: {
+                    Label(cleaner.scanWasCancelled ? "Scan Again" : "Scan", systemImage: "scope")
+                        .symbolEffect(.bounce, value: reduceMotion ? 0 : taps)
+                }
+                .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+                .accessibilityLabel("Scan for recommended items")
+                .help("Looks for recommended items. Nothing moves until you confirm.")
+                Button("Open Reclaim") { cleaner.companion?.openCleanup() }
+                    .buttonStyle(CompanionPillButtonStyle())
+                Spacer(minLength: 0)
             }
-            .buttonStyle(CompanionPillButtonStyle(tint: Palette.amber, prominent: true))
-            .help("Looks for junk that's safe to remove. Nothing moves until you confirm.")
         }
     }
 }
 
-/// M25: the module's symbol under a variable-colour sweep (a symbol effect, no SwiftUI loop in a window that stays
-/// open) and a count that rolls. Both still under Reduce Motion; the text carries the state.
 private struct CleanScanningRow: View {
     let cleaner: CompanionCleaner
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: Metrics.control) {
-            Image(systemName: ModuleStyle.of(.cleanup).symbol)
-                .font(TypeScale.subtitle.weight(.semibold))
-                .foregroundStyle(Palette.amber)
-                .frame(width: 30, height: 30)
-                .symbolEffect(.variableColor.iterative.reversing, isActive: !reduceMotion)
-                .symbolEffectsRemoved(reduceMotion)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Looking for safe junk…").font(TypeScale.rowTitle)
-                Text("\(cleaner.itemsVisited.formatted()) files checked")
-                    .font(TypeScale.caption).monospacedDigit().foregroundStyle(CompanionInk.muted)
-                    .rollingNumber(Double(cleaner.itemsVisited))
+        let statuses = cleaner.categoryStatuses
+        let done = statuses.finishedCategoryCount
+        VStack(alignment: .leading, spacing: Metrics.control) {
+            HStack(spacing: Metrics.control) {
+                Image(systemName: ModuleStyle.of(.cleanup).symbol)
+                    .font(TypeScale.subtitle.weight(.semibold))
+                    .foregroundStyle(Palette.freeAction)
+                    .frame(width: 30, height: 30)
+                    .symbolEffect(.variableColor.iterative.reversing, isActive: !reduceMotion)
+                    .symbolEffectsRemoved(reduceMotion)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.pair) {
+                    Text(cleaner.scanWasCancelled ? "Stopping the scan…" : "Looking for recommended items…")
+                        .font(TypeScale.bodyStrong)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("\(cleaner.itemsVisited.formatted()) files checked")
+                        .font(TypeScale.caption).monospacedDigit().foregroundStyle(CompanionInk.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 6)
-            Button("Stop") { cleaner.cancelScan() }
-                .buttonStyle(CompanionPillButtonStyle())
-                .help("Stops looking. Nothing has been moved.")
+            if statuses.isEmpty {
+                ProgressView().progressViewStyle(.linear)
+                    .accessibilityLabel("Preparing the scan")
+            } else {
+                ProgressView(value: Double(done), total: Double(statuses.count))
+                    .tint(Palette.freeAction)
+                    .accessibilityLabel("Completed categories")
+                    .accessibilityValue("\(done) of \(statuses.count)")
+                Text("\(done) of \(statuses.count) categories finished")
+                    .font(TypeScale.caption).monospacedDigit()
+                    .foregroundStyle(CompanionInk.secondary)
+                LiveScanCategories(statuses: statuses, compact: true)
+            }
+            HStack(spacing: Metrics.compact) {
+                Button("Stop and Review") { cleaner.stopAndKeepResults() }
+                    .buttonStyle(CompanionPillButtonStyle())
+                    .disabled(done == 0 || cleaner.scanWasCancelled)
+                    .help("Keeps completed categories and discards unfinished ones.")
+                Spacer(minLength: 0)
+                Button("Cancel Scan") { cleaner.cancelScan() }
+                    .buttonStyle(CompanionPillButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                    .help("Stops looking and discards this scan. Nothing has been moved.")
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -97,43 +138,65 @@ private struct CleanFoundView: View {
     let cleaner: CompanionCleaner
     let plan: QuickCleanPlan
     @Environment(\.reduceMotionEffective) private var reduceMotion
+    @State private var showAll = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.control) {
+            if cleaner.scanWasCancelled {
+                Label("Scan stopped. Only completed categories are included.", systemImage: "stop.circle")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(alignment: .firstTextBaseline, spacing: Metrics.inset) {
                 CountingBytes(bytes: plan.bytes)
                     .font(TypeScale.cardStat)
-                    .foregroundStyle(Palette.amber)
-                Text("of safe junk").font(TypeScale.rowDetail).foregroundStyle(CompanionInk.secondary)
+                    .foregroundStyle(CompanionInk.primary)
+                Text("recommended").font(TypeScale.rowDetail).foregroundStyle(CompanionInk.secondary)
                 Spacer(minLength: 4)
                 CloseButton(label: "Dismiss") { cleaner.done() }
             }
+            HStack {
+                ClassificationChip(tier: .recommended, compact: true)
+                Text(Format.items(plan.count))
+                    .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
+                Spacer(minLength: 0)
+            }
             VStack(spacing: Metrics.tight) {
-                ForEach(Array(plan.top(3).enumerated()), id: \.element.id) { index, category in
+                ForEach(Array((showAll ? plan.categories : plan.top(3)).enumerated()), id: \.element.id) { index, category in
                     CategoryRow(category: category, share: plan.bytes > 0 ? Double(category.bytes) / Double(plan.bytes) : 0)
                         .staggeredAppear(index)
                 }
             }
             if plan.categories.count > 3 {
-                Text("and \(plan.categories.count - 3) more \(plan.categories.count - 3 == 1 ? "category" : "categories")")
-                    .font(TypeScale.caption).foregroundStyle(CompanionInk.muted)
+                Button(showAll ? "Show Fewer" : "Show All \(plan.categories.count) Categories") {
+                    Motion.perform(reduceMotion, Motion.quick) { showAll.toggle() }
+                }
+                .buttonStyle(LinkButtonStyle())
+                .font(TypeScale.caption)
             }
             if plan.needsAccess {
                 Label("Some places need Full Disk Access to check.", systemImage: "lock.shield")
                     .font(TypeScale.caption).foregroundStyle(Palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: Metrics.compact) {
-                Button {
-                    cleaner.requestClean()
-                } label: {
-                    Label("Clean \(Format.bytes(plan.bytes))…", systemImage: "trash")
-                }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.amber, prominent: true))
-                Button("Review in Cleanup") { cleaner.companion?.openCleanup() }
-                    .buttonStyle(CompanionPillButtonStyle())
-                    .help("Opens Cleanup in the main window, with every category to review.")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Metrics.compact) { actions }
+                VStack(alignment: .leading, spacing: Metrics.compact) { actions }
             }
         }
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button {
+            cleaner.requestClean()
+        } label: {
+            Label("Review \(Format.bytes(plan.bytes))…", systemImage: "trash")
+        }
+        .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+        Button("Open Reclaim") { cleaner.companion?.openCleanup() }
+            .buttonStyle(CompanionPillButtonStyle())
+            .help("Opens Reclaim in the main window, with every category to review.")
     }
 }
 
@@ -165,6 +228,7 @@ private struct CategoryRow: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.cream.opacity(0.05)))
         .onAppear { Motion.perform(reduceMotion, Motion.chart.delay(0.25)) { grown = true } }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Format.items(category.count))
     }
 }
 
@@ -184,7 +248,7 @@ private struct CleanConfirmView: View {
                     Text("Move \(Format.items(plan.count)) (\(Format.bytes(plan.bytes))) to the \(TrashWording.name)?")
                         .font(TypeScale.bodyStrong)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Only recommended items, like caches and logs. It goes to the \(TrashWording.name), and Undo is available here and in History.")
+                    Text("These are recommended items, such as caches and logs. You can undo the move here or in History.")
                         .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     let estimate = CleanupEstimate(items: plan.items)
@@ -198,6 +262,48 @@ private struct CleanConfirmView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if let held = cleaner.confirmationHeld {
+                if held.isEmpty {
+                    Label("No open apps or active projects are blocking these items.", systemImage: "checkmark.shield")
+                        .font(TypeScale.caption)
+                        .foregroundStyle(CompanionInk.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(alignment: .leading, spacing: Metrics.inset) {
+                        Label("\(Format.items(held.count)) will stay in place", systemImage: "hand.raised")
+                            .font(TypeScale.captionStrong)
+                            .foregroundStyle(Palette.warning)
+                        ForEach(held.prefix(3)) { entry in
+                            Text("\(entry.item.title) · \(entry.reason)")
+                                .font(TypeScale.caption)
+                                .foregroundStyle(CompanionInk.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if held.count > 3 {
+                            DisclosureGroup("Show \(held.count - 3) more") {
+                                ForEach(held.dropFirst(3)) { entry in
+                                    Text("\(entry.item.title) · \(entry.reason)")
+                                        .font(TypeScale.caption)
+                                        .foregroundStyle(CompanionInk.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .font(TypeScale.caption)
+                        }
+                    }
+                }
+                Button("Check Again") { cleaner.recheckConfirmation() }
+                    .buttonStyle(LinkButtonStyle())
+                    .font(TypeScale.caption)
+                    .disabled(cleaner.checkingConfirmation)
+            } else {
+                HStack(spacing: Metrics.compact) {
+                    WorkingSpinner(size: 12).accessibilityHidden(true)
+                    Text("Checking open apps and active projects…")
+                        .font(TypeScale.caption)
+                        .foregroundStyle(CompanionInk.secondary)
+                }
+            }
             HStack(spacing: Metrics.compact) {
                 Spacer(minLength: 0)
                 Button("Cancel") { cleaner.cancelConfirmation() }
@@ -209,8 +315,9 @@ private struct CleanConfirmView: View {
                 } label: {
                     Label("Move to \(TrashWording.name)", systemImage: "trash")
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.amber, prominent: true))
+                .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
                 .keyboardShortcut(.defaultAction)
+                .disabled(cleaner.confirmationHeld == nil || cleaner.confirmationHeld?.count == plan.count)
             }
         }
         .padding(Metrics.inner)
@@ -330,8 +437,8 @@ private struct CleanNothingFound: View {
         HStack(spacing: Metrics.inner) {
             ResultMark(symbol: "checkmark.seal", tint: Palette.mint)
             VStack(alignment: .leading, spacing: Metrics.pair) {
-                Text("No safe junk right now").font(TypeScale.bodyStrong)
-                Text(plan.needsAccess ? "Some places need Full Disk Access to check." : "Caches and logs are tidy.")
+                Text("No recommended items right now").font(TypeScale.bodyStrong)
+                Text(plan.needsAccess ? "Some places need Full Disk Access to check." : "No recommended caches or logs were found.")
                     .font(TypeScale.caption).foregroundStyle(plan.needsAccess ? Palette.warning : CompanionInk.muted)
             }
             Spacer(minLength: 0)
@@ -367,10 +474,22 @@ private struct Failures: View {
 
     var body: some View {
         if !failures.isEmpty {
-            Label("\(Format.items(failures.count)) \(verb)", systemImage: "exclamationmark.triangle")
-                .font(TypeScale.caption).foregroundStyle(Palette.warning)
-                .help(failures.prefix(8).joined(separator: "\n"))
-                .shakeOnArrival() // M25: the row arrives with its result, so the one shake is keyed on arrival
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    ForEach(Array(failures.enumerated()), id: \.offset) { _, failure in
+                        Text(failure)
+                            .font(TypeScale.caption)
+                            .foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.top, Metrics.tight)
+            } label: {
+                Label("\(Format.items(failures.count)) \(verb)", systemImage: "exclamationmark.triangle")
+                    .font(TypeScale.caption).foregroundStyle(Palette.warning)
+            }
+            .help(failures.prefix(8).joined(separator: "\n"))
         }
     }
 }

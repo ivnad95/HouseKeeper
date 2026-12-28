@@ -11,64 +11,108 @@ struct SmartCareScanningView: View {
     var body: some View {
         let parts = model.scannedParts
         let done = parts.filter { if case .done = model.state($0) { true } else { false } }.count
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            let active = parts.first { model.state($0) == .scanning }
-            VStack(spacing: Metrics.compact) {
-                OpticalWaveScanner(
-                    symbol: active?.symbol ?? "waveform.path.ecg",
-                    tint: active?.accent ?? Palette.peach,
-                    progress: Double(done) / Double(max(1, parts.count)),
-                    side: 112
-                )
-                Text(active.map { "Checking " + $0.title } ?? "Scanning your Mac")
-                    .font(TypeScale.title)
-                    .accessibilityAddTraits(.isHeader)
-                ProgressView(value: Double(done), total: Double(max(1, parts.count)))
-                    .tint(Palette.freeAction)
-                    .accessibilityLabel("Completed checks")
-            }
-            .padding(Metrics.block)
-            .frame(maxWidth: 560)
-            .glassSurface(cornerRadius: Metrics.cardRadius)
-            // The flow writes the path ten times a second; the label samples it and crossfades, never moves (M25).
-            ScanPathLabel(roots: app.roots, read: { flow.currentPath }, maxWidth: 560)
-                .padding(.top, Metrics.compact)
-            VStack(spacing: Metrics.pair) {
-                ForEach(parts, id: \.self) { part in
-                    PartProgressRow(part: part, state: model.state(part))
+        let active = parts.filter { model.state($0) == .scanning }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.section) {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
+                    Text("System Overview")
+                        .font(TypeScale.captionStrong)
+                        .foregroundStyle(Palette.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Metrics.card) {
+                            summary(done: done, total: parts.count, active: active.count)
+                                .frame(minWidth: 280, maxWidth: .infinity, alignment: .leading)
+                            scanner(done: done, total: parts.count, active: active.first)
+                                .frame(width: 240)
+                        }
+                        summary(done: done, total: parts.count, active: active.count)
+                    }
+                    if parts.isEmpty {
+                        ProgressView().progressViewStyle(.linear)
+                            .accessibilityLabel("Preparing the scan")
+                    } else {
+                        ProgressView(value: Double(done), total: Double(parts.count))
+                            .tint(Palette.freeAction)
+                            .accessibilityLabel("Completed checks")
+                            .accessibilityValue("\(done) of \(parts.count)")
+                    }
+                    ScanPathLabel(roots: app.roots, read: { flow.currentPath }, maxWidth: 760)
                 }
-            }
-            .padding(Metrics.compact)
-            .frame(maxWidth: 560)
-            .glassSurface(cornerRadius: Metrics.cardRadius)
-            .padding(.top, 22) // tuned
-            // Two figures, two badges: each rolls on its own (M25).
-            HStack(spacing: Metrics.compact) {
-                Badge(text: "\(done) of \(parts.count) done", value: Double(done))
-                Sampled({ flow.itemsVisited }) { found in
-                    Badge(text: "\(found.formatted()) items checked", value: Double(found))
+                .padding(Metrics.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.10))
+
+                VStack(spacing: Metrics.pair) {
+                    ForEach(parts, id: \.self) { part in
+                        PartProgressRow(part: part, state: model.state(part))
+                        if part == .cleanup, model.state(part) == .scanning, !flow.categoryStatuses.isEmpty {
+                            cleanupProgress
+                        }
+                    }
                 }
+                .padding(Metrics.inner)
+                .frame(maxWidth: .infinity)
+                .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .rest)
             }
-            .padding(.top, Metrics.gap)
-            .accessibilityElement(children: .combine)
-            Button("Stop") { confirmStop = true }
-                .buttonStyle(SecondaryButtonStyle())
-                .keyboardShortcut(.cancelAction)
-                .accessibilityLabel("Stop scan")
-                .padding(.top, Metrics.header)
-            Spacer(minLength: 16)
+            .padding(.horizontal, Metrics.page)
+            .padding(.vertical, Metrics.section)
+            .frame(maxWidth: 960)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, Metrics.stateInset)
-        .frame(maxWidth: .infinity)
-        .confirmationDialog("Stop Smart Care?", isPresented: $confirmStop) {
-            Button("Stop Scan", role: .destructive) { flow.stopScan() }
-            Button("Keep Scanning", role: .cancel) {}
-        } message: {
-            Text("Nothing has been changed. You can run Smart Care again any time.")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack {
+                Label("Nothing changes until you confirm.", systemImage: "checkmark.shield")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.secondary)
+                Spacer()
+                ScanStopButton(flow: flow) { confirmStop = true }
+            }
+            .padding(.horizontal, Metrics.page)
+            .padding(.vertical, Metrics.inner)
+        }
+        .scanStopDialog(flow: flow, isPresented: $confirmStop)
+    }
+
+    private func summary(done: Int, total: Int, active: Int) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.compact) {
+            Text(flow.stoppingScan ? "Stopping the scan…" : "Checking your Mac")
+                .font(TypeScale.title)
+                .accessibilityAddTraits(.isHeader)
+            Text(total == 0 ? "Preparing the selected checks…" :
+                 "\(done) of \(total) checks finished" + (active > 0 ? " · \(active) running" : ""))
+                .font(TypeScale.body)
+                .foregroundStyle(Palette.secondary)
+                .monospacedDigit()
+            Sampled({ flow.itemsVisited }) { found in
+                Text("\(found.formatted()) items checked")
+                    .font(TypeScale.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondary)
+            }
         }
     }
 
+    private func scanner(done: Int, total: Int, active: SmartCarePart?) -> some View {
+        OpticalWaveScanner(
+            symbol: active?.symbol ?? "waveform.path.ecg",
+            tint: active?.accent ?? Palette.peach,
+            progress: total == 0 ? nil : Double(done) / Double(total),
+            side: 100
+        )
+    }
+
+    private var cleanupProgress: some View {
+        let statuses = flow.categoryStatuses
+        return VStack(alignment: .leading, spacing: Metrics.compact) {
+            Text("Reclaim: \(statuses.finishedCategoryCount) of \(statuses.count) categories finished")
+                .font(TypeScale.captionStrong)
+                .foregroundStyle(Palette.secondary)
+                .monospacedDigit()
+            LiveScanCategories(statuses: statuses.filter { $0.state == .scanning }.prefix(4).map { $0 })
+        }
+        .padding(.horizontal, Metrics.inner)
+        .padding(.bottom, Metrics.compact)
+    }
 }
 
 struct PartProgressRow: View {
@@ -116,7 +160,7 @@ struct PartProgressRow: View {
     @ViewBuilder private var trailing: some View {
         switch state {
         case .waiting:
-            Text("Waiting").font(TypeScale.body).foregroundStyle(Palette.tertiary)
+            Text("Waiting").font(TypeScale.body).foregroundStyle(Palette.secondary)
         case .scanning:
             Text("Scanning…").font(TypeScale.body).foregroundStyle(Palette.cream)
         case .done(let summary):
@@ -134,7 +178,7 @@ struct PartProgressRow: View {
                     .foregroundStyle(Palette.mint)
                     .symbolEffect(.bounce, value: reduceMotion ? 0 : summary.seconds)
                     .shadow(color: Palette.mint.opacity(0.55), radius: 4)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
             }
         }
     }
@@ -144,7 +188,7 @@ struct PartProgressRow: View {
         case .waiting: "Waiting"
         case .scanning: "Scanning"
         case .done(let summary):
-            ([summary.valueText] + [summary.needsFullDiskAccess ? "Needs Full Disk Access" : nil]).compactMap { $0 }
+            (["Finished", summary.valueText] + [summary.needsFullDiskAccess ? "Needs Full Disk Access" : nil]).compactMap { $0 }
                 .joined(separator: ", ")
         }
     }
