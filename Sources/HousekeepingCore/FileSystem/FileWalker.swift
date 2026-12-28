@@ -24,6 +24,8 @@ public struct WalkTotals: Sendable, Equatable {
     /// A keep marker, or Git metadata inside a developer artefact.
     public var keepMarker = false
     public var nestedGit = false
+    /// A folder below the measured root is a Photos library (only recorded when detection is enabled).
+    var containsPhotosLibrary = false
 
     public init() {}
 
@@ -39,6 +41,7 @@ public struct WalkTotals: Sendable, Equatable {
         shared += other.shared
         keepMarker = keepMarker || other.keepMarker
         nestedGit = nestedGit || other.nestedGit
+        containsPhotosLibrary = containsPhotosLibrary || other.containsPhotosLibrary
         if rootError == 0 { rootError = other.rootError }
     }
 }
@@ -72,6 +75,8 @@ public struct FileWalker: Sendable {
     public var detectsProjectProtection = false
     /// Stops a safety walk at the first protected file or folder.
     var entryProtection: (@Sendable (BulkEntry) -> String?)? = nil
+    /// Record nested Photos libraries during the same walk that measures sizes.
+    var detectsPhotosLibraries = false
 
     public init(progress: ScanProgress? = nil) { self.progress = progress }
 
@@ -178,6 +183,9 @@ public struct FileWalker: Sendable {
             if detectsProjectProtection, let reason = ProjectProtection.classify(entry, includeGit: true) {
                 if reason == ProjectProtection.gitReason { local[job.bucket].nestedGit = true }
                 else { local[job.bucket].keepMarker = true }
+            }
+            if detectsPhotosLibraries && entry.isDirectory && PathGuard.isPhotosLibrary(entry.name) {
+                local[job.bucket].containsPhotosLibrary = true
             }
             if entry.isDataless {
                 local[job.bucket].datalessSkipped += 1

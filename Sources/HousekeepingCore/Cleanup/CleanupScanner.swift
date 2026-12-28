@@ -106,8 +106,11 @@ public struct CleanupScanner: Sendable {
                     await runBlocking {
                         let clock = ContinuousClock()
                         let start = clock.now
-                        let result = source.run(context)
+                        var result = source.run(context)
                         timings.record(source.id, clock.now - start)
+                        // Only categories completed before Stop are kept. An interrupted category may hold
+                        // single files or partial measurements, neither of which should be offered for removal.
+                        if progress.isCancelled { result.items = [] }
                         return result
                     }
                 }
@@ -278,6 +281,7 @@ extension CleanupContext {
 
     /// Measures candidates in one parallel walk; applies the ignore list, the path guard, age rules and open owners.
     func measure(_ candidates: [Candidate], info: CategoryInfo, dropEmpty: Bool) -> CategoryResult {
+        guard !progress.isCancelled else { return CategoryResult(info: info) }
         let kept = candidates.filter { candidate in
             if isIgnored(candidate.url, owner: candidate.traits.ownerBundleID) { return false }
             if let project = candidate.traits.project {
@@ -295,11 +299,14 @@ extension CleanupContext {
         walker.threadCount = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
         walker.measuresSharing = true
         walker.detectsProjectProtection = true
+        walker.detectsPhotosLibraries = true
         let totals = walker.measure(kept.map(\.url))
+        guard !progress.isCancelled else { return CategoryResult(info: info) }
         let closeOwnerFirst = CleanupCatalog.closeOwnerFirst.contains(info.id)
         var items: [ScanItem] = []
         var unreadable = 0
         for (candidate, total) in zip(kept, totals) {
+            guard !progress.isCancelled else { return CategoryResult(info: info) }
             unreadable += total.unreadable + (PathUtils.isPermissionError(total.rootError) ? 1 : 0)
             if total.rootError != 0 { continue }
             if dropEmpty && total.allocated == 0 { continue }
@@ -308,7 +315,7 @@ extension CleanupContext {
             if protection == nil && total.keepMarker { protection = ProjectProtection.keepReason }
             let developer = info.id == CleanupCatalog.projectDependencies.id || info.id == CleanupCatalog.xcodeBuildData.id
             if protection == nil && developer && total.nestedGit { protection = ProjectProtection.gitReason }
-            let canTrash = protection == nil && info.actionable && traits.canTrash
+            let canTrash = protection == nil && info.actionable && traits.canTrash && !total.containsPhotosLibrary
                 && pathGuard.allows(candidate.url, within: candidate.allowedRoot)
             // The newest file inside is the truest "last change"; the folder's own date only moves when an entry is
             // added or removed right inside it, so it's the fallback. An app's own date (Xcode's) counts too.
@@ -343,6 +350,13 @@ extension CleanupContext {
             if let protection {
                 risk = .review
                 detail = "Protected: \(protection)"
+            } else if total.containsPhotosLibrary {
+                detail = "Contains a Photos library. Manage it in Photos."
+            } else if canTrash && total.isDirectory
+                        && (total.unreadable > 0 || total.datalessSkipped > 0 || total.mountsSkipped > 0) {
+                // The move checks every folder for protected libraries and refuses if it can't.
+                risk = .review
+                detail = "Some folders inside couldn't be checked for protected libraries."
             }
             if info.id == CleanupCatalog.projectDependencies.id { risk = .review }
             var item = ScanItem(
