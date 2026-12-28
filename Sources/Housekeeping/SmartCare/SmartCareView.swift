@@ -64,8 +64,8 @@ struct SystemOverviewDashboard: View {
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Metrics.gap) {
-                        brandHero.frame(minWidth: 300, maxWidth: .infinity)
-                        storageCapacityBand.frame(minWidth: 300, maxWidth: .infinity)
+                        brandHero.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
+                        storageCapacityBand.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
                     }
                     VStack(spacing: Metrics.gap) {
                         brandHero
