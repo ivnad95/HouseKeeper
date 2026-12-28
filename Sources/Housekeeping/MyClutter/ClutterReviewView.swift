@@ -137,7 +137,7 @@ struct ClutterReviewView: View {
     private func lensSubtitle(_ group: CategoryGroup, _ items: [ScanItem]) -> String {
         let sets = model.report?.sets.filter { $0.category.hasPrefix(group.id == ClutterCatalog.duplicates.id ? "dupes." : "similar.") }
         if group.id == ClutterCatalog.duplicates.id || group.id == ClutterCatalog.similar.id, let sets {
-            return sets.isEmpty ? "None" : "frees \(Format.bytes(sets.reduce(0) { $0 + $1.reclaimable }))"
+            return sets.isEmpty ? "None" : "up to \(Format.bytes(sets.reduce(0) { $0 + $1.reclaimable }))"
         }
         return items.isEmpty ? "None" : Format.bytes(Self.uniqueSize(items))
     }
