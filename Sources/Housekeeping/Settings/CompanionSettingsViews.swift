@@ -121,7 +121,7 @@ private struct AlertRow<Accessory: View>: View {
             accessory()
             Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: isOn)
+        .motionAnimation(Motion.snappy, value: isOn)
     }
 }
 

@@ -91,6 +91,7 @@ struct CompanionSurface: ViewModifier {
     var glow: Color?
     /// Lights the rim (hover).
     var lit = false
+    @GlassRendering private var rendering
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -99,19 +100,27 @@ struct CompanionSurface: ViewModifier {
                 ZStack {
                     shape.fill(Palette.backgroundInk)
                     shape.fill(Palette.cream.opacity(glow == nil ? 0.045 : 0.06))
-                    if let glow {
-                        shape.fill(RadialGradient(colors: [glow.opacity(0.16), glow.opacity(0)], center: .topLeading,
-                                                  startRadius: 0, endRadius: 260))
+                    if !rendering.isSolid {
+                        if let glow {
+                            shape.fill(RadialGradient(colors: [glow.opacity(0.16), glow.opacity(0)], center: .topLeading,
+                                                      startRadius: 0, endRadius: 260))
+                        }
+                        shape.fill(LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .center))
                     }
-                    shape.fill(LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .center))
                 }
             }
             .overlay {
                 let rim = (lit ? Elevation.raised : .rest).rimOpacity
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(rim), .white.opacity(0.05),
-                                                           .white.opacity(lit ? 0.08 : 0.025)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                    .allowsHitTesting(false)
+                if rendering.isSolid {
+                    shape.strokeBorder(rendering == .highContrast ? Palette.cream.opacity(0.65) : Palette.stroke,
+                                       lineWidth: rendering == .highContrast ? 1.5 : 1)
+                        .allowsHitTesting(false)
+                } else {
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(rim), .white.opacity(0.05),
+                                                               .white.opacity(lit ? 0.08 : 0.025)],
+                                                      startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
             }
             .elevated(.rest)
     }

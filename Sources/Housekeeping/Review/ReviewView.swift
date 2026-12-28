@@ -10,6 +10,11 @@ struct ReviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if flow.usesScanExperience {
+                classificationFilter
+                    .padding(.horizontal, Metrics.section)
+                    .padding(.bottom, Metrics.compact)
+            }
             GeometryReader { geometry in
                 if geometry.size.width < 900 {
                     VStack(alignment: .leading, spacing: Metrics.compact) {
@@ -31,10 +36,10 @@ struct ReviewView: View {
                     }
                 } else {
                     HStack(spacing: Metrics.inner) {
-                        GroupColumn(flow: flow).frame(width: 220).reviewPanel()
+                        GroupColumn(flow: flow).frame(width: flow.usesScanExperience ? min(260, geometry.size.width * 0.23) : 220).reviewPanel()
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Groups")
-                        CategoryColumn(flow: flow).frame(width: 250).reviewPanel()
+                        CategoryColumn(flow: flow).frame(width: flow.usesScanExperience ? min(290, geometry.size.width * 0.26) : 250).reviewPanel()
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Categories")
                         ItemColumn(flow: flow).frame(maxWidth: .infinity).reviewPanel()
@@ -87,22 +92,50 @@ struct ReviewView: View {
         .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
-    private var tierLegend: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Metrics.compact) {
-                ForEach(CleaningTier.allCases) { tier in
-                    HStack(spacing: Metrics.tight) {
-                        ClassificationChip(tier: tier, compact: true)
-                        Text(tier.explanation)
-                            .font(TypeScale.fine)
-                            .foregroundStyle(Palette.tertiary)
-                            .lineLimit(1)
-                    }
+    private var classificationFilter: some View {
+        HStack(alignment: .center, spacing: Metrics.compact) {
+            Text("Show")
+                .font(TypeScale.captionStrong)
+                .foregroundStyle(Palette.secondary)
+            ScrollView(.horizontal) {
+                HStack(spacing: Metrics.inset) {
+                    filterButton(nil)
+                    ForEach(CleaningTier.allCases) { tier in filterButton(tier) }
                 }
             }
+            .scrollIndicators(.hidden)
+            Spacer(minLength: 0)
+            if flow.result?.wasCancelled == true {
+                Chip(text: "Scan stopped", symbol: "stop.circle", tint: Palette.warning)
+            } else if flow.result?.isPartial == true {
+                Chip(text: "Still scanning", symbol: "hourglass", working: true)
+            }
         }
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Filter by classification")
     }
+
+    private func filterButton(_ tier: CleaningTier?) -> some View {
+        let active = flow.reviewTier == tier
+        return Button {
+            Motion.perform(reduceMotion, Motion.quick) { flow.reviewTier = tier }
+        } label: {
+            HStack(spacing: Metrics.tight) {
+                if let tier {
+                    Image(systemName: active ? "checkmark" : tier.symbol)
+                        .foregroundStyle(tier.colour)
+                        .accessibilityHidden(true)
+                }
+                Text(tier?.title ?? "All items")
+            }
+            .frame(minHeight: 18)
+        }
+        .buttonStyle(QuietChipStyle(active: active))
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityHint("Filters the items shown. Your selection stays as it is.")
+    }
+
+    private var tierLegend: some View { CleaningTierLegend() }
 
     private var bottomBar: some View {
         let count = flow.selection.count

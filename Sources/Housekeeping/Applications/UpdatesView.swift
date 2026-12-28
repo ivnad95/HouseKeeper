@@ -15,7 +15,7 @@ struct UpdatesView: View {
             case .done(let report): ReportView(model: model, apps: apps, report: report).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: phaseKey)
+        .motionAnimation(Motion.screen, value: phaseKey)
     }
 
     /// Changes only when the screen changes (not on every progress tick).
@@ -95,7 +95,7 @@ private struct CheckRing: View {
                 .trim(from: 0, to: min(max(fraction, 0), 1))
                 .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(reduceMotion ? nil : Motion.screen, value: fraction)
+                .motionAnimation(Motion.screen, value: fraction)
             Image(systemName: "arrow.triangle.2.circlepath")
                 .font(TypeScale.captionStrong)
                 .foregroundStyle(tint)

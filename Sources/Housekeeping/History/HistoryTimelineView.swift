@@ -29,9 +29,9 @@ struct HistoryTimelineView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .reviewPanel()
-        .animation(reduceMotion ? nil : Motion.spring, value: model.report?.id)
-        .animation(reduceMotion ? nil : Motion.spring, value: visibleCount)
-        .animation(reduceMotion ? nil : Motion.spring, value: model.entries.last?.id)
+        .motionAnimation(Motion.spring, value: model.report?.id)
+        .motionAnimation(Motion.spring, value: visibleCount)
+        .motionAnimation(Motion.spring, value: model.entries.last?.id)
     }
 
     // These values describe the currently filtered history, not an estimate of freed disk space.
@@ -277,6 +277,6 @@ private struct HistorySearchField: View {
         .padding(.vertical, Metrics.inset)
         .background(Capsule().fill(Palette.cream.opacity(focused ? 0.10 : 0.07)))
         .overlay(Capsule().strokeBorder(Palette.cream.opacity(focused ? 0.22 : 0.08), lineWidth: 0.75))
-        .animation(reduceMotion ? nil : Motion.quick, value: focused)
+        .motionAnimation(Motion.quick, value: focused)
     }
 }

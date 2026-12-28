@@ -43,7 +43,7 @@ struct UninstallPreflightCard: View {
                 .transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.preflight == nil)
+        .motionAnimation(Motion.snappy, value: model.preflight == nil)
         .onChange(of: waitingForHelper) { _, count in if count > 0 { helperFailures += 1 } }
         .onChange(of: helper?.status) { _, status in
             // Installed, approved or repaired from here: check again, so the apps that waited can go too.

@@ -34,7 +34,7 @@ struct SkeletonRow: View {
             .frame(minHeight: minHeight)
             .onAppear {
                 guard !reduceMotion else { return }
-                withAnimation(Motion.shimmer.delay(Double(seed % 4) * 0.08)) {
+                Motion.perform(reduceMotion, Motion.shimmer.delay(Double(abs(seed % 4)) * 0.08)) {
                     phase = 1.1
                 }
             }

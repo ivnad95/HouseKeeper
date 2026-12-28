@@ -24,7 +24,7 @@ struct SmartCareView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.phase)
+        .motionAnimation(Motion.screen, value: flow.phase)
         .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
                              set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
             ConfirmTrashSheet(flow: flow, items: pending.items)
@@ -50,35 +50,33 @@ struct SystemOverviewDashboard: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.gap) {
-                HStack {
-                    header
-                    Spacer()
-                    Button { showStatus.toggle() } label: {
-                        Label("System status", systemImage: "gauge.with.dots.needle.50percent")
+            VStack(alignment: .leading, spacing: Metrics.section) {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        header
+                        Spacer()
+                        statusButton
                     }
-                    .popover(isPresented: $showStatus) {
-                        overviewStatusStrip.frame(width: 760).padding()
+                    VStack(alignment: .leading, spacing: Metrics.compact) {
+                        header
+                        statusButton
                     }
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Metrics.gap) {
-                        brandHero.frame(minWidth: 250, idealWidth: 300, maxWidth: 350)
-                        VStack(alignment: .leading, spacing: Metrics.gap) {
-                            storageCapacityBand
-                            quickActions
-                        }
-                        .frame(minWidth: 380, maxWidth: .infinity)
+                        brandHero.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
+                        storageCapacityBand.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
                     }
                     VStack(spacing: Metrics.gap) {
                         brandHero
                         storageCapacityBand
-                        quickActions
                     }
                 }
+                includedChecks
+                quickActions
             }
             .padding(.horizontal, Metrics.page)
-            .padding(.vertical, Metrics.compact)
+            .padding(.vertical, Metrics.section)
             .frame(maxWidth: 1200, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -87,152 +85,211 @@ struct SystemOverviewDashboard: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Metrics.pair) {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
             Text("System Overview")
                 .font(TypeScale.page)
                 .tracking(-0.4)
                 .accessibilityAddTraits(.isHeader)
-            Text(lastRun)
-                .font(TypeScale.caption)
-                .foregroundStyle(Palette.tertiary)
+            Text("Check storage, privacy and background items together. \(lastRun).")
+                .font(TypeScale.body)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Keep the real bundled identity; the optical glass is rendered natively, not as a screenshot.
-    private var brandHero: some View {
-        VStack(spacing: Metrics.compact) {
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [Palette.pool.opacity(0.24), .clear], center: .center, startRadius: 8, endRadius: 92))
-                    .frame(width: 184, height: 120)
-                HomeMacScene3D()
-                    .frame(width: 176, height: 110)
+    private var statusButton: some View {
+        Button { showStatus.toggle() } label: {
+            Label("System status", systemImage: "gauge.with.dots.needle.50percent")
+        }
+        .buttonStyle(SecondaryButtonStyle(compact: true))
+        .popover(isPresented: $showStatus) {
+            VStack(spacing: Metrics.control) {
+                scanStatus
+                diskStatus
             }
-            .accessibilityHidden(true)
-            Text("Ready to Scan")
-                .font(TypeScale.title)
-                .foregroundStyle(Palette.cream)
-            Text("Find files to review, inspect your Mac and choose what to change.")
+            .frame(width: 320)
+            .padding(Metrics.section)
+        }
+    }
+
+    private var brandHero: some View {
+        VStack(alignment: .leading, spacing: Metrics.gap) {
+            HStack(alignment: .center, spacing: Metrics.inner) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Text(model.enabledParts.isEmpty ? "No checks selected" : "Ready to scan")
+                        .font(TypeScale.title)
+                        .foregroundStyle(Palette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(model.enabledParts.count == 1 ? "1 check enabled" : "\(model.enabledParts.count) checks enabled")
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.secondary)
+                }
+                Spacer(minLength: 0)
+                HomeMacScene3D()
+                    .frame(width: 112, height: 72)
+                    .accessibilityHidden(true)
+            }
+            Text(model.enabledParts.isEmpty
+                 ? "Choose the checks to include in Settings › Scanning."
+                 : "Find files to review and see which areas need your attention. Only recommended items start selected.")
                 .font(TypeScale.body)
                 .foregroundStyle(Palette.secondary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Button {
-                flow.startScan()
-            } label: {
-                Label("Scan", systemImage: "waveform.path.ecg")
-                    .frame(minWidth: 132)
+            HStack(spacing: Metrics.inner) {
+                Button {
+                    flow.startScan()
+                } label: {
+                    Label("Start Scan", systemImage: "waveform.path.ecg")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.enabledParts.isEmpty)
+                .accessibilityHint("Scanning only reads. Nothing changes until you confirm.")
+                Label("Read-only scan", systemImage: "checkmark.shield")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.secondary)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(model.enabledParts.isEmpty)
-            Label("Read-only scan", systemImage: "checkmark.shield")
-                .font(TypeScale.caption)
-                .foregroundStyle(Palette.mint)
         }
-        .padding(Metrics.inner)
-        .frame(maxWidth: .infinity)
-        .glassSurface(cornerRadius: 24, tint: Palette.pool.opacity(0.12), elevation: .raised)
+        .padding(Metrics.card)
+        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
+        .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.12), elevation: .raised)
     }
 
     private var storageCapacityBand: some View {
         let disk = app.diskSpace.disk
-        let total = max(1, disk?.total ?? 1)
-        let free = min(total, max(0, disk?.available ?? 0))
-        let used = total - free
-        let ratio = Double(used) / Double(total)
+        let used = disk?.used ?? 0
+        let ratio = DiskSpaceFormat.usedRingFraction(disk)
 
-        return VStack(alignment: .leading, spacing: Metrics.compact) {
-            HStack {
-                Label("Mac Storage", systemImage: "internaldrive")
-                    .font(TypeScale.title)
-                Spacer()
-                if let disk {
-                    Text("\(ByteCountFormatter.string(fromByteCount: disk.available, countStyle: .file)) free of \(ByteCountFormatter.string(fromByteCount: disk.total, countStyle: .file))")
+        return VStack(alignment: .leading, spacing: Metrics.inner) {
+            Label("Mac storage", systemImage: "internaldrive")
+                .font(TypeScale.headline)
+                .accessibilityAddTraits(.isHeader)
+            if let disk {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.inset) {
+                    Text(DiskSpaceFormat.bytes(disk.available))
+                        .font(TypeScale.statValue)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.textPrimary)
+                    Text("available of \(DiskSpaceFormat.bytes(disk.total))")
                         .font(TypeScale.body)
                         .foregroundStyle(Palette.secondary)
-                } else {
-                    Text("Measuring storage…")
-                        .font(TypeScale.body)
-                        .foregroundStyle(Palette.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(disk == nil ? Palette.cream.opacity(0.08) : Palette.mint.opacity(0.48))
-                    Capsule()
-                        .fill(LinearGradient(colors: [Palette.freeAction, Palette.auroraWarm], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: disk == nil ? 0 : geo.size.width * ratio)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.cream.opacity(0.14))
+                        Capsule()
+                            .fill(Palette.freeAction)
+                            .frame(width: geo.size.width * ratio)
+                    }
                 }
-            }
-            .frame(height: 16)
-            if disk != nil {
+                .frame(height: 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Mac storage used")
+                .accessibilityValue(DiskSpaceFormat.usedPercent(disk).map {
+                    "\($0) percent, \(DiskSpaceFormat.bytes(used)) of \(DiskSpaceFormat.bytes(disk.total))"
+                } ?? "not measured")
                 HStack {
-                    Text("\(Format.bytes(used)) used")
+                    Text("\(DiskSpaceFormat.bytes(used)) used")
                     Spacer()
-                    Text("\(Int((ratio * 100).rounded()))% used")
+                    Text("\(DiskSpaceFormat.usedPercentText(disk)) used")
                 }
                 .font(TypeScale.caption)
                 .foregroundStyle(Palette.secondary)
                 .monospacedDigit()
+            } else {
+                HStack(spacing: Metrics.compact) {
+                    WorkingSpinner(size: 14).accessibilityHidden(true)
+                    Text("Measuring storage…")
+                        .font(TypeScale.body)
+                        .foregroundStyle(Palette.secondary)
+                }
             }
+            Button("Explore Storage Atlas") { jump(to: .spaceLens) }
+                .buttonStyle(LinkButtonStyle())
         }
         .padding(Metrics.card)
+        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
         .glassSurface(cornerRadius: Metrics.cardRadius)
     }
 
-    // Use observed data rather than the illustrative health and memory scores in the reference.
-    private var overviewStatusStrip: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Metrics.control) {
-                scanStatus
-                diskStatus
+    private var includedChecks: some View {
+        VStack(alignment: .leading, spacing: Metrics.control) {
+            HStack {
+                Text("Included checks")
+                    .font(TypeScale.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Change Checks…") { app.showSettings("scanning") }
+                    .buttonStyle(LinkButtonStyle())
             }
-            VStack(spacing: Metrics.control) {
-                scanStatus
-                diskStatus
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: Metrics.compact)],
+                      alignment: .leading, spacing: Metrics.compact) {
+                ForEach(SmartCarePart.allCases, id: \.self) { part in
+                    let enabled = model.enabledParts.contains(part)
+                    VStack(alignment: .leading, spacing: Metrics.inset) {
+                        HStack(spacing: Metrics.inset) {
+                            Image(systemName: part.symbol)
+                                .foregroundStyle(enabled ? part.accent : Palette.secondary)
+                                .accessibilityHidden(true)
+                            Text(part.title).font(TypeScale.bodyStrong)
+                        }
+                        Text(part.shortDetail)
+                            .font(TypeScale.caption)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Label(enabled ? "Included" : "Turned off",
+                              systemImage: enabled ? "checkmark.circle" : "minus.circle")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(enabled ? Palette.mint : Palette.secondary)
+                    }
+                    .padding(Metrics.inner)
+                    .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+                    .insetSurface(cornerRadius: Metrics.panelRadius)
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
     }
 
     private var scanStatus: some View {
-        statusPill(symbol: "clock.arrow.circlepath", label: "Last Scan", value: lastRun)
-            .padding(Metrics.inner).glassSurface(cornerRadius: 20, tint: Palette.auroraWarm.opacity(0.10))
+        statusPill(symbol: "clock.arrow.circlepath", label: "Last scan", value: lastRun)
+            .padding(Metrics.inner).insetSurface(cornerRadius: Metrics.panelRadius)
     }
 
     private var diskStatus: some View {
-        statusPill(symbol: "internaldrive", label: "Available Storage", value: app.diskSpace.freeText ?? "Reading…")
-            .padding(Metrics.inner).glassSurface(cornerRadius: 20, tint: Palette.mint.opacity(0.10))
+        statusPill(symbol: "internaldrive", label: "Available storage", value: app.diskSpace.freeText ?? "Reading…")
+            .padding(Metrics.inner).insetSurface(cornerRadius: Metrics.panelRadius)
     }
 
     private func statusPill(symbol: String, label: String, value: String) -> some View {
         HStack(spacing: Metrics.inset) {
-            Image(systemName: symbol).foregroundStyle(Palette.freeAction)
+            Image(systemName: symbol).foregroundStyle(Palette.freeAction).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(TypeScale.caption).foregroundStyle(Palette.tertiary)
+                Text(label).font(TypeScale.caption).foregroundStyle(Palette.secondary)
                 Text(value).font(TypeScale.label).foregroundStyle(Palette.cream)
             }
             Spacer(minLength: 0)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private var quickActions: some View {
-        VStack(alignment: .leading, spacing: Metrics.compact) {
-            Text("Quick Actions")
-                .font(TypeScale.title)
+        VStack(alignment: .leading, spacing: Metrics.control) {
+            Text("Open a module")
+                .font(TypeScale.headline)
                 .foregroundStyle(Palette.cream)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [
-                GridItem(.flexible(), spacing: Metrics.compact),
-                GridItem(.flexible(), spacing: Metrics.compact)
-            ], spacing: Metrics.compact) {
-                diagnosticCard(title: "Reclaim Storage", detail: "Review caches, logs and temporary files.",
-                               symbol: "trash", accent: Palette.freeAction) { jump(to: .cleanup) }
-                diagnosticCard(title: "Performance", detail: "Inspect resources and maintenance tasks.",
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: Metrics.compact)],
+                      spacing: Metrics.compact) {
+                diagnosticCard(title: "Reclaim", detail: "Review caches, logs and temporary files.",
+                               symbol: "leaf", accent: Palette.freeAction) { jump(to: .cleanup) }
+                diagnosticCard(title: "Resource Monitor", detail: "Inspect resources and maintenance tasks.",
                                symbol: "waveform.path.ecg", accent: Palette.mint) { jump(to: .performance) }
                 diagnosticCard(title: "Privacy & Integrity", detail: "Review privacy traces and permissions.",
                                symbol: "shield.lefthalf.filled", accent: Palette.auroraWarm) { jump(to: .protection) }
-                diagnosticCard(title: "Manage Apps", detail: "Inspect installed apps and leftovers.",
+                diagnosticCard(title: "App Manager", detail: "Inspect installed apps and leftovers.",
                                symbol: "square.grid.2x2", accent: Palette.auroraWarm) { jump(to: .applications) }
             }
         }
@@ -246,26 +303,31 @@ struct SystemOverviewDashboard: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: Metrics.compact) {
-                IconTile(symbol: symbol, accent: accent, size: 42, prominent: true)
-                Text(title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
-                Text(detail)
+            HStack(spacing: Metrics.control) {
+                IconTile(symbol: symbol, accent: accent, size: 36)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Text(title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
+                    Text(detail)
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.secondary)
-                    .multilineTextAlignment(.leading)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Metrics.control)
-            .frame(minHeight: 96, alignment: .topLeading)
-            .glassSurface(cornerRadius: 20, tint: accent.opacity(0.18))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [Palette.cream.opacity(0.36), accent.opacity(0.12)],
-                                                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
-                    .allowsHitTesting(false)
-            }
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .padding(Metrics.inner)
+            .glassSurface(cornerRadius: Metrics.panelRadius, elevation: .rest)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
     }
 
     private func jump(to module: ModuleID) {
@@ -274,7 +336,7 @@ struct SystemOverviewDashboard: View {
     }
 
     private var lastRun: String {
-        guard let date = app.settings.lastSmartCare else { return "Hasn't run yet" }
+        guard let date = app.settings.lastSmartCare else { return "No previous scan" }
         return "Last run " + date.formatted(.relative(presentation: .named))
     }
 }
@@ -289,12 +351,8 @@ struct PartChip: View {
             Text(part.title).foregroundStyle(Palette.cream.opacity(0.86))
         }
         .font(TypeScale.label)
-        .lineLimit(1)
+        .chipSurface(tint: Palette.cream)
         .fixedSize()
-        .padding(.horizontal, 11)
-        .padding(.vertical, Metrics.inset)
-        .background(Capsule().fill(Palette.cream.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Palette.cream.opacity(0.09), lineWidth: 0.75))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Checks \(part.title)")
     }

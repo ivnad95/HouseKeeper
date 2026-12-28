@@ -33,7 +33,7 @@ struct ChoiceMenu<Value: Hashable>: View {
                 Text(text(value))
                     .monospacedDigit()
                     .contentTransition(reduceMotion ? .identity : .numericText())
-                    .animation(reduceMotion ? nil : Motion.snappy, value: text(value))
+                    .motionAnimation(Motion.snappy, value: text(value))
                 Image(systemName: "chevron.up.chevron.down")
                     .font(TypeScale.badge)
                     .foregroundStyle(Palette.tertiary)

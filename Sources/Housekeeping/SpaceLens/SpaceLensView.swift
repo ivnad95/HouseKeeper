@@ -17,7 +17,7 @@ struct SpaceLensView: View {
             case .summary: SpaceSummaryView(model: model).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.phase)
+        .motionAnimation(Motion.screen, value: model.phase)
         .sheet(isPresented: $model.isReviewing) {
             SpaceReviewSheet(model: model)
         }

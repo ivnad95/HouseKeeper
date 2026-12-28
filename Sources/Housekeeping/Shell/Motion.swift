@@ -55,12 +55,56 @@ enum Motion {
     static let staggeredEntranceInterval: Double = 0.032
     static let staggeredEntranceMaxItems: Int = 8
 
-    /// Runs `change` with `animation`, or without animation when motion is reduced.
+    /// Section and tab changes that fade between neighbouring contents.
+    static let section = Animation.easeInOut(duration: 0.18)
+    /// The window backdrop settling once when the window first appears.
+    static let backdrop = Animation.easeOut(duration: 0.9)
+
+    /// The animation to use for the current accessibility setting.
+    static func animation(_ animation: Animation?, reduced: Bool) -> Animation? {
+        reduced ? nil : animation
+    }
+
+    /// Runs `change` with `animation`, or immediately when motion is reduced. The state changes synchronously,
+    /// so a later call always starts from the latest state and SwiftUI retargets any animation in progress.
+    /// Under reduced motion the transaction also suppresses animations inherited from a parent view.
     @MainActor
     static func perform(_ reduce: Bool, _ animation: Animation = spring, _ change: () -> Void) {
-        if reduce { change() } else { withAnimation(animation, change) }
+        if reduce {
+            withoutAnimation(change)
+        } else {
+            withAnimation(animation, change)
+        }
+    }
+
+    /// Applies a change immediately, for example when the user cancels or enables Reduce Motion.
+    @MainActor
+    static func withoutAnimation(_ change: () -> Void) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction, change)
     }
 }
+
+private struct MotionAnimation<V: Equatable>: ViewModifier {
+    let animation: Animation?
+    let value: V
+    @Environment(\.reduceMotionEffective) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .animation(Motion.animation(animation, reduced: reduceMotion || systemReduceMotion), value: value)
+    }
+}
+
+extension View {
+    /// Animates changes to `value` with a shared motion token. Under Reduce Motion the view jumps to its final state.
+    func motionAnimation<V: Equatable>(_ animation: Animation? = Motion.spring, value: V) -> some View {
+        modifier(MotionAnimation(animation: animation, value: value))
+    }
+}
+
 
 extension AnyTransition {
     /// Phase changes inherit the caller’s timing and keep text sharp throughout.
@@ -120,9 +164,13 @@ private struct StaggeredAppear: ViewModifier {
             .offset(y: settled ? 0 : 6)
             .scaleEffect(settled ? 1 : 0.992)
             .onAppear {
-                let delay = Double(min(index, Motion.staggeredEntranceMaxItems)) * Motion.staggeredEntranceInterval
+                let delay = Double(min(max(index, 0), Motion.staggeredEntranceMaxItems)) * Motion.staggeredEntranceInterval
                 Motion.perform(settled, Motion.snappy.delay(delay)) { shown = true }
             }
+            .onChange(of: reduceMotion) { _, reduced in
+                if reduced { Motion.withoutAnimation { shown = true } }
+            }
+            .onDisappear { Motion.withoutAnimation { shown = true } }
     }
 }
 
@@ -136,6 +184,7 @@ private struct HoverLift: ViewModifier {
             .scaleEffect(hovering && !reduceMotion ? scale : 1)
             .shadow(color: .black.opacity(hovering ? 0.30 : 0), radius: 26, y: 14)
             .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }
+            .onDisappear { Motion.withoutAnimation { hovering = false } }
     }
 }
 
@@ -176,10 +225,25 @@ struct CountingBytes: View {
             guard !settled else { return }
             Motion.perform(reduceMotion, Motion.screen) { shown = Double(new) }
         }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
+                Motion.withoutAnimation {
+                    shown = Double(bytes)
+                    settled = true
+                }
+            }
+        }
         .task {
-            try? await Task.sleep(for: .milliseconds(550))
-            shown = Double(bytes)
-            settled = true
+            do {
+                try await Task.sleep(for: .milliseconds(550))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            Motion.withoutAnimation {
+                shown = Double(bytes)
+                settled = true
+            }
         }
         .accessibilityLabel(prefix + Format.bytes(bytes) + suffix)
     }

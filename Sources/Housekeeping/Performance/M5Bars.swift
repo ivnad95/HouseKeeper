@@ -71,38 +71,9 @@ struct M5EmptyState: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: 0) {
-            IconTile(symbol: symbol, accent: tint, size: 64, prominent: true)
-            Text(title)
-                .font(TypeScale.title)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 18)
-            if count != nil || !message.isEmpty {
-                VStack(spacing: 8) {
-                    if let count { Badge(text: count) }
-                    if !message.isEmpty {
-                        Text(message)
-                            .font(TypeScale.body)
-                            .foregroundStyle(Palette.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 420)
-                    }
-                }
-                .padding(.top, 8)
-                .accessibilityElement(children: .combine)
-            }
-            if let actionTitle, let action {
-                // Clear glass: amber is for the page's one action in the header (M22 P2-6).
-                Button(actionTitle, action: action)
-                    .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityHint(actionHint ?? "")
-                    .padding(.top, 18)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(Metrics.card)
+        // Clear glass: the page's one primary action stays in the header (M22 P2-6).
+        StatePanel(symbol: symbol, tint: tint, title: title, message: message, count: count,
+                   layout: .inline, actionTitle: actionTitle, actionHint: actionHint, action: action)
     }
 }
 

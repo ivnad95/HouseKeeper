@@ -28,22 +28,25 @@ struct CompanionTabBar: View {
                 } label: {
                     HStack(spacing: Metrics.inset) {
                         Image(systemName: symbol(tab)).font(TypeScale.caption.weight(.semibold))
-                        if tab != .drives { Text(title(tab)).font(TypeScale.label.weight(.semibold)) }
+                            .accessibilityHidden(true)
+                        Text(title(tab)).font(TypeScale.label.weight(.semibold)).lineLimit(1)
                         if tab == .drives {
-                            Text("\(drives)").font(TypeScale.fine.weight(.bold)).monospacedDigit()
-                                .padding(.horizontal, 5).padding(.vertical, 1)
+                            Text("\(drives)").font(TypeScale.captionStrong).monospacedDigit()
+                                .padding(.horizontal, Metrics.inset).padding(.vertical, 1)
                                 .background(Capsule().fill(Palette.cream.opacity(0.14)))
                         }
                     }
                     .foregroundStyle(isOn ? CompanionInk.primary : CompanionInk.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Metrics.inset)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .padding(.vertical, Metrics.pair)
                     .tabGlass(selected: isOn, accent: selectionTint, id: "tab", in: selection)
                     .background { if isOn, !GlassSupport.isLiquid { highlight } }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .help(tab == .drives ? "Drives: \(drives) connected" : title(tab))
                 .accessibilityLabel(title(tab))
+                .accessibilityValue(tab == .drives ? "\(drives) connected" : "")
                 .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
             }
         }
@@ -92,9 +95,16 @@ struct CompanionLiveTab: View {
         VStack(spacing: CompanionPopoverView.gap) {
             if shown.isEmpty {
                 CompanionCard {
-                    Label("Every live figure is turned off. Turn them on in Settings → Menu.", systemImage: "eye.slash")
-                        .font(TypeScale.note).foregroundStyle(CompanionInk.muted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: Metrics.compact) {
+                        Label("No live figures are shown", systemImage: "eye.slash")
+                            .font(TypeScale.bodyStrong).foregroundStyle(CompanionInk.primary)
+                        Text("Turn on the figures you want to see in Settings → Menu.")
+                            .font(TypeScale.note).foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Open Settings") { companion.openSettingsPage() }
+                            .buttonStyle(CompanionPillButtonStyle())
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 // Rows of up to 3; a short last row stretches its tiles to the full width (7 tiles: 3 + 3 + 1).
@@ -108,6 +118,7 @@ struct CompanionLiveTab: View {
                                 }
                             }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -124,10 +135,10 @@ struct CompanionLiveTab: View {
                     }
                 }
                 .id(detail)
-                .transition(.blurFade)
+                .transition(reduceMotion ? .identity : .blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: detail)
+        .motionAnimation(Motion.spring, value: detail)
         // The sampler reads only what these tiles need.
         .onChange(of: shown, initial: true) { _, tiles in vitals.tiles = tiles }
     }
@@ -143,6 +154,7 @@ private struct VitalTile: View {
     let select: () -> Void
     @State private var hovering = false
     @Environment(\.reduceMotionEffective) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let content = tileContent()
@@ -163,13 +175,34 @@ private struct VitalTile: View {
                     valueLabel.gatedRollingNumber(CompanionFigure.rollKey(content.value),
                                                   minimumDelta: vital == .disk ? 0.5 : 5)
                 }
-                if let history = content.history {
+                if vital == .disk, let disk = space.disk {
+                    VStack(alignment: .leading, spacing: Metrics.tight) {
+                        Text("free of \(DiskSpaceFormat.bytes(disk.total))")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let fraction = content.fraction {
+                            GeometryReader { geometry in
+                                Capsule().fill(Palette.cream.opacity(0.14))
+                                    .overlay(alignment: .leading) {
+                                        Capsule().fill(content.tint.opacity(0.85))
+                                            .frame(width: geometry.size.width * min(max(fraction, 0), 1))
+                                    }
+                            }
+                            .frame(height: 4)
+                            .accessibilityHidden(true)
+                        }
+                        Text("\(DiskSpaceFormat.usedPercentText(disk)) used")
+                            .font(TypeScale.caption)
+                            .foregroundStyle(CompanionInk.secondary)
+                    }
+                } else if let history = content.history {
                     Sparkline(history: history, tint: content.tint, ceiling: content.ceiling, minimumCeiling: content.minimumCeiling)
                         .frame(height: 16)
                 } else {
                     HStack(spacing: Metrics.compact) {
-                        Text(content.detail).font(TypeScale.fine).foregroundStyle(CompanionInk.muted).lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                        Text(content.detail).font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let fraction = content.fraction {
                             Capsule().fill(Palette.cream.opacity(0.09))
                                 .overlay(alignment: .leading) {
@@ -183,15 +216,16 @@ private struct VitalTile: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    .frame(height: 16, alignment: .leading)
+                    .frame(minHeight: 16, alignment: .leading)
                 }
             }
-            .padding(.horizontal, 9).padding(.vertical, Metrics.compact)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metrics.compact).padding(.vertical, Metrics.compact)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
                 .fill(Palette.cream.opacity(isSelected ? 0.1 : hovering ? 0.07 : 0.045)))
             .overlay(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
-                .strokeBorder(isSelected ? content.tint.opacity(0.75) : Palette.cream.opacity(0.07), lineWidth: isSelected ? 1.5 : 1))
+                .strokeBorder(isSelected ? content.tint.opacity(contrast == .increased ? 1 : 0.75) : Palette.cream.opacity(contrast == .increased ? 0.55 : 0.10),
+                              lineWidth: isSelected ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous))
         }
         .buttonStyle(PressScaleStyle())

@@ -16,7 +16,7 @@ struct Badge: View {
             .lineLimit(1)
             .fixedSize()
             .contentTransition(reduceMotion ? .identity : value.map { .numericText(value: $0) } ?? .numericText()) // M24: "13 GB" rolls to "20 GB"
-            .animation(reduceMotion ? nil : Motion.snappy, value: text)
+            .motionAnimation(Motion.snappy, value: text)
             // Accent text on a fill of the same accent fails contrast; the fill carries the tint (M22 CT-3).
             .foregroundStyle(tint == Palette.cream ? Palette.secondary : Palette.cream)
             .padding(.horizontal, 7)

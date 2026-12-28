@@ -4,6 +4,7 @@ import SwiftUI
 /// One reviewable item. Folders expand (lazily, read-only) down to their folders and files.
 struct ItemRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.narrowReviewRows) private var narrow
     let flow: ModuleFlow
     let item: ScanItem
 #if HOUSEKEEPER_DEV
@@ -12,11 +13,7 @@ struct ItemRow: View {
     @State private var expanded = false
 #endif
 
-    private var tier: CleaningTier {
-        let actionable = flow.result?.categories.first { $0.id == item.category }?.info.actionable ?? true
-        let activity = flow.pendingWork.activity(for: item.url.path)
-        return CleaningTierClassifier.tier(for: item, activity: activity, categoryActionable: actionable)
-    }
+    private var tier: CleaningTier { flow.cleaningTier(of: item) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -24,8 +21,7 @@ struct ItemRow: View {
                     value: Format.bytes(item.allocatedSize),
                     icon: .tile(item.isDirectory ? "folder" : "doc", IconTile.neutral), iconSize: 26,
                     titleTruncation: .middle,
-                    titleSymbol: tier == .recommended ? nil
-                        : (tier.symbol, tierForeground.opacity(0.9), tier.title)) {
+                    classification: narrow ? tier : nil) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: $expanded, visible: item.isDirectory, label: item.title)
                     TriCheckbox(state: flow.isSelected(item) ? .all : .none, enabled: item.canTrash, label: item.title) {
@@ -33,13 +29,16 @@ struct ItemRow: View {
                     }
                 }
             } trailing: {
-                ClassificationChip(tier: tier, compact: true)
-                Text(Format.date(item.lastUsed))
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.tertiary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .frame(width: 84, alignment: .trailing)
+                if !narrow {
+                    ClassificationChip(tier: tier, compact: true)
+                        .help(CleaningTierClassifier.explanation(for: item, tier: tier))
+                    Text(Format.date(item.lastUsed))
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.tertiary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .frame(width: 84, alignment: .trailing)
+                }
             }
             .onTapGesture { flow.toggle(item) }
             .contextMenu { menu }
@@ -57,6 +56,8 @@ struct ItemRow: View {
             }
             .accessibilityAction(named: "Reveal in Finder") { model.reveal(item.url) }
 
+            ProjectItemDetails(item: item, liveActivity: flow.pendingWork.activity(for: item))
+
             if expanded {
                 ChildList(url: item.url, depth: 1)
             }
@@ -64,22 +65,15 @@ struct ItemRow: View {
     }
 
     /// M18: a noticeable shared part (APFS clones, other hard links) comes first: emptying the Trash frees less.
-    private var tierForeground: Color {
-        switch tier {
-        case .recommended: Palette.mint
-        case .reviewRequired: Palette.warning
-        case .advanced: Palette.pool
-        case .protected: Palette.tertiary
-        }
-    }
-
     private var sharedNote: String? {
         guard item.sharedSize >= 1 << 20, item.sharedSize * 20 >= item.allocatedSize else { return nil }
         return "\(Format.bytes(item.sharedSize)) shared"
     }
 
     private var subtitle: String {
-        [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots), item.rebuildHint].compactMap { $0 }
+        let date = Format.date(item.lastUsed)
+        return [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots),
+                narrow && !date.isEmpty ? date : nil].compactMap { $0 }
             .joined(separator: " · ")
     }
 
@@ -87,10 +81,11 @@ struct ItemRow: View {
         var parts = [Format.bytes(item.allocatedSize)]
         if let sharedNote { parts.append("\(sharedNote) with other files, so emptying the \(TrashWording.name) frees less") }
         parts.append(item.canTrash ? (flow.isSelected(item) ? "selected" : "not selected") : "list only")
-        if item.risk == .review && item.canTrash { parts.append("review before removing") }
+        parts.append(tier.title)
         if !Format.date(item.lastUsed).isEmpty { parts.append("last used \(Format.date(item.lastUsed))") }
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
-        if let rebuildHint = item.rebuildHint { parts.append(rebuildHint) }
+        parts += ProjectItemDetails.lines(item: item, roots: model.roots,
+                                          liveActivity: flow.pendingWork.activity(for: item))
         return parts.joined(separator: ", ")
     }
 
@@ -99,6 +94,16 @@ struct ItemRow: View {
         Divider()
         Button("Ignore This Item") {
             model.addIgnoreRule(IgnoreRule(module: flow.module, target: .pathPrefix(item.url.path)))
+        }
+        Button("Protect This Item in All Modules") {
+            model.protectLocation(item.url.path)
+        }
+        if let project = item.project, !project.isEmpty {
+            Button("Protect This Project in All Modules") {
+                let ext = (project as NSString).pathExtension.lowercased()
+                model.protectLocation(["xcodeproj", "xcworkspace"].contains(ext)
+                                      ? (project as NSString).deletingLastPathComponent : project)
+            }
         }
         if let owner = item.ownerBundleID, let name = item.ownerName {
             Button("Ignore Everything from \(name)") {

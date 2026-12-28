@@ -428,8 +428,8 @@ private struct OpticalNavRow: View {
                         .matchedGeometryEffect(id: "nav.lens", in: selection)
                 }
             }
-            .animation(reduceMotion ? nil : Motion.magneticHover, value: hovering)
-            .animation(reduceMotion ? nil : Motion.snappy, value: selected)
+            .motionAnimation(Motion.magneticHover, value: hovering)
+            .motionAnimation(Motion.snappy, value: selected)
             .pressable(in: Capsule(style: .continuous), lift: false, onHover: { inside in
                 hovering = inside
                 onHover(inside)

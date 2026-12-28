@@ -119,7 +119,7 @@ private struct ModuleShareBar: View {
             }
         }
         .onAppear { Motion.perform(reduceMotion, Motion.spring.delay(0.15)) { grown = true } }
-        .animation(reduceMotion ? nil : Motion.spring, value: shares.map(\.bytes))
+        .motionAnimation(Motion.spring, value: shares.map(\.bytes))
         // The chart in words: each module's bytes and share of this month, largest first.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Moved this month, by module")

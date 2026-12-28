@@ -16,7 +16,7 @@ struct UninstallerView: View {
             case .quitFailed(let names): QuitFailedView(model: model, names: names).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.step)
+        .motionAnimation(Motion.screen, value: model.step)
         .sheet(item: Binding(get: { model.pendingPlans.map(PendingUninstall.init) },
                              set: { if $0 == nil { model.pendingPlans = nil } })) { pending in
             UninstallConfirmSheet(model: model, plans: pending.plans)
@@ -75,7 +75,7 @@ struct UninstallerView: View {
                 .transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.step == .preparing)
+        .motionAnimation(Motion.snappy, value: model.step == .preparing)
         // ⌘⌫ (M26 D10): the same confirm sheet as the Uninstall… button.
         .focusedSceneValue(\.trashCommand, ScreenCommand(title: "Uninstall Selected Apps…",
                                                        enabled: !model.selection.isEmpty && model.step != .preparing) {

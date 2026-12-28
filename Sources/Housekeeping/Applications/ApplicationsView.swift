@@ -18,7 +18,7 @@ struct ApplicationsView: View {
             case .ready: ready.transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.phase)
+        .motionAnimation(Motion.screen, value: model.phase)
     }
 
     private var ready: some View {
@@ -30,7 +30,7 @@ struct ApplicationsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(reduceMotion ? nil : Motion.screen, value: model.tab)
+        .motionAnimation(Motion.screen, value: model.tab)
         .environment(\.headerSwitcher, AnyView(AppsSectionTabs(tab: $model.tab)))
         .overlayPreferenceValue(HeaderSwitcherSlot.self) { slot in
             GeometryReader { proxy in
@@ -39,7 +39,7 @@ struct ApplicationsView: View {
                 AppsSectionTabs(tab: $model.tab)
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { tabsSize = $0 }
                     .position(centre)
-                    .animation(reduceMotion ? nil : Motion.screen, value: centre)
+                    .motionAnimation(Motion.screen, value: centre)
             }
         }
         .onAppear { model.updateSidebar() }
@@ -86,7 +86,7 @@ private struct ApplicationsScanning: View {
             Group {
                 if path.isEmpty { Text("Preparing").workingText() } else { Text(path).contentTransition(.opacity) }
             }
-                .animation(reduceMotion ? nil : Motion.quick, value: path)
+                .motionAnimation(Motion.quick, value: path)
                 .font(TypeScale.mono)
                 .foregroundStyle(Palette.secondary)
                 .lineLimit(1)
@@ -115,7 +115,7 @@ private struct LeftoversTab: View {
                 ModuleFlowView(flow: flow).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.phase == .landing)
+        .motionAnimation(Motion.screen, value: flow.phase == .landing)
     }
 
     private var intro: some View {

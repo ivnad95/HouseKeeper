@@ -24,45 +24,9 @@ struct ModuleEmptyState: View {
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(spacing: Metrics.inner) {
-            Spacer(minLength: 0)
-            IconTile(symbol: symbol, accent: tint, size: surface == .panel ? 52 : 72, prominent: surface == .backdrop)
-                .padding(.bottom, Metrics.tight)
-            Text(title)
-                .font(surface == .panel ? TypeScale.headline : TypeScale.title)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            if count != nil || !message.isEmpty {
-                VStack(spacing: Metrics.compact) {
-                    if let count { Badge(text: count) }
-                    if !message.isEmpty {
-                        Text(message)
-                            .font(TypeScale.body)
-                            .foregroundStyle(Palette.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 440)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-            if let actionTitle, let action {
-                button(actionTitle, action: action)
-                    .padding(.top, Metrics.tight)
-                    .accessibilityHint(actionHint ?? "")
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(surface == .panel ? Metrics.page : Metrics.stateInset)
-    }
-
-    @ViewBuilder private func button(_ title: String, action: @escaping () -> Void) -> some View {
-        if prominent {
-            Button(title, action: action).buttonStyle(PrimaryButtonStyle())
-        } else {
-            Button(title, action: action).buttonStyle(SecondaryButtonStyle())
-        }
+        StatePanel(symbol: symbol, tint: tint, title: title, message: message, count: count,
+                   layout: surface == .panel ? .panel : .page, actionTitle: actionTitle,
+                   prominent: prominent, actionHint: actionHint, action: action)
     }
 }
 

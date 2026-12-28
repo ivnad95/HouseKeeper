@@ -191,7 +191,7 @@ private struct OfferPrimaryButtonStyle: ButtonStyle {
                                                            startPoint: .top, endPoint: .bottom), lineWidth: 1))
             .shadow(color: Palette.amber.opacity(0.35), radius: 10, y: 3)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(reduceMotion ? nil : Motion.quick, value: configuration.isPressed)
+            .motionAnimation(Motion.quick, value: configuration.isPressed)
             .contentShape(Capsule())
     }
 }

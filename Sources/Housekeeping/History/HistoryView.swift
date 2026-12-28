@@ -31,7 +31,7 @@ private struct HistoryScreen: View {
                 content.transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: model.isEmpty)
+        .motionAnimation(Motion.screen, value: model.isEmpty)
         .onAppear { model.refresh() }
         // The Trash may have been emptied in Finder meanwhile.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

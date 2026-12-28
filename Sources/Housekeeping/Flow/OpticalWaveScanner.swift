@@ -94,7 +94,7 @@ struct HorizontalOpticalWaveField: View {
         }
         .frame(maxWidth: maxWidth)
         .frame(height: height)
-        .animation(reduceMotion ? nil : Motion.snappy, value: clampedProgress ?? -1)
+        .motionAnimation(Motion.snappy, value: clampedProgress ?? -1)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             appActive = true
         }
@@ -225,13 +225,6 @@ struct SegmentedResultBar: View {
     @State private var hoveredID: String?
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
-    private func legendRow(_ items: [Segment]) -> some View {
-        HStack(spacing: Metrics.inner) {
-            ForEach(items) { seg in legendItem(seg) }
-            Spacer(minLength: 0)
-        }
-    }
-
     @ViewBuilder private func legendItem(_ seg: Segment) -> some View {
         let isFocused = selectedID == seg.id
         Button {
@@ -244,9 +237,14 @@ struct SegmentedResultBar: View {
                     .lineLimit(1)
                     .fixedSize()
                 Text(Format.bytes(seg.bytes)).font(TypeScale.captionStrong).foregroundStyle(Palette.cream).monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, Metrics.inset)
+            .padding(.vertical, Metrics.pair)
+            .frame(minHeight: Metrics.minimumTarget)
+            .contentShape(Capsule())
             .background(
                 Capsule(style: .continuous)
                     .fill(isFocused ? seg.tint.opacity(0.18) : .clear)
@@ -271,18 +269,14 @@ struct SegmentedResultBar: View {
                             segmentCapsule(seg, availableWidth: availableWidth)
                         }
                     }
-                    .animation(reduceMotion ? nil : Motion.snappy, value: hoveredID)
-                    .animation(reduceMotion ? nil : Motion.snappy, value: selectedID)
+                    .motionAnimation(Motion.snappy, value: hoveredID)
+                    .motionAnimation(Motion.snappy, value: selectedID)
                 }
                 .frame(height: 14)
 
-                // Full names, never "Mail Attachme…": one row when it fits, otherwise two rows of two.
-                ViewThatFits(in: .horizontal) {
-                    legendRow(Array(nonZero.prefix(4)))
-                    VStack(alignment: .leading, spacing: Metrics.tight) {
-                        legendRow(Array(nonZero.prefix(2)))
-                        legendRow(Array(nonZero.dropFirst(2).prefix(2)))
-                    }
+                // Keep each name and its size together, wrapping whole entries onto the next line.
+                ChipFlowLayout(spacing: Metrics.tight) {
+                    ForEach(nonZero) { seg in legendItem(seg) }
                 }
             }
             .padding(Metrics.inner)

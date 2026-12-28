@@ -135,7 +135,7 @@ struct SettingsView: View {
             if tab == "ignore" { IgnoreListSettings().transition(.blurFade) }
             if tab == "updates" { UpdateSettingsSection().transition(.blurFade) }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: tab)
+        .motionAnimation(Motion.screen, value: tab)
     }
 
     private var reduceMotion: Bool { systemReduceMotion || model.settings.reduceMotion }
@@ -251,8 +251,9 @@ struct IgnoreListSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.compact) {
             SectionCaption("Exclusions").padding(.leading, Metrics.inset)
-            Text("HouseKeeper skips these folders and apps when it scans. Click one to select it.")
+            Text("Each exclusion applies to the module you choose. HouseKeeper skips excluded items when scanning and leaves them in place if you exclude them after a scan. Click one to select it.")
                 .font(TypeScale.caption).foregroundStyle(Palette.secondary).padding(.leading, Metrics.inset)
+                .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 2) {
                 if model.settings.ignoreRules.isEmpty {
                     Text("No exclusions yet. Add a folder here, or right-click an item while reviewing.")
@@ -285,6 +286,7 @@ struct IgnoreListSettings: View {
                 .accessibilityLabel("Remove selected exclusion")
             }
             .padding(.top, Metrics.tight)
+            ProtectedLocationsSettings()
         }
     }
 

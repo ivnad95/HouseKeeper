@@ -91,8 +91,9 @@ public struct CleanupScanner: Sendable {
             ("toolCaches", CleanupSources.toolCaches),
         ]
         let sources = all.filter { !skipping.contains($0.id) }
-        let collector = PartialResults(started: started, progress: progress,
-                                       expected: CleanupCatalog.all.filter { !skipping.contains($0.id) })
+        let expected = CleanupCatalog.all.filter { !skipping.contains($0.id) }
+        progress.beginCategories(expected)
+        let collector = PartialResults(started: started, progress: progress, expected: expected)
         let timer = partialAfter.map { delay in
             Task {
                 try? await Task.sleep(for: delay)
@@ -106,8 +107,16 @@ public struct CleanupScanner: Sendable {
                     await runBlocking {
                         let clock = ContinuousClock()
                         let start = clock.now
-                        let result = source.run(context)
+                        progress.startCategory(source.id)
+                        var result = source.run(context)
                         timings.record(source.id, clock.now - start)
+                        // Only categories completed before Stop are kept. An interrupted category may hold
+                        // single files or partial measurements, neither of which should be offered for removal.
+                        if progress.isCancelled {
+                            result.items = []
+                            result.wasInterrupted = true
+                        }
+                        progress.finishCategory(result)
                         return result
                     }
                 }
@@ -278,20 +287,41 @@ extension CleanupContext {
 
     /// Measures candidates in one parallel walk; applies the ignore list, the path guard, age rules and open owners.
     func measure(_ candidates: [Candidate], info: CategoryInfo, dropEmpty: Bool) -> CategoryResult {
-        let kept = candidates.filter { !isIgnored($0.url, owner: $0.traits.ownerBundleID) }
+        guard !progress.isCancelled else { return CategoryResult(info: info) }
+        let kept = candidates.filter { candidate in
+            if isIgnored(candidate.url, owner: candidate.traits.ownerBundleID) { return false }
+            if let project = candidate.traits.project {
+                let folder = WorkInProgress.xcodeProjectFolder(project)
+                if isIgnored(URL(fileURLWithPath: folder), owner: candidate.traits.ownerBundleID) { return false }
+            }
+            // An exclusion inside a folder also excludes the folder that would take it along.
+            return !ignore.contains { rule in
+                guard rule.module == .cleanup, case .pathPrefix(let path) = rule.target else { return false }
+                return PathUtils.isStrictlyInside(PathUtils.normalize(path), PathUtils.normalize(candidate.url.path),
+                                                  caseInsensitive: true)
+            }
+        }
         var walker = FileWalker(progress: progress)
         walker.threadCount = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
         walker.measuresSharing = true
+        walker.detectsProjectProtection = true
+        walker.detectsPhotosLibraries = true
         let totals = walker.measure(kept.map(\.url))
+        guard !progress.isCancelled else { return CategoryResult(info: info) }
         let closeOwnerFirst = CleanupCatalog.closeOwnerFirst.contains(info.id)
         var items: [ScanItem] = []
         var unreadable = 0
         for (candidate, total) in zip(kept, totals) {
+            guard !progress.isCancelled else { return CategoryResult(info: info) }
             unreadable += total.unreadable + (PathUtils.isPermissionError(total.rootError) ? 1 : 0)
             if total.rootError != 0 { continue }
             if dropEmpty && total.allocated == 0 { continue }
             let traits = candidate.traits
-            let canTrash = info.actionable && traits.canTrash
+            var protection = ProjectProtection.directReason(for: candidate.url.path, roots: roots, project: traits.project)
+            if protection == nil && total.keepMarker { protection = ProjectProtection.keepReason }
+            let developer = info.id == CleanupCatalog.projectDependencies.id || info.id == CleanupCatalog.xcodeBuildData.id
+            if protection == nil && developer && total.nestedGit { protection = ProjectProtection.gitReason }
+            let canTrash = protection == nil && info.actionable && traits.canTrash && !total.containsPhotosLibrary
                 && pathGuard.allows(candidate.url, within: candidate.allowedRoot)
             // The newest file inside is the truest "last change"; the folder's own date only moves when an entry is
             // added or removed right inside it, so it's the fallback. An app's own date (Xcode's) counts too.
@@ -309,10 +339,32 @@ extension CleanupContext {
                 detail = OpenOwners.note(traits.ownerName)
             }
             // M24: nothing of a project being worked on right now is ticked (see `WorkInProgress`).
-            if canTrash, let activity = options.work.activity(for: traits.project ?? candidate.url.path) {
+            var scanActivity: String?
+            if closeOwnerFirst && canTrash && options.isOpen(traits.ownerBundleID) {
+                scanActivity = "\(traits.ownerName ?? "Its app") was open during the scan"
+            }
+            var activity: String?
+            if !options.work.isEmpty {
+                activity = traits.project.flatMap { options.work.activity(for: WorkInProgress.xcodeProjectFolder($0)) }
+                    ?? options.work.activity(for: candidate.url.path)
+            }
+            if canTrash, let activity {
                 risk = .review
                 detail = WorkInProgress.note(activity)
+                scanActivity = activity
             }
+            if let protection {
+                risk = .review
+                detail = "Protected: \(protection)"
+            } else if total.containsPhotosLibrary {
+                detail = "Contains a Photos library. Manage it in Photos."
+            } else if canTrash && total.isDirectory
+                        && (total.unreadable > 0 || total.datalessSkipped > 0 || total.mountsSkipped > 0) {
+                // The move checks every folder for protected libraries and refuses if it can't.
+                risk = .review
+                detail = "Some folders inside couldn't be checked for protected libraries."
+            }
+            if info.id == CleanupCatalog.projectDependencies.id { risk = .review }
             var item = ScanItem(
                 url: candidate.url, allowedRoot: candidate.allowedRoot, title: traits.title,
                 detail: detail, allocatedSize: total.allocated, logicalSize: total.logical,
@@ -322,6 +374,8 @@ extension CleanupContext {
             item.sharedSize = total.shared
             item.quitOwnerFirst = closeOwnerFirst && traits.ownerBundleID != nil
             item.project = traits.project
+            item.scanActivity = scanActivity
+            item.activityReason = activity
             items.append(item)
         }
         return CategoryResult(info: info, items: items.sorted { $0.allocatedSize > $1.allocatedSize },

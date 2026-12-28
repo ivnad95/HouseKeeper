@@ -103,7 +103,7 @@ struct UsageRing: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: busy)
+        .motionAnimation(Motion.snappy, value: busy)
         .onAppear { Motion.perform(reduceMotion, Motion.chart.delay(0.15)) { shown = fraction } }
         .onChange(of: fraction) { _, new in Motion.perform(reduceMotion, Motion.chart) { shown = new } }
         .accessibilityHidden(true)
@@ -137,7 +137,7 @@ struct CompositionBar: View {
                 Spacer(minLength: 0)
             }
             .background(Capsule().fill(Palette.cream.opacity(0.08)))
-            .animation(reduceMotion ? nil : Motion.chart, value: parts.map(\.fraction))
+            .motionAnimation(Motion.chart, value: parts.map(\.fraction))
         }
         .frame(height: 8)
         .onAppear { Motion.perform(reduceMotion, Motion.chart.delay(0.2)) { grown = true } }

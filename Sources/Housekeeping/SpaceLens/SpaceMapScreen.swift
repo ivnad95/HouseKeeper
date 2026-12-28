@@ -240,7 +240,7 @@ private struct LensSelectionBar: View {
                     .accessibilityHint(count == 0 ? "Select folders or files first" : "Lists them and asks before moving anything")
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.selectedSize)
+        .motionAnimation(Motion.snappy, value: model.selectedSize)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Selection actions")
     }
@@ -252,36 +252,6 @@ private struct LensSelectionBar: View {
             + "\(stats.directories.formatted()) \(stats.directories == 1 ? "folder" : "folders") · mapped in "
             + (stats.duration < 0.1 ? "under 0.1 s" : "\(stats.duration.formatted(.number.precision(.fractionLength(1)))) s")
             + (stats.duration >= 0.5 ? " · \(Int(stats.filesPerSecond).formatted()) files/s" : "")
-    }
-}
-
-/// A small text button inside a glass bar or panel: a quiet capsule fill in its tint, brighter on hover (never glass
-/// on glass). Space Lens's Clear and History's Put Back and Open Trash.
-struct LensQuietButtonStyle: ButtonStyle {
-    var tint: Color = Palette.cream
-
-    func makeBody(configuration: Configuration) -> some View {
-        QuietLabel(configuration: configuration, tint: tint)
-    }
-
-    private struct QuietLabel: View {
-        let configuration: ButtonStyleConfiguration
-        let tint: Color
-        @State private var hovering = false
-        @Environment(\.isEnabled) private var isEnabled
-
-        var body: some View {
-            let neutral = tint == Palette.cream
-            configuration.label
-                .font(TypeScale.label)
-                .foregroundStyle(neutral ? Palette.cream.opacity(hovering ? 1 : 0.85) : tint)
-                .padding(.horizontal, Metrics.control)
-                .padding(.vertical, Metrics.tight)
-                .background(Capsule().fill(tint.opacity(configuration.isPressed ? 0.24 : hovering ? 0.18 : neutral ? 0.08 : 0.12)))
-                .contentShape(Capsule())
-                .opacity(isEnabled ? 1 : 0.5)
-                .onHover { hovering = $0 }
-        }
     }
 }
 
@@ -436,7 +406,7 @@ private struct StorageAtlasLandscapeView: View {
                 insertion: .scale(scale: 0.83, anchor: navigationAnchor).combined(with: .opacity),
                 removal: .scale(scale: 1.12, anchor: navigationAnchor).combined(with: .opacity)))
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.30), value: model.current)
+        .motionAnimation(Motion.chart, value: model.current)
         .clipped()
         .padding(Metrics.tight)
         .reviewPanel()
@@ -626,8 +596,8 @@ private struct StorageAtlasLandscapeView: View {
             y: isHovered ? 6 : 4
         )
         .zIndex(isHovered ? 1 : 0)
-        .animation(reduceMotion ? nil : Motion.snappy, value: isHovered)
-        .animation(reduceMotion ? nil : Motion.snappy, value: isSelected)
+        .motionAnimation(Motion.snappy, value: isHovered)
+        .motionAnimation(Motion.snappy, value: isSelected)
         .contentShape(shape)
         .help("\(node.displayName) · \(Format.bytes(node.size))")
         .onHover { hovering in

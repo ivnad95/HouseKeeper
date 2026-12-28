@@ -86,7 +86,7 @@ private struct AppsTabButton: View {
         }
         .buttonStyle(.plain)
         .onHover { inside in
-            if reduceMotion { hovering = inside } else { withAnimation(Motion.quick) { hovering = inside } }
+            Motion.perform(reduceMotion, Motion.quick) { hovering = inside }
         }
         .accessibilityLabel(item.rawValue)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
@@ -238,31 +238,7 @@ struct AppsEmptyState: View {
     var message = ""
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            IconTile(symbol: symbol, accent: tint, size: 56, prominent: true)
-            Text(title)
-                .font(TypeScale.title)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Metrics.section)
-            VStack(spacing: Metrics.compact) {
-                if let count { Badge(text: count) }
-                if !message.isEmpty {
-                    Text(message)
-                        .font(TypeScale.body)
-                        .foregroundStyle(Palette.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: 420)
-                }
-            }
-            .padding(.top, Metrics.compact)
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(Metrics.page)
+        StatePanel(symbol: symbol, tint: tint, title: title, message: message, count: count, layout: .panel)
     }
 }
 

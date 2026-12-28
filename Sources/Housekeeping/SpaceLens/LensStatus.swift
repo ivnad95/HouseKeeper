@@ -285,9 +285,9 @@ struct VolumeUsageBar: View {
             .accessibilityValue(accessibilitySummary(available: available, totalBytes: totalBytes, outside: Int64(otherPart), disconnected: disconnected, purgeableText: purgeableText, trashNote: trashNote))
         }
         .accessibilityElement(children: .contain)
-        .animation(reduceMotion ? nil : Motion.spring, value: scanned)
-        .animation(reduceMotion ? nil : Motion.spring, value: usedBytes)
-        .animation(reduceMotion ? nil : Motion.snappy, value: space.blip)
+        .motionAnimation(Motion.spring, value: scanned)
+        .motionAnimation(Motion.spring, value: usedBytes)
+        .motionAnimation(Motion.snappy, value: space.blip)
         .onAppear { Motion.perform(reduceMotion, Motion.spring.delay(0.15)) { shown = true } }
         .task(id: model.spaceLens?.scannedTarget?.url) {
             guard let url = model.spaceLens?.scannedTarget?.url else { return }

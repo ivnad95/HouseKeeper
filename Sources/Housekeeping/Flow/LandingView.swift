@@ -17,7 +17,7 @@ struct ModuleFlowView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.phase)
+        .motionAnimation(Motion.screen, value: flow.phase)
         .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
                              set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
             ConfirmTrashSheet(flow: flow, items: pending.items)
@@ -36,6 +36,14 @@ struct LandingView: View {
     let flow: ModuleFlow?
 
     var body: some View {
+        if module == .cleanup && flow?.style == nil {
+            ReclaimLandingView(flow: flow)
+        } else {
+            standardLanding
+        }
+    }
+
+    @ViewBuilder private var standardLanding: some View {
         let style = flow?.style ?? ModuleStyle.of(module)
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.gap) {
@@ -212,7 +220,7 @@ private struct ScanButtonStyle: ButtonStyle {
             }
             .brightness(configuration.isPressed && reduceMotion ? -0.09 : hovering ? 0.045 : 0)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .animation(reduceMotion ? nil : Motion.scanPress, value: configuration.isPressed)
+            .motionAnimation(Motion.scanPress, value: configuration.isPressed)
             .contentShape(shape)
     }
 }
@@ -228,6 +236,14 @@ struct ScanningView: View {
     /// The live count and path are read by `Sampled` views (4 Hz and ~8 Hz), never here: this body doesn't run per
     /// `itemsVisited` write (M26 P23).
     var body: some View {
+        if flow.usesScanExperience && flow.module == .cleanup {
+            ReclaimScanningView(flow: flow)
+        } else {
+            standardScanning
+        }
+    }
+
+    @ViewBuilder private var standardScanning: some View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         VStack(spacing: 0) {
             Spacer()

@@ -90,7 +90,7 @@ struct CompanionPopoverView: View {
                         }
                     }
                     .id(tab)
-                    .transition(.blurFade)
+                    .transition(reduceMotion ? .identity : .blurFade)
                 }
                 CompanionFooter(companion: companion)
             }
@@ -119,13 +119,29 @@ struct CompanionPopoverView: View {
                     .accessibilityHidden(true)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: rows)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: companion.live.vitals.tab)
+        .motionAnimation(Motion.spring, value: rows)
+        .motionAnimation(Motion.section, value: companion.live.vitals.tab)
         .onAppear { companion.openMainWindowAction = openWindow }
     }
 
     /// Disk with Safe junk, Quick Actions and the Trash.
     @ViewBuilder private func cleanTab(rows: MenuBarSettings, alerts: NotificationSettings) -> some View {
+        if !rows.showFreeSpace && !rows.showQuickActions && !rows.showTrash {
+            CompanionCard {
+                VStack(alignment: .leading, spacing: Metrics.compact) {
+                    Label("No cleanup cards are shown", systemImage: "rectangle.stack")
+                        .font(TypeScale.bodyStrong)
+                        .foregroundStyle(CompanionInk.primary)
+                    Text("Turn on disk space, quick actions or the \(TrashWording.name) in the menu bar settings.")
+                        .font(TypeScale.note)
+                        .foregroundStyle(CompanionInk.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Open Settings") { companion.openSettingsPage() }
+                        .buttonStyle(CompanionPillButtonStyle())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
         if rows.showFreeSpace {
             CompanionDiskCard(space: model.diskSpace, alertBelow: alerts.lowDiskSpace ? alerts.lowDiskThresholdBytes : nil,
                               cleaner: companion.cleaner)
@@ -155,8 +171,9 @@ private struct CompanionHeader: View {
 
     var body: some View {
         HStack(spacing: Metrics.control) {
-            BrandMark(side: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            BrandMark(side: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Metrics.pair) {
                 Text("HouseKeeper").font(TypeScale.headline).foregroundStyle(CompanionInk.primary)
                     .accessibilityAddTraits(.isHeader)
                 Text(updated).font(TypeScale.caption).monospacedDigit().foregroundStyle(CompanionInk.secondary)
@@ -182,6 +199,8 @@ private struct CompanionHeader: View {
             }
         }
         .padding(.horizontal, Metrics.pair)
+        .padding(.bottom, Metrics.compact)
+        .overlay(alignment: .bottom) { CompanionDivider() }
     }
 
     private var updated: String {
@@ -204,18 +223,20 @@ private struct CompanionFooter: View {
                 companion.runSmartCare(host: model)
             } label: {
                 Label {
-                    Text("Run Smart Care")
+                    Text("Run System Overview")
                 } icon: {
                     Image(systemName: "sparkles").symbolEffect(.bounce, value: reduceMotion ? 0 : taps)
                 }
             }
             .buttonStyle(CompanionPrimaryButtonStyle())
-            .help("Opens HouseKeeper and starts a Smart Care scan. Nothing is removed without your review.")
+            .help("Opens HouseKeeper and starts a System Overview scan. Nothing is removed without your review.")
             Text(lastRun)
                 .font(TypeScale.caption.weight(.medium))
                 .foregroundStyle(CompanionInk.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Metrics.inset)
+            CompanionDivider()
             HStack(spacing: Metrics.inset) {
                 Button("Open HouseKeeper") { companion.showMainWindow() }
                     .buttonStyle(LinkButtonStyle())
@@ -238,7 +259,7 @@ private struct CompanionFooter: View {
     }()
 
     private var lastRun: String {
-        guard let date = model.settings.lastSmartCare else { return "Smart Care hasn't run yet" }
+        guard let date = model.settings.lastSmartCare else { return "System Overview hasn't run yet" }
         return "Last run " + Self.lastRunFormatter.localizedString(for: date, relativeTo: Date())
     }
 }

@@ -377,6 +377,29 @@ final class AppModel {
         flows[rule.module]?.drop { rule.matches(module: rule.module, path: $0.url.path, ownerBundleID: $0.ownerBundleID) }
     }
 
+    func protectLocation(_ raw: String) {
+        let path = PathUtils.normalize(raw)
+        guard path.hasPrefix("/"), !settings.protectedLocations.contains(path) else { return }
+        updateSettings { $0.protectedLocations.append(path) }
+        let resolved = PathUtils.resolvePartially(path)
+        for flow in flows.values {
+            _ = flow.drop { item in
+                let paths = [item.url.path, PathUtils.resolvePartially(item.url.path)]
+                if paths.contains(where: { candidate in
+                    [path, resolved].contains {
+                        PathUtils.isInside(candidate, $0, caseInsensitive: true)
+                            || PathUtils.isInside($0, candidate, caseInsensitive: true)
+                    }
+                }) { return true }
+                if let project = item.project {
+                    return PathUtils.isInside(project, path, caseInsensitive: true)
+                        || PathUtils.isInside(PathUtils.resolvePartially(project), resolved, caseInsensitive: true)
+                }
+                return false
+            }
+        }
+    }
+
     /// Errors from persisted stores, shown as a banner rather than swallowed.
     /// M26: the stores are read after first paint; this flag re-runs readers once they are.
     var storesWarmedUp = false

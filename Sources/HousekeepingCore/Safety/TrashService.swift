@@ -124,6 +124,7 @@ public final class TrashService: Sendable {
         // Skip descendant walk before helper routing so a root-only subfolder in an allow-listed root doesn't block the helper.
         let location: URL
         do { location = try pathGuard.validate(url, within: allowedRoot, checkDescendants: false) } catch { throw .guarded(error) }
+        if let block = exclusionBlock(for: url, module: module) { throw .blocked(block) }
         if verifyLedger, let problem = ledger.prepareForMove() {
             throw .fileSystem(problem)
         }

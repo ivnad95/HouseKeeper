@@ -48,8 +48,8 @@ private struct HelperSettingsContent: View {
                 .background(ScreenshotReveal(isActive: helper.revealForScreenshot))
 #endif
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: helper.status)
-        .animation(reduceMotion ? nil : Motion.snappy, value: helper.problem)
+        .motionAnimation(Motion.snappy, value: helper.status)
+        .motionAnimation(Motion.snappy, value: helper.problem)
         .confirmationDialog("Install the administrator helper?", isPresented: $helper.confirmingInstall) {
             Button("Install") { helper.install() }
             Button("Cancel", role: .cancel) {}

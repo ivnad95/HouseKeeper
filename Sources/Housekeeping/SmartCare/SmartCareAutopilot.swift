@@ -13,6 +13,11 @@ enum SmartCareAutopilot {
         switch step {
         case "scanning":
             await smartCare.previewScanning()
+        case "stopped":
+            guard model.roots.isOverridden else { return }
+            flow.startScan()
+            guard await Autopilot.waitUntil({ flow.phase == .results }), let result = flow.result else { return }
+            flow.show(result.completedCategoriesOnly)
         case "results", "review", "confirm", "summary":
             flow.startScan()
             guard await Autopilot.waitUntil({ flow.phase == .results }) else { return }

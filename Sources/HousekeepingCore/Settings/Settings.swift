@@ -42,6 +42,8 @@ extension Array where Element == IgnoreRule {
 /// User settings (§2.9). Grows with later milestones; unknown keys decode to defaults.
 public struct AppSettings: Codable, Equatable, Sendable {
     public var ignoreRules: [IgnoreRule] = []
+    /// Files and folders that no module may move, including folders that contain them.
+    public var protectedLocations: [String] = []
     public var reduceMotion = false
     public var playSounds = true
     /// Applications (M4): watch the Trash while Housekeeper runs and offer to review an app's
@@ -69,6 +71,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         ignoreRules = try container.decodeIfPresent([IgnoreRule].self, forKey: .ignoreRules) ?? []
+        protectedLocations = try container.decodeIfPresent([String].self, forKey: .protectedLocations) ?? []
         reduceMotion = try container.decodeIfPresent(Bool.self, forKey: .reduceMotion) ?? false
         playSounds = try container.decodeIfPresent(Bool.self, forKey: .playSounds) ?? true
         offerLeftoversOnTrash = try container.decodeIfPresent(Bool.self, forKey: .offerLeftoversOnTrash) ?? false
@@ -94,9 +97,10 @@ public struct CleanupSettings: Codable, Equatable, Sendable {
     public var buildDataDays = 30
     /// Device Support Files: days unused before they're ticked.
     public var deviceSupportDays = 90
-    /// Old Project Dependencies: days without changes before they're ticked, and whether they're ticked at all.
+    /// Old Project Dependencies: days without changes used to describe recent activity.
     public var dependencyDays = 60
-    public var tickDependencies = true
+    /// Retained for reading older settings. Project dependencies always require explicit selection.
+    public var tickDependencies = false
     /// Folders searched for projects, 3 levels down. Empty: the home folder.
     public var projectFolders: [String] = []
     /// What Settings offers; a hand-edited file is held to it too.
@@ -110,7 +114,8 @@ public struct CleanupSettings: Codable, Equatable, Sendable {
         buildDataDays = try c.decodeIfPresent(Int.self, forKey: .buildDataDays) ?? defaults.buildDataDays
         deviceSupportDays = try c.decodeIfPresent(Int.self, forKey: .deviceSupportDays) ?? defaults.deviceSupportDays
         dependencyDays = try c.decodeIfPresent(Int.self, forKey: .dependencyDays) ?? defaults.dependencyDays
-        tickDependencies = try c.decodeIfPresent(Bool.self, forKey: .tickDependencies) ?? defaults.tickDependencies
+        _ = try c.decodeIfPresent(Bool.self, forKey: .tickDependencies)
+        tickDependencies = false
         projectFolders = try c.decodeIfPresent([String].self, forKey: .projectFolders) ?? defaults.projectFolders
     }
 
@@ -141,7 +146,8 @@ public final class SettingsStore: @unchecked Sendable {
 
     public init(fileURL: URL) {
         self.fileURL = fileURL
-        let loaded = JSONFile.load(AppSettings.self, from: fileURL)
+        // Keep damaged settings in place so removal checks continue to refuse actions until they are repaired.
+        let loaded = JSONFile.load(AppSettings.self, from: fileURL, preserveCorrupt: true)
         current = loaded.value ?? AppSettings()
         lastError = loaded.error
         readBlocked = loaded.unreadableOriginal
@@ -160,7 +166,9 @@ public final class SettingsStore: @unchecked Sendable {
             do {
                 try JSONFile.save(current, to: fileURL)
                 lastError = nil
+                ProtectedLocationsCache.shared.setUnsaved(nil, for: fileURL.path)
             } catch {
+                ProtectedLocationsCache.shared.setUnsaved(current, for: fileURL.path)
                 lastError = "Couldn't save settings: \(error.localizedDescription)"
                 coreLog.error("settings save failed: \(error.localizedDescription, privacy: .public)")
             }

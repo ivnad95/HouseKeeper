@@ -4,9 +4,9 @@ import SwiftUI
 /// A card in the menu-bar window (`CompanionSurface`: an opaque-looking dark fill, never glass). The rim lights up
 /// while the pointer is over it.
 struct CompanionCard<Content: View>: View {
-    var spacing: CGFloat = 12
-    var padding: CGFloat = 14
-    var cornerRadius: CGFloat = 20
+    var spacing: CGFloat = Metrics.inner
+    var padding: CGFloat = Metrics.gap
+    var cornerRadius: CGFloat = Metrics.companionRadius
     /// The hero card's corner glow.
     var glow: Color?
     /// Pro uses system Liquid Glass over the companion's opaque, appearance-safe backdrop.
@@ -63,7 +63,7 @@ struct CompanionTrashCard: View {
     var body: some View {
         let over = trash.map { trash in trash.isMeasured && alertAbove.map { trash.bytes > $0 } ?? false } ?? false
         let locked = trash?.state == .needsFullDiskAccess
-        CompanionCard(spacing: Metrics.control, padding: 12) {
+        CompanionCard(spacing: Metrics.control, padding: Metrics.inner) {
             CompanionCardHeader(symbol: "trash", tint: over || locked ? Palette.warning : CompanionTint.trash,
                                 title: "\(TrashWording.name)", subtitle: subtitle, working: trash == nil) {
                 if let trash, trash.isMeasured {
@@ -118,7 +118,8 @@ private struct CompanionCardMaterial: ViewModifier {
 
     func body(content: Content) -> some View {
         if liquid {
-            content.glassSurface(cornerRadius: cornerRadius, tint: glow, interactive: true)
+            // Other callers pass translucent tints; the companion's glow is a full-strength accent.
+            content.glassSurface(cornerRadius: cornerRadius, tint: glow?.opacity(0.16), interactive: true)
         } else {
             content.companionSurface(cornerRadius: cornerRadius, glow: glow, lit: lit)
         }

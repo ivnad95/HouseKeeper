@@ -69,7 +69,7 @@ struct SidebarRow: View {
             .overlay(alignment: .leading) {
                 if selected { Capsule().fill(style.accent).frame(width: 3, height: 16).allowsHitTesting(false) }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+            .motionAnimation(Motion.quick, value: selected)
             .pressable(lift: false, onHover: { inside in hovering = inside; onHover(inside) }) // M26 D3
             .pressableScale(false)
             .focusRing(style.accent, isFocused: isFocused)
@@ -83,7 +83,7 @@ struct SidebarRow: View {
         .accessibilityValue(badge.map { "Last result \($0)" } ?? "")
         .accessibilityHint(style.claim)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .animation(reduceMotion ? nil : Motion.snappy, value: badge)
+        .motionAnimation(Motion.snappy, value: badge)
     }
 }
 
@@ -150,7 +150,7 @@ struct UtilityRow: View {
         .overlay(alignment: .leading) {
             if selected { Capsule().fill(Color.white.opacity(0.76)).frame(width: 2, height: 15).allowsHitTesting(false) }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
+        .motionAnimation(Motion.quick, value: selected)
         .pressable(lift: false, onHover: { inside in hovering = inside; onHover(inside) }) // M26 D3
         .contentShape(.focusEffect, Capsule(style: .continuous)) // the keyboard focus ring follows the row
     }

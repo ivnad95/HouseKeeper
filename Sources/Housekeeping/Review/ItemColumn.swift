@@ -2,6 +2,11 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
+extension EnvironmentValues {
+    /// A narrow review column puts each item's classification on its second line.
+    @Entry var narrowReviewRows = false
+}
+
 /// Third column: the focused category's explanation and its items, grouped by owning app or by project.
 struct ItemColumn: View {
     private enum GroupMode: String, Hashable { case byProject, byApp }
@@ -10,6 +15,7 @@ struct ItemColumn: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
     let flow: ModuleFlow
     @State private var groupOverrides: [String: GroupMode] = [:]
+    @State private var narrow = false
 
     var body: some View {
         ZStack {
@@ -34,7 +40,9 @@ struct ItemColumn: View {
                     .transition(.blurFade)
             }
         }
-        .animation(reduceMotion ? nil : Motion.screen, value: flow.focusedCategoryID)
+        .environment(\.narrowReviewRows, narrow)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 560 } action: { narrow = $0 }
+        .motionAnimation(Motion.screen, value: flow.focusedCategoryID)
     }
 
     private func groupMode(for category: CategoryResult) -> GroupMode {
@@ -105,12 +113,18 @@ struct ItemColumn: View {
     }
 
     @ViewBuilder private func emptyState(_ category: CategoryResult) -> some View {
-        if !flow.search.isEmpty {
+        if flow.usesScanExperience, let tier = flow.reviewTier, !category.isMeasuring {
+            StatePanel(symbol: "line.3.horizontal.decrease.circle", tint: Palette.secondary,
+                       title: "No matching items in this category",
+                       message: "No items here are marked \(tier.title)\(flow.search.isEmpty ? "" : " and match your search"). Choose another category or show all items.",
+                       layout: .page, actionTitle: "Show All Items", action: { flow.reviewTier = nil })
+        } else if !flow.search.isEmpty {
             EmptyStateView(symbol: "magnifyingglass", tint: Palette.tertiary, title: "No matches",
                            message: "No items match \u{201C}\(flow.search)\u{201D}.")
         } else if category.isMeasuring {
-            EmptyStateView(symbol: "hourglass", tint: Palette.tertiary, title: "Still measuring",
-                           message: "This one holds many files. It fills in by itself in a moment.", working: true)
+            LoadingStateView(title: "Still measuring",
+                             message: "This one holds many files. It fills in by itself in a moment.")
+                .frame(maxHeight: .infinity, alignment: .top)
         } else if category.needsPermission == .fullDiskAccess {
             EmptyStateView(symbol: "lock.shield", tint: Palette.warning, title: "Needs Full Disk Access",
                            message: "macOS hasn't let HouseKeeper read this location yet.")
@@ -296,12 +310,9 @@ private struct ActiveWorkBadge: View {
     var body: some View {
         Label("Active work", systemImage: "hand.raised.fill")
             .font(TypeScale.micro.weight(.medium))
-            .lineLimit(1)
-            .fixedSize()
             .foregroundStyle(Palette.warning)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2.5)
-            .background(Capsule().fill(Palette.warning.opacity(0.14)))
+            .chipSurface(tint: Palette.warning, compact: true)
+            .fixedSize()
             .help(reason ?? "Active project — not preselected")
     }
 }
@@ -309,11 +320,7 @@ private struct ActiveWorkBadge: View {
 private struct SectionHeaderBackground: View {
     var body: some View {
         // Pinned: rows pass under it, softened by a short fade at its lower edge.
-        Rectangle().fill(.ultraThinMaterial)
-            .overlay(Palette.backgroundTop.opacity(0.75))
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.92),
-                                         .init(color: .black.opacity(0.0), location: 1)],
-                                 startPoint: .top, endPoint: .bottom))
+        PinnedHeaderBackground()
     }
 }
 

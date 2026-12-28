@@ -15,7 +15,7 @@ enum JSONFile {
         var unreadableOriginal = false
     }
 
-    static func load<T: Decodable>(_ type: T.Type, from url: URL) -> LoadResult<T> {
+    static func load<T: Decodable>(_ type: T.Type, from url: URL, preserveCorrupt: Bool = false) -> LoadResult<T> {
         let statErr = PathUtils.lstatError(url.path)
         if statErr == ENOENT || statErr == ENOTDIR { return LoadResult(value: nil, error: nil) }
         let data: Data
@@ -31,7 +31,7 @@ enum JSONFile {
         } catch {
             let aside = url.deletingPathExtension()
                 .appendingPathExtension("corrupt-\(Int(Date().timeIntervalSince1970)).json")
-            let moved = (try? FileManager.default.moveItem(at: url, to: aside)) != nil
+            let moved = !preserveCorrupt && (try? FileManager.default.moveItem(at: url, to: aside)) != nil
             let message = "Couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
                 + (moved ? " (kept as \(aside.lastPathComponent))" : "")
             coreLog.error("\(message, privacy: .public)")

@@ -50,10 +50,7 @@ struct EmptyTrashSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let failure {
-                Label(failure, systemImage: "xmark.octagon")
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.warning)
-                    .fixedSize(horizontal: false, vertical: true)
+                ErrorStateView(title: "Couldn't empty the \(TrashWording.name)", message: failure, inline: true)
                     .transition(.opacity)
             }
             HStack(spacing: Metrics.control) {
@@ -69,15 +66,15 @@ struct EmptyTrashSheet: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button(failure == nil ? "Empty \(TrashWording.name)" : "Try Again") { Haptic.beat(); Task { await empty() } } // M26 D3
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(DestructiveButtonStyle())
                     .disabled(working || !armed)
             }
             .staggeredAppear(2)
         }
         .shake(on: failures) // M25: one nudge per new failure, then stillness
         .sheetChrome() // M26 D1
-        .animation(reduceMotion ? nil : Motion.snappy, value: failure)
-        .animation(reduceMotion ? nil : Motion.snappy, value: working)
+        .motionAnimation(Motion.snappy, value: failure)
+        .motionAnimation(Motion.snappy, value: working)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm Empty \(TrashWording.name)")
         .task {

@@ -73,8 +73,8 @@ struct LensListView: View {
                                 }
                                 .padding(.horizontal, Metrics.compact)
                                 .padding(.bottom, Metrics.compact)
-                                .animation(reduceMotion ? nil : Motion.spring, value: model.groupExpansion)
-                                .animation(reduceMotion ? nil : Motion.spring, value: model.listSort)
+                                .motionAnimation(Motion.spring, value: model.groupExpansion)
+                                .motionAnimation(Motion.spring, value: model.listSort)
                             }
 #if HOUSEKEEPER_DEV
                             .defaultScrollAnchor(Autopilot.scrollToEnd ? .bottom : .top)
@@ -287,6 +287,9 @@ private struct LensListRow: View {
             selectionControl(protection: protection, covered: covered, direct: direct)
                 .frame(width: 24)
         } trailing: {
+            let tier = CleaningTierClassifier.tier(spaceProtection: protection)
+            ClassificationChip(tier: tier, compact: true)
+                .help(protection?.explanation ?? tier.explanation)
             VStack(alignment: .trailing, spacing: 5) {
                 Text(Format.bytes(node.size))
                     .font(TypeScale.rowDetail)
@@ -323,7 +326,7 @@ private struct LensListRow: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : Motion.snappy, value: covered)
+        .motionAnimation(Motion.snappy, value: covered)
         .help([node.displayName, protection?.explanation ?? (node.isDirectory ? "Double-click to open" : "")]
             .filter { !$0.isEmpty }.joined(separator: " · "))
         .contextMenu { LensNodeMenu(model: model, node: node, protection: protection) }
@@ -384,10 +387,11 @@ private struct LensListRow: View {
     }
 
     private func accessibilityState(protection: SpaceLensPolicy.Protection?, covered: Bool, direct: Bool) -> String {
-        if direct { return "selected" }
-        if covered { return "selected with its folder" }
-        if let protection { return "locked: \(protection.explanation)" }
-        return "not selected"
+        let tier = CleaningTierClassifier.tier(spaceProtection: protection).title
+        if direct { return "\(tier), selected" }
+        if covered { return "\(tier), selected with its folder" }
+        if let protection { return "\(tier), locked: \(protection.explanation)" }
+        return "\(tier), not selected"
     }
 
     @ViewBuilder

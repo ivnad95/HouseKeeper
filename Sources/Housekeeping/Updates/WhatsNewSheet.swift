@@ -97,7 +97,7 @@ struct WhatsNewSheet: View {
             .padding(.bottom, Metrics.block)
         }
         .frame(width: 520)
-        .background(Palette.sheet)
+        .background { SheetBackground() }
         .preferredColorScheme(.dark)
     }
 

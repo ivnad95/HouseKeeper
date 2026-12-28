@@ -49,8 +49,8 @@ struct BackgroundItemsCard: View {
                     .padding(.top, 6)
             }
         }
-        .animation(reduceMotion ? nil : Motion.spring, value: model.launchMessage)
-        .animation(reduceMotion ? nil : Motion.snappy, value: model.undoing)
+        .motionAnimation(Motion.spring, value: model.launchMessage)
+        .motionAnimation(Motion.snappy, value: model.undoing)
         .sheet(item: $model.pendingLaunchAction) { pending in LaunchActionSheet(model: model, pending: pending) }
     }
 
