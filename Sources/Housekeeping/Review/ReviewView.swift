@@ -88,20 +88,15 @@ struct ReviewView: View {
     }
 
     private var tierLegend: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Metrics.compact) {
-                ForEach(CleaningTier.allCases) { tier in
-                    HStack(spacing: Metrics.tight) {
-                        ClassificationChip(tier: tier, compact: true)
-                        Text(tier.explanation)
-                            .font(TypeScale.fine)
-                            .foregroundStyle(Palette.tertiary)
-                            .lineLimit(1)
-                    }
-                }
+        ChipFlowLayout(spacing: Metrics.compact) {
+            ForEach(CleaningTier.allCases) { tier in
+                ClassificationChip(tier: tier, compact: true)
             }
         }
-        .accessibilityHidden(true)
+        .padding(.vertical, Metrics.inset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Classification legend")
     }
 
     private var bottomBar: some View {

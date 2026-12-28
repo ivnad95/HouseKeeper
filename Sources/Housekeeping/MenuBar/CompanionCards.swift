@@ -118,7 +118,8 @@ private struct CompanionCardMaterial: ViewModifier {
 
     func body(content: Content) -> some View {
         if liquid {
-            content.glassSurface(cornerRadius: cornerRadius, tint: glow, interactive: true)
+            // Other callers pass translucent tints; the companion's glow is a full-strength accent.
+            content.glassSurface(cornerRadius: cornerRadius, tint: glow?.opacity(0.16), interactive: true)
         } else {
             content.companionSurface(cornerRadius: cornerRadius, glow: glow, lit: lit)
         }

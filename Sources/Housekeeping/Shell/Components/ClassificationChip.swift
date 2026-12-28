@@ -42,7 +42,7 @@ struct TierBreakdown: View {
     var body: some View {
         let ordered = CleaningTier.allCases.filter { (counts[$0] ?? 0) > 0 }
         if ordered.isEmpty { EmptyView() } else {
-            FlowLayout(spacing: Metrics.compact) {
+            ChipFlowLayout(spacing: Metrics.compact) {
                 ForEach(ordered) { tier in
                     HStack(spacing: Metrics.tight) {
                         ClassificationChip(tier: tier)
@@ -60,7 +60,7 @@ struct TierBreakdown: View {
 }
 
 /// Simple horizontal flow for chips (no third-party layout dependency).
-private struct FlowLayout: Layout {
+struct ChipFlowLayout: Layout {
     var spacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

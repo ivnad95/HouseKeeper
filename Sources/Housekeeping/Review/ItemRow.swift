@@ -4,6 +4,7 @@ import SwiftUI
 /// One reviewable item. Folders expand (lazily, read-only) down to their folders and files.
 struct ItemRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.narrowReviewRows) private var narrow
     let flow: ModuleFlow
     let item: ScanItem
 #if HOUSEKEEPER_DEV
@@ -23,7 +24,7 @@ struct ItemRow: View {
                     value: Format.bytes(item.allocatedSize),
                     icon: .tile(item.isDirectory ? "folder" : "doc", IconTile.neutral), iconSize: 26,
                     titleTruncation: .middle,
-                    titleSymbol: nil) {
+                    classification: narrow ? tier : nil) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: $expanded, visible: item.isDirectory, label: item.title)
                     TriCheckbox(state: flow.isSelected(item) ? .all : .none, enabled: item.canTrash, label: item.title) {
@@ -31,13 +32,15 @@ struct ItemRow: View {
                     }
                 }
             } trailing: {
-                ClassificationChip(tier: tier, compact: true)
-                Text(Format.date(item.lastUsed))
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.tertiary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .frame(width: 84, alignment: .trailing)
+                if !narrow {
+                    ClassificationChip(tier: tier, compact: true)
+                    Text(Format.date(item.lastUsed))
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.tertiary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .frame(width: 84, alignment: .trailing)
+                }
             }
             .onTapGesture { flow.toggle(item) }
             .contextMenu { menu }
@@ -68,7 +71,9 @@ struct ItemRow: View {
     }
 
     private var subtitle: String {
-        [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots), item.rebuildHint].compactMap { $0 }
+        let date = Format.date(item.lastUsed)
+        return [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots), item.rebuildHint,
+                narrow && !date.isEmpty ? date : nil].compactMap { $0 }
             .joined(separator: " · ")
     }
 

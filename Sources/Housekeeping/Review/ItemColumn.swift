@@ -2,6 +2,11 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
+extension EnvironmentValues {
+    /// A narrow review column puts each item's classification on its second line.
+    @Entry var narrowReviewRows = false
+}
+
 /// Third column: the focused category's explanation and its items, grouped by owning app or by project.
 struct ItemColumn: View {
     private enum GroupMode: String, Hashable { case byProject, byApp }
@@ -10,6 +15,7 @@ struct ItemColumn: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
     let flow: ModuleFlow
     @State private var groupOverrides: [String: GroupMode] = [:]
+    @State private var narrow = false
 
     var body: some View {
         ZStack {
@@ -34,6 +40,8 @@ struct ItemColumn: View {
                     .transition(.blurFade)
             }
         }
+        .environment(\.narrowReviewRows, narrow)
+        .onGeometryChange(for: Bool.self) { $0.size.width < 560 } action: { narrow = $0 }
         .motionAnimation(Motion.screen, value: flow.focusedCategoryID)
     }
 

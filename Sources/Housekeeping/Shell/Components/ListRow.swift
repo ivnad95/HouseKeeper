@@ -1,3 +1,4 @@
+import HousekeepingCore
 import SwiftUI
 
 /// What leads a `ListRow`: a symbol in an `IconTile`, or an app's own icon.
@@ -27,13 +28,15 @@ struct ListRow<Leading: View, Trailing: View>: View {
     var selection: Namespace.ID?
     let leading: Leading
     let trailing: Trailing
+    var classification: CleaningTier? = nil
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     init(title: String, subtitle: String? = nil, value: String? = nil, icon: RowIcon? = nil, iconSize: CGFloat = 28,
          selected: Bool = false, accent: Color = Palette.amber, minHeight: CGFloat = Metrics.rowHeight,
          titleTruncation: Text.TruncationMode = .tail, titleSymbol: (name: String, color: Color, label: String)? = nil,
-         selection: Namespace.ID? = nil, working: Bool = false,
+         selection: Namespace.ID? = nil, working: Bool = false, classification: CleaningTier? = nil,
          @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
+        self.classification = classification
         self.title = title
         self.subtitle = subtitle
         self.working = working
@@ -70,16 +73,13 @@ struct ListRow<Leading: View, Trailing: View>: View {
                             .accessibilityLabel(titleSymbol.label)
                     }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .font(TypeScale.caption)
-                        // Cream inside the selected capsule: secondary fell to 3.7:1 on amber over a lit card (M26 D2).
-                        .foregroundStyle(selected ? Palette.cream : Palette.tertiary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(subtitle)
-                        .workingText(working)
+                if let classification {
+                    HStack(spacing: Metrics.inset) {
+                        ClassificationChip(tier: classification, compact: true)
+                        if let subtitle { subtitleText(subtitle) }
+                    }
+                } else if let subtitle {
+                    subtitleText(subtitle)
                 }
             }
             Spacer(minLength: 6)
@@ -99,6 +99,18 @@ struct ListRow<Leading: View, Trailing: View>: View {
         .frame(minHeight: minHeight)
         .background { highlight }
         .pressable(in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous), lift: false) // M26 D3
+    }
+
+    private func subtitleText(_ subtitle: String) -> some View {
+        Text(subtitle)
+            .font(TypeScale.caption)
+            // Cream inside the selected capsule: secondary fell to 3.7:1 on amber over a lit card (M26 D2).
+            .foregroundStyle(selected ? Palette.cream : Palette.tertiary)
+            .monospacedDigit()
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .help(subtitle)
+            .workingText(working)
     }
 
     @ViewBuilder private var highlight: some View {

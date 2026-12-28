@@ -31,7 +31,7 @@ public enum CleaningTier: String, Codable, Sendable, CaseIterable, Identifiable 
     public var explanation: String {
         switch self {
         case .recommended:
-            "Safe to move to the \(TrashWording.name), where you can put it back."
+            "Safe to move to the \(TrashWording.name). You can restore it afterwards."
         case .reviewRequired:
             "Check the path and the reason before you include it."
         case .advanced:

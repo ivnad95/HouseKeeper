@@ -113,11 +113,11 @@ struct DesignSystemGallery: View {
                 ModuleEmptyState(symbol: "tray", tint: Palette.mint, title: "Nothing to review", count: "0 items",
                                  message: "Housekeeper found no items in this category.", actionTitle: "Scan Again",
                                  action: {})
-                    .frame(height: 310)
+                    .frame(height: 260)
                     .glassSurface()
                 ErrorStateView(title: "Couldn't read this folder",
                                message: "Check that the folder is available, then try again.", retry: {})
-                    .frame(height: 310)
+                    .frame(height: 260)
                     .glassSurface()
             }
             LoadingStateView(title: "Still measuring", message: "Results appear as each category finishes.",
