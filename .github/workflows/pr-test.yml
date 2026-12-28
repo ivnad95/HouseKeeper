@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    if: github.repository == 'ivnad95/HK'
+    # Same repository as ivnad95/HK (GitHub renamed the remote to HouseKeeper; ID unchanged).
+    if: github.repository == 'ivnad95/HouseKeeper' || github.repository == 'ivnad95/HK'
     runs-on: macos-26
     timeout-minutes: 30
     steps:
