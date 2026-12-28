@@ -43,7 +43,7 @@ struct LandingView: View {
         }
     }
 
-    private var standardLanding: some View {
+    @ViewBuilder private var standardLanding: some View {
         let style = flow?.style ?? ModuleStyle.of(module)
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.gap) {
@@ -243,7 +243,7 @@ struct ScanningView: View {
         }
     }
 
-    private var standardScanning: some View {
+    @ViewBuilder private var standardScanning: some View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         VStack(spacing: 0) {
             Spacer()
