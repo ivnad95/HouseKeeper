@@ -97,6 +97,10 @@ public struct FileWalker: Sendable {
         let state = WalkState(bucketCount: urls.count)
         var jobs: [WalkJob] = []
         for (index, url) in urls.enumerated() {
+            if progress?.isCancelled == true {
+                state.stop()
+                return state
+            }
             guard let path = PathUtils.location(url.path) else {
                 state.totals[index].rootError = ENOENT
                 continue
@@ -126,11 +130,11 @@ public struct FileWalker: Sendable {
         guard !jobs.isEmpty else { return state }
         state.push(jobs, finishing: false)
 
-        let workers = min(threadCount, 64)
+        let workers = max(1, min(threadCount, 64))
         DispatchQueue.concurrentPerform(iterations: workers) { _ in
             disableDatalessMaterialization()
             let reader = BulkReader(sharing: measuresSharing)
-            var local = [WalkTotals](repeating: WalkTotals(), count: urls.count)
+            var local = WorkerWalkTotals(count: urls.count)
             var children: [WalkJob] = []
             while let job = state.next(cancelled: progress?.isCancelled ?? false) {
                 process(job, reader: reader, state: state, local: &local, children: &children)
@@ -143,31 +147,40 @@ public struct FileWalker: Sendable {
     }
 
     private func process(_ job: WalkJob, reader: BulkReader, state: WalkState,
-                         local: inout [WalkTotals], children: inout [WalkJob]) {
+                         local: inout WorkerWalkTotals, children: inout [WalkJob]) {
+        var current = WalkTotals()
+        defer { local.add(current, to: job.bucket) }
         let fd = openDirectoryNoFollow(job.path)
         guard fd >= 0 else {
             let code = errno
-            if job.isRoot { local[job.bucket].rootError = code } else { local[job.bucket].unreadable += 1 }
+            if job.isRoot { current.rootError = code } else { current.unreadable += 1 }
             return
         }
         defer { close(fd) }
-        local[job.bucket].directories += 1
+        current.directories += 1
         var seen = 0
         let counting = job.counting
-        // P3: a cancelled scan stops between batches of one directory, not only between directories.
-        let stopCheck: (() -> Bool)? = progress.map { progress in { progress.isCancelled } }
+        // A cancelled scan, or a safety search that already found its target, stops inside a large directory.
+        let progress = progress
+        let stopsEarly = directoryFilter != nil
+        let stopCheck: (() -> Bool)?
+        if progress != nil || stopsEarly {
+            stopCheck = { (progress?.isCancelled ?? false) || (stopsEarly && state.wasStopped) }
+        } else {
+            stopCheck = nil
+        }
         let status = reader.forEachEntry(directoryFD: fd, shouldStop: stopCheck) { entry in
             seen += 1
             if entry.error != 0 {
-                local[job.bucket].unreadable += 1
+                current.unreadable += 1
                 return
             }
             if entry.isDataless {
-                local[job.bucket].datalessSkipped += 1
+                current.datalessSkipped += 1
                 return
             }
             if entry.isDirectory {
-                if entry.isMountPoint { local[job.bucket].mountsSkipped += 1; return }
+                if entry.isMountPoint { current.mountsSkipped += 1; return }
                 let childPath = PathUtils.join(job.path, entry.name)
                 var counting = job.counting
                 if let directoryFilter {
@@ -188,15 +201,15 @@ public struct FileWalker: Sendable {
                !state.firstSighting(device: entry.device, fileID: entry.fileID) {
                 return
             }
-            local[job.bucket].allocated += entry.allocatedSize
-            local[job.bucket].logical += entry.logicalSize
-            local[job.bucket].files += 1
-            local[job.bucket].newest = max(local[job.bucket].newest, entry.modified)
-            if entry.linkCount > 1 || entry.mayShareBlocks { local[job.bucket].shared += entry.allocatedSize }
+            current.allocated += entry.allocatedSize
+            current.logical += entry.logicalSize
+            current.files += 1
+            current.newest = max(current.newest, entry.modified)
+            if entry.linkCount > 1 || entry.mayShareBlocks { current.shared += entry.allocatedSize }
         }
         if status == ECANCELED { return } // the walk is stopping; `next(cancelled:)` ends every worker
         if status != 0 {
-            if job.isRoot { local[job.bucket].rootError = status } else { local[job.bucket].unreadable += 1 }
+            if job.isRoot { current.rootError = status } else { current.unreadable += 1 }
         }
         progress?.record(path: job.path, items: seen)
     }
@@ -223,11 +236,40 @@ struct WalkJob {
     let isRoot: Bool
 }
 
+/// Each worker stores only the roots it visits when a walk has many roots.
+struct WorkerWalkTotals {
+    private var dense: [WalkTotals]
+    private var sparse: [Int: WalkTotals] = [:]
+    private let usesSparse: Bool
+
+    init(count: Int) {
+        usesSparse = count > 32
+        dense = usesSparse ? [] : [WalkTotals](repeating: WalkTotals(), count: count)
+    }
+
+    mutating func add(_ value: WalkTotals, to index: Int) {
+        if usesSparse {
+            sparse[index, default: WalkTotals()].add(value)
+        } else {
+            dense[index].add(value)
+        }
+    }
+
+    func merge(into totals: inout [WalkTotals]) {
+        if usesSparse {
+            for (index, value) in sparse { totals[index].add(value) }
+        } else {
+            for index in dense.indices { totals[index].add(dense[index]) }
+        }
+    }
+}
+
 /// Shared work stack + termination detection for the walker's worker threads.
 final class WalkState: @unchecked Sendable {
     private let condition = NSCondition()
     private var stack: [WalkJob] = []
     private var active = 0
+    private var waiting = 0
     private var stopped = false
     private let inodeLock = NSLock()
     private var inodes = Set<InodeKey>()
@@ -260,7 +302,9 @@ final class WalkState: @unchecked Sendable {
                 condition.broadcast()
                 return nil
             }
+            waiting += 1
             condition.wait()
+            waiting -= 1
         }
     }
 
@@ -269,7 +313,13 @@ final class WalkState: @unchecked Sendable {
         condition.lock()
         stack.append(contentsOf: jobs)
         if finishing { active -= 1 }
-        if !jobs.isEmpty || active == 0 { condition.broadcast() }
+        if waiting > 0 {
+            if active == 0 || jobs.count > 1 {
+                condition.broadcast()
+            } else if !jobs.isEmpty {
+                condition.signal()
+            }
+        }
         condition.unlock()
     }
 
@@ -290,9 +340,9 @@ final class WalkState: @unchecked Sendable {
         inodeLock.withLock { inodes.insert(InodeKey(device: device, fileID: fileID)).inserted }
     }
 
-    func merge(_ local: [WalkTotals]) {
+    func merge(_ local: WorkerWalkTotals) {
         condition.lock()
-        for index in local.indices { totals[index].add(local[index]) }
+        local.merge(into: &totals)
         condition.unlock()
     }
 }

@@ -76,22 +76,22 @@ struct FilesystemPerformanceBenchTests {
         var walker = FileWalker()
         walker.measuresSharing = true
         let measured = walker
-        try await measure("FileWalker many roots (\(count) files)") {
+        await measure("FileWalker many roots (\(count) files)") {
             let totals = measured.measure(all)
             #expect(totals.reduce(0) { $0 + $1.files } == count)
         }
-        try await measure("FileWalker single root (\(roots.count * files) files)") {
+        await measure("FileWalker single root (\(roots.count * files) files)") {
             #expect(measured.measure(fx.resolve("~/Library/Caches")).files == roots.count * files)
         }
         let scanner = CleanupScanner(roots: fx.roots, commands: RecordingCommandRunner())
-        try await measure("Cleanup scan (\(count) files)") {
+        await measure("Cleanup scan (\(count) files)") {
             let result = await scanner.scan()
             #expect(!result.wasCancelled)
             #expect(result.allItems.count >= roots.count)
         }
         let cancelled = ScanProgress()
         cancelled.cancel()
-        try await measure("FileWalker cancelled before start (\(count) files)") {
+        await measure("FileWalker cancelled before start (\(count) files)") {
             #expect(FileWalker(progress: cancelled).measure(all).allSatisfy { $0.files == 0 })
         }
     }
@@ -104,7 +104,7 @@ struct FilesystemPerformanceBenchTests {
         for index in 0..<40_000 { try touch(root.appendingPathComponent("file-\(index).dat").path) }
 
         var clutterSeen = 0
-        try await measure("ClutterWalker cancel in 40,000-file directory") {
+        await measure("ClutterWalker cancel in 40,000-file directory") {
             let progress = ScanProgress()
             var walker = ClutterWalker(minimumRecordSize: 1, progress: progress)
             walker.threadCount = 1
@@ -115,7 +115,7 @@ struct FilesystemPerformanceBenchTests {
         print("P6COUNT | ClutterWalker files read before cancelled walk returned | \(clutterSeen)")
 
         var spaceSeen = 0
-        try await measure("SpaceScanner cancel in 40,000-file directory") {
+        await measure("SpaceScanner cancel in 40,000-file directory") {
             let progress = ScanProgress()
             var scanner = SpaceScanner()
             scanner.threadCount = 1
@@ -138,7 +138,7 @@ struct FilesystemPerformanceBenchTests {
         var clutter = ClutterWalker(minimumRecordSize: 1)
         clutter.collectEmpties = false
         let files = clutter.walk(root.path).files
-        try await measure("DuplicateFinder 60 APFS clone pairs") {
+        await measure("DuplicateFinder 60 APFS clone pairs") {
             let result = DuplicateFinder(minimumSize: 1).find(in: files)
             #expect(result.groups.count == 60)
         }
@@ -154,7 +154,7 @@ struct FilesystemPerformanceBenchTests {
                      risk: .safe, isDirectory: false, canTrash: true)
         }
         let work = WorkSignals()
-        try await measure("Main-thread classification (\(count) items, no active work)") {
+        await measure("Main-thread classification (\(count) items, no active work)") {
             var recommended = 0
             for item in items {
                 let activity = work.activity(for: item.url.path)
@@ -167,18 +167,18 @@ struct FilesystemPerformanceBenchTests {
             .init(path: "/tmp/hk-active-project-b", reason: "Open"),
             .init(path: "/tmp/hk-active-project-c", reason: "Open"),
         ])
-        try await measure("Main-thread classification (\(count) items, active work)") {
+        await measure("Main-thread classification (\(count) items, active work)") {
             var recommended = 0
             for item in items where active.activity(for: item.url.path) == nil { recommended += 1 }
             #expect(recommended == count)
         }
-        try await measure("Fold selected items (\(count) items)") {
+        await measure("Fold selected items (\(count) items)") {
             #expect(ScanItemFolding.outermost(items).count == count)
         }
         let result = ModuleResult(module: .cleanup,
                                   categories: [CategoryResult(info: CleanupCatalog.userCaches, items: items)],
                                   startedAt: Date(), finishedAt: Date())
-        try await measure("Build result index (\(count) items)") {
+        await measure("Build result index (\(count) items)") {
             #expect(ResultIndex(result).allItems.count == count)
         }
     }

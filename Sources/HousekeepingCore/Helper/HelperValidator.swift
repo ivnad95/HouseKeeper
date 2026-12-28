@@ -73,6 +73,13 @@ public struct HelperValidator: Sendable {
         if let problem = shapeProblem(parent: plan.parent, name: plan.name, root: root, existing: location) {
             return .failure(HelperRefusal(problem))
         }
+        var info = stat()
+        guard lstat(location, &info) == 0 else {
+            return .failure(HelperRefusal("\(plan.name) is no longer there."))
+        }
+        if HelperValidation.isSystemProtected(info.st_flags) {
+            return .failure(HelperRefusal("\(plan.name) is protected by macOS; nothing was moved."))
+        }
         return .success(plan)
     }
 

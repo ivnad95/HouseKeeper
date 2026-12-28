@@ -522,20 +522,6 @@ public final class TrashService: Sendable {
     }
 
     static func removingNested(_ requests: [TrashRequest]) -> [TrashRequest] {
-        var keptPaths = Set<String>()
-        var kept: [TrashRequest] = []
-        // Shortest paths first, so a parent is always seen before its children.
-        for request in requests.sorted(by: { $0.url.path.count < $1.url.path.count }) {
-            let path = PathUtils.normalize(request.url.path)
-            var ancestor = (path as NSString).deletingLastPathComponent
-            var nested = false
-            while ancestor.count > 1 {
-                if keptPaths.contains(ancestor) { nested = true; break }
-                ancestor = (ancestor as NSString).deletingLastPathComponent
-            }
-            if nested || !keptPaths.insert(path).inserted { continue }
-            kept.append(request)
-        }
-        return kept
+        PathUtils.outermost(requests) { $0.url }
     }
 }

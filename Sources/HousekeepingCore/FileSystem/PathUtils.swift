@@ -40,6 +40,7 @@ public enum PathUtils {
     /// Removes `.`/`..`/double slashes and trailing slashes, purely lexically.
     /// (Unlike `standardizingPath`, this never rewrites `/private/var` to `/var`.)
     public static func normalize(_ path: String) -> String {
+        if isNormalisedASCII(path) { return path }
         var parts: [Substring] = []
         for component in path.split(separator: "/", omittingEmptySubsequences: true) {
             switch component {
@@ -49,6 +50,29 @@ public enum PathUtils {
             }
         }
         return "/" + parts.joined(separator: "/")
+    }
+
+    /// Most scanned paths are already normal. Unicode takes the general path because Swift splits on characters.
+    private static func isNormalisedASCII(_ path: String) -> Bool {
+        let bytes = path.utf8
+        guard bytes.first == 0x2F else { return false }
+        if bytes.count == 1 { return true }
+        var length = 0
+        var dots = 0
+        var first = true
+        for byte in bytes {
+            if first { first = false; continue }
+            if byte >= 0x80 { return false }
+            if byte == 0x2F {
+                if length == 0 || (dots == length && length <= 2) { return false }
+                length = 0
+                dots = 0
+            } else {
+                length += 1
+                if byte == 0x2E { dots += 1 }
+            }
+        }
+        return length > 0 && !(dots == length && length <= 2)
     }
 
     public static func join(_ base: String, _ name: String) -> String {
@@ -118,5 +142,60 @@ public enum PathUtils {
         }
         if let device { return UInt64(info.st_dev) == device }
         return true
+    }
+}
+
+extension PathUtils {
+    /// Keeps the first occurrence of each path and drops paths below another kept path.
+    /// Shortest original paths come first, so a parent is normally considered before its children.
+    static func outermost<T>(_ items: [T], url: (T) -> URL) -> [T] {
+        guard !items.isEmpty else { return [] }
+        var entries = items.map { item -> (item: T, length: Int, path: String) in
+            let original = url(item).path
+            return (item, original.count, normalize(original))
+        }
+        entries.sort { $0.length < $1.length }
+
+        var keptPaths = Set<String>()
+        keptPaths.reserveCapacity(entries.count)
+        var kept: [T] = []
+        kept.reserveCapacity(entries.count)
+        // Whether a folder, or one above it, is kept. Sibling items share these folders.
+        var covered: [String: Bool] = [:]
+
+        for entry in entries {
+            let path = entry.path
+            var ancestor = parentPath(path)
+            var nested = false
+            var chain: [String] = []
+            while ancestor.utf8.count > 1 {
+                if let cached = covered[ancestor] {
+                    nested = cached
+                    break
+                }
+                chain.append(ancestor)
+                if keptPaths.contains(ancestor) {
+                    nested = true
+                    break
+                }
+                ancestor = parentPath(ancestor)
+            }
+            for folder in chain { covered[folder] = nested }
+            if nested || !keptPaths.insert(path).inserted { continue }
+            kept.append(entry.item)
+            // An unusual spelling can put a child before its parent. Discard cached answers in that case.
+            if covered[path] != nil {
+                covered.removeAll(keepingCapacity: true)
+            }
+        }
+        return kept
+    }
+
+    /// Parent of a normalised absolute path.
+    private static func parentPath(_ path: String) -> String {
+        let bytes = path.utf8
+        guard let slash = bytes.lastIndex(of: 0x2F) else { return "" }
+        if slash == bytes.startIndex { return "/" }
+        return String(path[..<slash])
     }
 }

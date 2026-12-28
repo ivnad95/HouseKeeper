@@ -32,6 +32,7 @@ public struct WorkSignals: Sendable, Equatable {
     /// chosen in Space Lens). Process workplaces come first, so a live terminal wins over last week's editor.
     /// Siblings don't count: a terminal in `~/Developer/App/web` says nothing about `~/Developer/App/App.xcodeproj`.
     public func activity(for path: String) -> String? {
+        guard !workplaces.isEmpty else { return nil }
         let subject = PathUtils.resolvePartially(PathUtils.normalize(path))
         return workplaces.first {
             PathUtils.isInside(subject, $0.path, caseInsensitive: true)

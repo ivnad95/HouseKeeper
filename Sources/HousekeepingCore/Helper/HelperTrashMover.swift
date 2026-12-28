@@ -41,6 +41,9 @@ enum HelperTrashMover {
         if let expectedIdentity, UInt64(item.st_dev) != expectedIdentity.device || UInt64(item.st_ino) != expectedIdentity.inode {
             return .failure(Failure("\(plan.name) changed since it was checked; nothing was moved."))
         }
+        if HelperValidation.isSystemProtected(item.st_flags) {
+            return .failure(Failure("\(plan.name) is protected by macOS; nothing was moved."))
+        }
         guard parent.device == trash.device else {
             return .failure(Failure("\(plan.name) is on another disk than your \(TrashWording.name), so it can't be moved there."))
         }
@@ -71,6 +74,9 @@ enum HelperTrashMover {
         guard PathUtils.matchesTrashedIdentity(trashedPath: PathUtils.join(trash.path, trashedName), info: item,
                                                device: record.device, inode: record.inode, volumeUUID: record.volumeUUID) else {
             return .failure(Failure("The item in the \(TrashWording.name) isn't the one HouseKeeper moved, so it stays there."))
+        }
+        if HelperValidation.isSystemProtected(item.st_flags) {
+            return .failure(Failure("\(trashedName) is protected by macOS; nothing was put back."))
         }
         let destinationParent = (plan.destination as NSString).deletingLastPathComponent
         guard let parent = Directory.open(destinationParent) else {

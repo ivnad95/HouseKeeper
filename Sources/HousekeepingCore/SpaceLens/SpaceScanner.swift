@@ -47,7 +47,7 @@ public struct SpaceScanner: Sendable {
         let state = WalkState(bucketCount: 0)
         let collector = SpaceCollector()
         state.push([WalkJob(path: real, bucket: 0, counting: true, isRoot: true)], finishing: false)
-        DispatchQueue.concurrentPerform(iterations: min(threadCount, 64)) { _ in
+        DispatchQueue.concurrentPerform(iterations: max(1, min(threadCount, 64))) { _ in
             disableDatalessMaterialization()
             let reader = BulkReader()
             var output = WalkOutput()
@@ -96,7 +96,7 @@ public struct SpaceScanner: Sendable {
         var folderNames: [String] = []
         var folderEntries: [EntryRecord] = []
         var seen = 0
-        let status = reader.forEachEntry(directoryFD: fd) { entry in
+        let status = reader.forEachEntry(directoryFD: fd, shouldStop: { progress.isCancelled }) { entry in
             seen += 1
             if entry.error != 0 {
                 stats.unreadable += 1
@@ -133,7 +133,10 @@ public struct SpaceScanner: Sendable {
             record.fileCount += 1
             kept.offer(size: entry.allocatedSize) { output.store(entry) }
         }
-        if status != 0 {
+        if status == ECANCELED {
+            // Keep what was counted and mark the interrupted folder as incomplete.
+            record.status = SpaceNode.Status.notScanned.rawValue
+        } else if status != 0 {
             // Partly read: keep what was counted, but treat the folder as incomplete.
             record.markUnreadable(status, path: job.path, privacyScope: privacyScope, stats: &stats)
         }
