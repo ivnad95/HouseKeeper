@@ -146,7 +146,8 @@ public final class SettingsStore: @unchecked Sendable {
 
     public init(fileURL: URL) {
         self.fileURL = fileURL
-        let loaded = JSONFile.load(AppSettings.self, from: fileURL)
+        // Keep damaged settings in place so removal checks continue to refuse actions until they are repaired.
+        let loaded = JSONFile.load(AppSettings.self, from: fileURL, preserveCorrupt: true)
         current = loaded.value ?? AppSettings()
         lastError = loaded.error
         readBlocked = loaded.unreadableOriginal

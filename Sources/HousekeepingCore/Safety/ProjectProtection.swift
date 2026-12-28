@@ -38,7 +38,7 @@ enum ProjectProtection {
         for marker in [".housekeeper-keep", "DO_NOT_DELETE", "DO-NOT-DELETE"] {
             if exists(PathUtils.join(folder, marker)) { return true }
         }
-        return false
+        return ProtectionDirectoryCache.shared.read(folder).keepMarker
     }
 
     /// A marker in the item's folder or an enclosing folder protects everything below it.
@@ -73,15 +73,43 @@ enum ProjectProtection {
         return isProjectFolder(parent) || name == "deriveddata"
     }
 
+    /// An artefact or anything inside one, so selecting a descendant cannot bypass Git protection.
+    static func isWithinDeveloperArtefact(_ path: String, roots: Roots) -> Bool {
+        if isDeveloperArtefact(path, roots: roots) { return true }
+        let home = PathUtils.resolvePartially(roots.home.path)
+        let logicalHome = PathUtils.normalize(roots.home.path)
+        let boundary = roots.isOverridden ? PathUtils.resolvePartially(roots.root.path) : "/"
+        let logicalBoundary = roots.isOverridden ? PathUtils.normalize(roots.root.path) : "/"
+        var folder = (PathUtils.normalize(path) as NSString).deletingLastPathComponent
+        while folder.count > 1 {
+            if [home, logicalHome, boundary, logicalBoundary].contains(where: {
+                $0.caseInsensitiveCompare(folder) == .orderedSame
+            }) { break }
+            let name = (folder as NSString).lastPathComponent.lowercased()
+            if dependencyNames.contains(name) || name == "deriveddata" {
+                let parent = (folder as NSString).deletingLastPathComponent
+                if name == "deriveddata" { return true }
+                if parent.caseInsensitiveCompare(home) != .orderedSame,
+                   parent.caseInsensitiveCompare(logicalHome) != .orderedSame,
+                   isProjectFolder(parent) { return true }
+            }
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        return false
+    }
+
     static let projectMarkers = [".git", "package.json", "Cargo.toml", "pubspec.yaml", "Package.swift",
                                  "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
                                  "pyproject.toml", "requirements.txt", "go.mod", "pom.xml", "Podfile",
-                                 "composer.json", "Gemfile", "mix.exs", "CMakeLists.txt", "project.pbxproj"]
+                                 "composer.json", "Gemfile", "mix.exs", "CMakeLists.txt", "project.pbxproj",
+                                 ".idea", "Dockerfile", "compose.yaml", "compose.yml",
+                                 "docker-compose.yml", "docker-compose.yaml"]
 
     static func isProjectFolder(_ folder: String) -> Bool {
-        projectMarkers.contains { marker in
+        if projectMarkers.contains(where: { marker in
             PathUtils.lstatError(PathUtils.join(folder, marker)) == 0
-        }
+        }) { return true }
+        return ProtectionDirectoryCache.shared.read(folder).projectBundle
     }
 
     /// Nearest enclosing project, without leaving the home folder or a fixture.
@@ -186,11 +214,6 @@ final class ProtectedLocationsCache: @unchecked Sendable {
         return state
     }
 
-    private struct Stored: Decodable {
-        var protectedLocations: [String]?
-        var ignoreRules: [IgnoreRule]?
-    }
-
     private func readDisk(roots: Roots) -> State {
         let file = roots.appData.appendingPathComponent("settings.json").path
         var info = stat()
@@ -202,16 +225,8 @@ final class ProtectedLocationsCache: @unchecked Sendable {
             if let entry = entries[file], entry.signature == signature { return entry.state }
             var state = State()
             if let data = DeveloperMetadata.read(file, limit: 8 << 20),
-               let stored = try? JSONDecoder().decode(Stored.self, from: data) {
-                var paths: [String] = []
-                for path in stored.protectedLocations ?? [] where path.hasPrefix("/") {
-                    let normalized = PathUtils.normalize(path)
-                    paths.append(normalized)
-                    let resolved = PathUtils.resolvePartially(normalized)
-                    if resolved != normalized { paths.append(resolved) }
-                }
-                state.paths = paths
-                state.exclusions = stored.ignoreRules ?? []
+               let stored = try? JSONFile.decoder.decode(AppSettings.self, from: data) {
+                state = Self.makeState(paths: stored.protectedLocations, exclusions: stored.ignoreRules)
             } else {
                 state.unreadable = true
             }
