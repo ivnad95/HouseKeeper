@@ -102,8 +102,8 @@ public struct CleanupScanner: Sendable {
         let results = await withTaskGroup(of: CategoryResult.self) { group in
             let timings = timings ?? CleanupTimings()
             // Each category starts its own file-system workers. Bound the categories so those workers don't
-            // multiply across the whole catalogue.
-            let limit = max(2, min(8, ProcessInfo.processInfo.activeProcessorCount))
+            // multiply across the whole catalogue, while allowing some overlap for categories waiting on disk.
+            let limit = max(2, min(12, ProcessInfo.processInfo.activeProcessorCount * 2))
             var next = 0
             func startNext() {
                 guard next < sources.count else { return }
