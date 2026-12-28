@@ -84,7 +84,7 @@ struct CleanupDeveloperTests {
         #expect(archive.detail?.hasPrefix("Archived ") == true)
         let simulator = try Self.category(result, CleanupCatalog.simulatorCaches)
         #expect(Set(simulator.items.map(\.title)) == ["Simulator · dyld · iOS-18-0.22A3362", "Previews · Simulator Devices"])
-        #expect(simulator.items.allSatisfy { $0.risk == .safe && $0.selected })
+        #expect(simulator.items.allSatisfy { $0.risk == .safe && !$0.selected && $0.cleaningTier == .advanced })
     }
 
     @Test func packageCachesAreListedNotTickedAndNotCountedTwice() async throws {

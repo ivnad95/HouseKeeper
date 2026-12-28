@@ -93,7 +93,7 @@ public enum CleanupCatalog {
         actionable: true)
     public static let deviceSupport = CategoryInfo(
         id: "deviceSupport", group: developer, title: "Device Support Files", symbol: "cable.connector",
-        explanation: "Debug symbols Xcode copied from each iPhone, iPad, Watch or TV system version you've run apps on. Xcode copies them again when a device with that version connects. Versions not used for a while (90 days unless you change it in Settings › Scanning) are ticked.",
+        explanation: "Debug symbols Xcode copied from each iPhone, iPad, Watch or TV system version you've run apps on. Xcode copies them again when a device with that version connects. Choose the versions you no longer need; nothing here is preselected.",
         actionable: true)
     public static let simulatorCaches = CategoryInfo(
         id: "simulatorCaches", group: developer, title: "Simulator & Preview Caches", symbol: "ipad.and.iphone",
@@ -115,7 +115,7 @@ public enum CleanupCatalog {
     // M21
     public static let projectDependencies = CategoryInfo(
         id: "projectDependencies", group: developer, title: "Old Project Dependencies", symbol: "shippingbox",
-        explanation: "Packages your projects installed (node_modules, Python environments, Rust builds). The project's lockfile installs them again exactly when you next work on it. Only projects that have one, and that nothing changed in for a while (60 days unless you change it in Settings › Scanning), are ticked; your own files in the project are never listed.",
+        explanation: "Packages your projects installed (node_modules, Python environments, Rust builds). The project's lockfile installs them again exactly when you next work on it. Nothing here is preselected. Choose the projects whose dependencies you want to install again later; your own files in the project are never listed.",
         actionable: true)
     public static let toolLeftovers = CategoryInfo(
         id: "toolLeftovers", group: developer, title: "Developer Tool Leftovers", symbol: "wrench.and.screwdriver",

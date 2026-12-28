@@ -13,10 +13,7 @@ struct ItemRow: View {
     @State private var expanded = false
 #endif
 
-    private var tier: CleaningTier {
-        let category = flow.result?.categories.first { $0.id == item.category }
-        return CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
-    }
+    private var tier: CleaningTier { flow.cleaningTier(of: item) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -34,6 +31,7 @@ struct ItemRow: View {
             } trailing: {
                 if !narrow {
                     ClassificationChip(tier: tier, compact: true)
+                        .help(CleaningTierClassifier.explanation(for: item, tier: tier))
                     Text(Format.date(item.lastUsed))
                         .font(TypeScale.caption)
                         .foregroundStyle(Palette.tertiary)

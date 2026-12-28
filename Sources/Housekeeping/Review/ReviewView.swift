@@ -87,17 +87,7 @@ struct ReviewView: View {
         .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
-    private var tierLegend: some View {
-        ChipFlowLayout(spacing: Metrics.compact) {
-            ForEach(CleaningTier.allCases) { tier in
-                ClassificationChip(tier: tier, compact: true)
-            }
-        }
-        .padding(.vertical, Metrics.inset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Classification legend")
-    }
+    private var tierLegend: some View { CleaningTierLegend() }
 
     private var bottomBar: some View {
         let count = flow.selection.count

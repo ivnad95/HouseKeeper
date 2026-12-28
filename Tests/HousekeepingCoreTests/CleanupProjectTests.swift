@@ -65,7 +65,7 @@ struct CleanupProjectTests {
         let found = try Self.items(await CleanupDeveloperTests.scan(fx), CleanupCatalog.projectDependencies)
         func item(_ path: String) -> ScanItem? { found[fx.resolve(path).path] }
         let old = try #require(item("~/Developer/old-app/node_modules"))
-        #expect(old.risk == .safe && old.selected && old.title == "old-app · Node packages")
+        #expect(old.risk == .safe && !old.selected && old.cleaningTier == .advanced && old.title == "old-app · Node packages")
         #expect(old.allocatedSize >= 25_000) // nested packages counted inside, not listed on their own
         let active = try #require(item("~/Developer/active-app/node_modules"))
         #expect(active.risk == .review && !active.selected)
@@ -154,7 +154,7 @@ extension CleanupProjectTests {
             let label = "\(kind.folder) (\(kind.title))"
             let item = try #require(found[fx.resolve("~/Developer/kind-\(index)/\(kind.folder)").path], "\(label)")
             #expect(item.title == "kind-\(index) · \(kind.title)", "\(label)")
-            #expect(item.risk == kind.risk && item.selected == (kind.risk == .safe), "\(label)")
+            #expect(item.risk == kind.risk && !item.selected && item.cleaningTier == .advanced, "\(label)")
         }
         #expect(found.count == kinds.count)
     }

@@ -184,7 +184,16 @@ private struct CleanConfirmView: View {
                     Text("Move \(Format.items(plan.count)) (\(Format.bytes(plan.bytes))) to the \(TrashWording.name)?")
                         .font(TypeScale.bodyStrong)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Only what Cleanup marks safe, like caches and logs. It goes to the \(TrashWording.name), and Undo is available here and in History.")
+                    Text("Only recommended items, like caches and logs. It goes to the \(TrashWording.name), and Undo is available here and in History.")
+                        .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    let estimate = CleanupEstimate(items: plan.items)
+                    if estimate.sharedBytes > 0 {
+                        Text("Up to \(Format.bytes(estimate.sharedBytes)) is shared with other files.")
+                            .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(ResultWording.estimateDetail(estimated: estimate.estimatedReclaimBytes, format: Format.bytes))
                         .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -245,6 +254,23 @@ private struct CleanDoneView: View {
                         .font(TypeScale.subtitle.weight(.semibold))
                     Text(Format.items(receipt.moved))
                         .font(TypeScale.caption).foregroundStyle(CompanionInk.muted)
+                    if let details = receipt.details {
+                        if receipt.moved > 0 {
+                            Text("Freed by this move: \(Format.bytes(details.reclaimedBytes)). Estimated after emptying the \(TrashWording.name): \(Format.bytes(details.estimatedReclaimBytes)).")
+                                .font(TypeScale.caption).foregroundStyle(CompanionInk.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if details.sharedBytes > 0 {
+                                Text("Up to \(Format.bytes(details.sharedBytes)) may remain shared with other files.")
+                                    .font(TypeScale.caption).foregroundStyle(CompanionInk.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        if details.notMovedCount > 0 {
+                            Text("\(Format.items(details.notMovedCount)) (\(Format.bytes(details.notMovedBytes))) remained in place.")
+                                .font(TypeScale.caption).foregroundStyle(CompanionInk.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if receipt.moved > 0 { TrashFreeNote(ink: CompanionInk.muted, font: TypeScale.caption) }
                 }
                 Spacer(minLength: 0)
