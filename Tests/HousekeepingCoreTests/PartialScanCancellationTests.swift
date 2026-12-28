@@ -190,9 +190,7 @@ extension PartialScanCancellationTests {
         }
         // The category still measuring when Stop arrived must not report unmeasured files.
         let interrupted = try #require(cancelled.categories.first { $0.id == CleanupCatalog.brokenPreferences.id })
-        withKnownIssue("A cancelled Cleanup scan still returns single files from an interrupted category") {
-            #expect(interrupted.items.isEmpty)
-        }
+        #expect(interrupted.items.isEmpty)
 
         let merged = partial.filling(from: cancelled)
         #expect(merged.wasCancelled)
@@ -216,9 +214,7 @@ extension PartialScanCancellationTests {
         let result = await f.scanner().scan(progress: progress, partialAfter: .zero)
         #expect(result.wasCancelled)
         #expect(!result.allItems.contains { $0.isDirectory })
-        withKnownIssue("A cancelled Cleanup scan still returns single files, such as broken preferences, as selected items") {
-            #expect(result.allItems.isEmpty)
-        }
+        #expect(result.allItems.isEmpty)
         #expect(!result.isPartial)
         #expect(Set(result.categories.map(\.id)) == Set(CleanupCatalog.all.map(\.id)))
         #expect(progress.partial == nil)
@@ -229,12 +225,34 @@ extension PartialScanCancellationTests {
         let f = try SafetyFixture()
         try populate(f)
         let progress = ScanProgress()
-        let result = await f.scanner(only: Self.categories).scan(
-            progress: progress, partialAfter: .milliseconds(100))
+        let result = await f.scanner(only: Self.categories).scan(progress: progress)
         #expect(!result.wasCancelled && !result.isPartial)
         #expect(result.allItems.count == 3)
-        try await Task.sleep(for: .milliseconds(200))
         #expect(progress.partial == nil)
+
+        // Deliver every category before the deadline, regardless of how long the scan took.
+        let collector = PartialResults(started: result.startedAt, progress: progress, expected: Self.categories)
+        for category in result.categories {
+            collector.add(category)
+            #expect(progress.partial == nil)
+        }
+        collector.deadlinePassed()
+        #expect(progress.partial == nil)
+
+        // If the deadline arrives before the last category, the unfinished category is published.
+        let slowProgress = ScanProgress()
+        let slow = PartialResults(started: result.startedAt, progress: slowProgress, expected: Self.categories)
+        for category in result.categories.dropLast() { slow.add(category) }
+        #expect(slowProgress.partial == nil)
+        slow.deadlinePassed()
+        let partial = try #require(slowProgress.partial)
+        #expect(partial.result.categories.map(\.id) == Self.categories.map(\.id))
+        #expect(partial.result.categories.last?.isMeasuring == true)
+
+        slow.add(try #require(result.categories.last))
+        slow.deadlinePassed()
+        #expect(slowProgress.partial?.version == partial.version)
+        #expect(slowProgress.partial?.result.categories.map(\.items) == partial.result.categories.map(\.items))
     }
 
     @Test func fillingPartialResultsDoesNotRestoreItemsAlreadyRemoved() async throws {

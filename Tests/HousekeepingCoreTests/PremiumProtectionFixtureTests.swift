@@ -126,6 +126,8 @@ extension PremiumProtectionFixtureTests {
         for path in privatePaths {
             protectedFiles.append(try fx.file(path, bytes: 9_000))
         }
+        // Damaged settings block every removal; use valid settings to exercise the other protections.
+        try JSONFile.save(AppSettings(), to: fx.roots.appData.appendingPathComponent("settings.json"))
         protectedFiles.append(try fx.file("/Users/Deleted Users/olduser/data.bin", bytes: 9_000))
         try fx.file("~/Library/Caches/photo-holder/Archive.photoslibrary/database", bytes: 9_000)
         protectedFiles.append(fx.resolve("~/Library/Caches/photo-holder/Archive.photoslibrary/database"))
@@ -164,18 +166,19 @@ extension PremiumProtectionFixtureTests {
             let item = try #require(result.allItems.first { $0.url.path == f.fx.resolve(path).path }, "\(path)")
             #expect(!item.selected, "\(path)")
             #expect(item.risk == .review, "\(path)")
-            #expect(CleaningTierClassifier.tier(for: item, work: data.work) != .recommended, "\(path)")
+            let expected: CleaningTier = path.hasSuffix("/node_modules") ? .advanced : .reviewRequired
+            #expect(!item.isPreselected, "\(path)")
+            #expect(CleaningTierClassifier.tier(for: item, work: data.work) == expected, "\(path)")
         }
         #expect(!result.allItems.contains { PathUtils.isInside($0.url.path, f.fx.resolve("~/Developer/excluded").path) })
 
         let selected = result.allItems.filter(\.selected)
-        // Scans skip the descendant check for Photos libraries; the move itself performs it.
         let photoHolder = f.fx.resolve("~/Library/Caches/photo-holder").path
-        #expect(selected.allSatisfy { $0.url.path == photoHolder },
-                "Unexpected default selection: \(selected.map(\.url.path))")
-        withKnownIssue("Cleanup preselects a cache folder that contains a Photos library") {
-            #expect(!selected.contains { $0.url.path == photoHolder })
-        }
+        #expect(selected.isEmpty, "Unexpected default selection: \(selected.map(\.url.path))")
+        #expect(result.preselectedIDs.isEmpty)
+        let photos = try #require(result.allItems.first { $0.url.path == photoHolder })
+        #expect(!photos.canTrash)
+        #expect(photos.cleaningTier == .protected)
         let outcome = f.service.moveToTrash(selected.map { SafetyFixture.request($0) }, module: .cleanup)
         #expect(outcome.moved.isEmpty)
         #expect(outcome.failures.count == selected.count)
@@ -230,15 +233,19 @@ extension PremiumProtectionFixtureTests {
 
         let ignore = [IgnoreRule(module: .cleanup, target: .pathPrefix(f.fx.resolve("~/Developer/excluded").path))]
         let result = await f.scanner(ignore: ignore, options: CleanupOptions(work: data.work)).scan()
-        let selected = ScanItemFolding.outermost(result.allItems.filter(\.selected))
-        let expected: Set<String> = [
-            f.fx.resolve("\(idle)/node_modules").path,
-            f.fx.resolve("~/Library/Caches/com.example.disposable").path,
-        ]
-        // The folder containing a Photos library is included to confirm the mixed batch refuses it.
-        let photoHolder = f.fx.resolve("~/Library/Caches/photo-holder").path
-        try #require(Set(selected.map(\.url.path)) == expected.union([photoHolder]),
+        let selected = ScanItemFolding.outermost(result.allItems.filter { $0.selected || $0.isPreselected })
+        let idleDependencies = f.fx.resolve("\(idle)/node_modules").path
+        let disposable = f.fx.resolve("~/Library/Caches/com.example.disposable").path
+        let expected: Set<String> = [idleDependencies, disposable]
+        try #require(Set(selected.map(\.url.path)) == [disposable],
                      "Selected: \(selected.map(\.url.path))")
+        let manual = try #require(result.allItems.first { $0.url.path == idleDependencies })
+        #expect(manual.canTrash && !manual.selected)
+        #expect(manual.cleaningTier == .advanced)
+
+        // The user explicitly chooses the idle dependencies. Include the Photos holder to confirm the batch refuses it.
+        let photoHolder = f.fx.resolve("~/Library/Caches/photo-holder").path
+        let photos = try #require(result.allItems.first { $0.url.path == photoHolder })
 
         let before = try f.snapshot()
         var protectedBefore: [String: String] = [:]
@@ -246,7 +253,8 @@ extension PremiumProtectionFixtureTests {
             protectedBefore.merge(try f.snapshot(under: root)) { first, _ in first }
         }
 
-        let outcome = f.service.moveToTrash(selected.map { SafetyFixture.request($0) }, module: .cleanup)
+        let batch = selected + [manual, photos]
+        let outcome = f.service.moveToTrash(batch.map { SafetyFixture.request($0) }, module: .cleanup)
         #expect(outcome.failures.map(\.path) == [photoHolder])
         #expect(Set(outcome.moved.map(\.original)) == expected)
         for entry in outcome.moved {
@@ -288,7 +296,13 @@ extension PremiumProtectionFixtureTests {
         try f.fx.file("~/Library/Caches/com.example.disposable/cache.bin", bytes: 12_000)
 
         let initial = await f.scanner().scan()
-        let selected = initial.allItems.filter(\.selected)
+        let dependency = try #require(initial.allItems.first {
+            $0.url.path == f.fx.resolve("\(project)/node_modules").path
+        })
+        #expect(!dependency.selected && !dependency.isPreselected)
+        #expect(dependency.cleaningTier == .advanced)
+        // The user manually selects the project's dependencies before opening the project.
+        let selected = initial.allItems.filter { $0.selected || $0.id == dependency.id }
         let projectItems = selected.filter {
             $0.url.path == f.fx.resolve("\(project)/node_modules").path || $0.url.path == f.fx.resolve(derived).path
         }

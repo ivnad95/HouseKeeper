@@ -69,11 +69,23 @@ extension ClassificationTierTests {
 
         let subject = item(category: category, risk: risk, path: path)
         #expect(CleaningTierClassifier.tier(for: subject, categoryActionable: false) == .protected)
-        #expect(CleaningTierClassifier.tier(for: subject, activity: "Open in Xcode") == .reviewRequired)
+        let activeTier: CleaningTier = CleaningTierCatalog.isAdvanced(category) ? .advanced : .reviewRequired
+        #expect(CleaningTierClassifier.tier(for: subject, activity: "Open in Xcode") == activeTier)
+
+        var active = subject
+        active.scanActivity = "Open in Xcode"
+        #expect(!active.isPreselected)
+        #expect(CleaningTierClassifier.tier(for: active) == activeTier)
+
+        var annotated = subject
+        annotated.activityReason = "Open in Cursor"
+        #expect(!annotated.isPreselected)
+        #expect(CleaningTierClassifier.tier(for: annotated) == activeTier)
 
         var openOwner = subject
         openOwner.quitOwnerFirst = true
-        #expect(CleaningTierClassifier.tier(for: openOwner) == .reviewRequired)
+        #expect(CleaningTierClassifier.tier(for: openOwner) == activeTier)
+        #expect(!openOwner.isPreselected)
 
         let tier = CleaningTierClassifier.tier(for: subject, categoryActionable: info.actionable)
         if !info.actionable {
@@ -143,7 +155,14 @@ extension ClassificationTierTests {
                       path: project.appendingPathComponent("node_modules").path)
     let outside = item(category: CleanupCatalog.projectDependencies.id,
                        path: sibling.appendingPathComponent("node_modules").path)
-    #expect(CleaningTierClassifier.tier(for: inside, work: work) == .reviewRequired)
+    let insideCache = item(path: project.appendingPathComponent(".next/cache").path)
+    let outsideCache = item(path: sibling.appendingPathComponent(".next/cache").path)
+    #expect(CleaningTierClassifier.tier(for: insideCache, work: work) == .reviewRequired)
+    #expect(CleaningTierClassifier.tier(for: outsideCache, work: work) == .recommended)
+
+    #expect(CleaningTierClassifier.tier(for: inside, work: work) == .advanced)
+    #expect(!inside.isPreselected)
+    #expect(WorkInProgress.heldBack([inside], signals: work).count == 1)
     #expect(CleaningTierClassifier.tier(for: outside, work: work) == .advanced)
     #expect(CleaningTierClassifier.tier(for: inside, work: work, categoryActionable: false) == .protected)
   }
@@ -174,9 +193,7 @@ extension ClassificationTierTests {
     let combined = SmartCareCombiner.combine([.cleanup: part], startedAt: Date(), finishedAt: Date()).result
     let copy = try #require(combined.allItems.first)
     #expect(CleaningTierClassifier.tier(for: model) == .advanced)
-    withKnownIssue("Smart Care prefixes category IDs, which CleaningTierClassifier does not recognise") {
-      #expect(CleaningTierClassifier.tier(for: copy) == .advanced)
-    }
+    #expect(CleaningTierClassifier.tier(for: copy) == .advanced)
   }
 
   @Test func activeProjectMakesItsXcodeBuildDataRequireReview() async throws {
@@ -206,9 +223,7 @@ extension ClassificationTierTests {
                                allocatedSize: found.allocatedSize, logicalSize: found.logicalSize,
                                category: found.category, risk: .safe, isDirectory: true, canTrash: true)
     safeEarlier.project = project.path
-    withKnownIssue("CleaningTierClassifier checks the build-data path instead of the project it belongs to") {
-      #expect(CleaningTierClassifier.tier(for: safeEarlier, work: work) == .reviewRequired)
-    }
+    #expect(CleaningTierClassifier.tier(for: safeEarlier, work: work) == .reviewRequired)
   }
 
   private func scan(_ fx: Fixture, _ options: CleanupOptions = CleanupOptions()) async -> ModuleResult {

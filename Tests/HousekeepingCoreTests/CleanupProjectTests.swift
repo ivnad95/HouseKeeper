@@ -154,7 +154,7 @@ extension CleanupProjectTests {
             let label = "\(kind.folder) (\(kind.title))"
             let item = try #require(found[fx.resolve("~/Developer/kind-\(index)/\(kind.folder)").path], "\(label)")
             #expect(item.title == "kind-\(index) · \(kind.title)", "\(label)")
-            #expect(item.risk == kind.risk && !item.selected && item.cleaningTier == .advanced, "\(label)")
+            #expect(item.risk == .review && !item.selected && item.canTrash && item.cleaningTier == .advanced, "\(label)")
         }
         #expect(found.count == kinds.count)
     }
