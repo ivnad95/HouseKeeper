@@ -278,10 +278,23 @@ extension CleanupContext {
 
     /// Measures candidates in one parallel walk; applies the ignore list, the path guard, age rules and open owners.
     func measure(_ candidates: [Candidate], info: CategoryInfo, dropEmpty: Bool) -> CategoryResult {
-        let kept = candidates.filter { !isIgnored($0.url, owner: $0.traits.ownerBundleID) }
+        let kept = candidates.filter { candidate in
+            if isIgnored(candidate.url, owner: candidate.traits.ownerBundleID) { return false }
+            if let project = candidate.traits.project {
+                let folder = WorkInProgress.xcodeProjectFolder(project)
+                if isIgnored(URL(fileURLWithPath: folder), owner: candidate.traits.ownerBundleID) { return false }
+            }
+            // An exclusion inside a folder also excludes the folder that would take it along.
+            return !ignore.contains { rule in
+                guard rule.module == .cleanup, case .pathPrefix(let path) = rule.target else { return false }
+                return PathUtils.isStrictlyInside(PathUtils.normalize(path), PathUtils.normalize(candidate.url.path),
+                                                  caseInsensitive: true)
+            }
+        }
         var walker = FileWalker(progress: progress)
         walker.threadCount = max(2, ProcessInfo.processInfo.activeProcessorCount / 2)
         walker.measuresSharing = true
+        walker.detectsProjectProtection = true
         let totals = walker.measure(kept.map(\.url))
         let closeOwnerFirst = CleanupCatalog.closeOwnerFirst.contains(info.id)
         var items: [ScanItem] = []
@@ -291,7 +304,11 @@ extension CleanupContext {
             if total.rootError != 0 { continue }
             if dropEmpty && total.allocated == 0 { continue }
             let traits = candidate.traits
-            let canTrash = info.actionable && traits.canTrash
+            var protection = ProjectProtection.directReason(for: candidate.url.path, roots: roots, project: traits.project)
+            if protection == nil && total.keepMarker { protection = ProjectProtection.keepReason }
+            let developer = info.id == CleanupCatalog.projectDependencies.id || info.id == CleanupCatalog.xcodeBuildData.id
+            if protection == nil && developer && total.nestedGit { protection = ProjectProtection.gitReason }
+            let canTrash = protection == nil && info.actionable && traits.canTrash
                 && pathGuard.allows(candidate.url, within: candidate.allowedRoot)
             // The newest file inside is the truest "last change"; the folder's own date only moves when an entry is
             // added or removed right inside it, so it's the fallback. An app's own date (Xcode's) counts too.
@@ -309,10 +326,20 @@ extension CleanupContext {
                 detail = OpenOwners.note(traits.ownerName)
             }
             // M24: nothing of a project being worked on right now is ticked (see `WorkInProgress`).
-            if canTrash, let activity = options.work.activity(for: traits.project ?? candidate.url.path) {
+            var activity: String?
+            if !options.work.isEmpty {
+                activity = traits.project.flatMap { options.work.activity(for: WorkInProgress.xcodeProjectFolder($0)) }
+                    ?? options.work.activity(for: candidate.url.path)
+            }
+            if canTrash, let activity {
                 risk = .review
                 detail = WorkInProgress.note(activity)
             }
+            if let protection {
+                risk = .review
+                detail = "Protected: \(protection)"
+            }
+            if info.id == CleanupCatalog.projectDependencies.id { risk = .review }
             var item = ScanItem(
                 url: candidate.url, allowedRoot: candidate.allowedRoot, title: traits.title,
                 detail: detail, allocatedSize: total.allocated, logicalSize: total.logical,
@@ -322,6 +349,7 @@ extension CleanupContext {
             item.sharedSize = total.shared
             item.quitOwnerFirst = closeOwnerFirst && traits.ownerBundleID != nil
             item.project = traits.project
+            item.activityReason = activity
             items.append(item)
         }
         return CategoryResult(info: info, items: items.sorted { $0.allocatedSize > $1.allocatedSize },

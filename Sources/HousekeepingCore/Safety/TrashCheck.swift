@@ -71,6 +71,7 @@ extension TrashService {
             }
             return .guarded(error.description)
         }
+        if let block = exclusionBlock(for: url, module: module) { return block }
         if let block = Self.flagBlock(location.path, unlockingLocked: unlockingLocked, checkDescendants: checkDescendants) {
             return block
         }

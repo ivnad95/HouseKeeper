@@ -35,27 +35,34 @@ struct CleanupSettingsTests {
         #expect(try await Self.item(fx, path, in: CleanupCatalog.deviceSupport, settings: settings)?.risk == .safe)
     }
 
-    @Test func dependencyDaysTickYoungerProjects() async throws {
+    @Test func dependencyDaysDescribeActivityWithoutPreselecting() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         try CleanupProjectTests.node(fx, "~/Developer/app")
         try CleanupProjectTests.ageTree(fx, "~/Developer/app", days: 20)
         var settings = CleanupSettings()
         settings.dependencyDays = 14
         let path = "~/Developer/app/node_modules"
-        #expect(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies)?.risk == .review)
-        #expect(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies, settings: settings)?.risk == .safe)
+        let recent = try #require(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies))
+        let older = try #require(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies, settings: settings))
+        #expect(recent.detail == CleanupText.age(idle: 0, threshold: CleanupSettings().dependencyStale))
+        #expect(older.detail?.hasPrefix("Unchanged for") == true)
+        #expect(recent.risk == .review && !recent.selected && older.risk == .review && !older.selected)
     }
 
-    @Test func dependenciesListedButNeverTickedWhenTickingIsOff() async throws {
+    @Test func legacyDependencySettingsCannotPreselectDependencies() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         try CleanupProjectTests.node(fx, "~/Developer/app")
         try CleanupProjectTests.ageTree(fx, "~/Developer/app", days: 400)
-        var settings = CleanupSettings()
-        settings.tickDependencies = false
         let path = "~/Developer/app/node_modules"
-        #expect(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies)?.risk == .safe)
-        let listed = try #require(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies, settings: settings))
-        #expect(listed.risk == .review && !listed.selected && listed.canTrash)
+        for legacy in [true, false] {
+            let data = Data(#"{"cleanup":{"tickDependencies":\#(legacy)}}"#.utf8)
+            let decoded = try JSONFile.decoder.decode(AppSettings.self, from: data).cleanup
+            #expect(!decoded.tickDependencies)
+            var settings = decoded
+            settings.tickDependencies = legacy
+            let listed = try #require(try await Self.item(fx, path, in: CleanupCatalog.projectDependencies, settings: settings))
+            #expect(listed.risk == .review && !listed.selected && listed.canTrash)
+        }
     }
 
     @Test func projectFoldersReplaceTheHomeFolder() async throws {
@@ -67,7 +74,7 @@ struct CleanupSettingsTests {
         let info = CleanupCatalog.projectDependencies
         // Default: the home folder; /Work isn't searched.
         #expect(try await Self.item(fx, "/Work/a/b/deep-app/node_modules", in: info) == nil)
-        #expect(try await Self.item(fx, "~/Developer/home-app/node_modules", in: info)?.risk == .safe)
+        #expect(try await Self.item(fx, "~/Developer/home-app/node_modules", in: info)?.risk == .review)
         // Chosen folders (nested on purpose: still listed once), three levels down; the home folder is no longer searched,
         // and a chosen folder in Documents is read only with Full Disk Access.
         var settings = CleanupSettings()
@@ -77,7 +84,7 @@ struct CleanupSettingsTests {
             info)
         #expect(Set(found.keys) == [fx.resolve("/Work/a/b/deep-app/node_modules").path])
         #expect(try await Self.item(fx, "~/Documents/doc-app/node_modules", in: info, settings: settings,
-                                    fullDiskAccess: true)?.risk == .safe)
+                                    fullDiskAccess: true)?.risk == .review)
     }
 
     @Test func oldSettingsFilesDecodeToTodaysCleanupRules() throws {
@@ -85,10 +92,10 @@ struct CleanupSettingsTests {
         let cleanup = try JSONFile.decoder.decode(AppSettings.self, from: before).cleanup
         #expect(cleanup == CleanupSettings())
         #expect(cleanup.buildDataDays == 30 && cleanup.deviceSupportDays == 90 && cleanup.dependencyDays == 60)
-        #expect(cleanup.tickDependencies && cleanup.projectFolders.isEmpty)
+        #expect(!cleanup.tickDependencies && cleanup.projectFolders.isEmpty)
         let partial = Data(#"{"cleanup":{"buildDataDays":10}}"#.utf8)
         let some = try JSONFile.decoder.decode(AppSettings.self, from: partial).cleanup
-        #expect(some.buildDataDays == 10 && some.dependencyDays == 60 && some.tickDependencies)
+        #expect(some.buildDataDays == 10 && some.dependencyDays == 60 && !some.tickDependencies)
         // A hand-edited file is held to 1...365 days.
         #expect(CleanupSettings.seconds(0) == 86_400 && CleanupSettings.seconds(5_000) == 365 * 86_400)
     }

@@ -94,7 +94,11 @@ public struct ProjectReviewIndex: Sendable {
 
     private static func normalizedSelection(_ item: ScanItem, work: WorkSignals) -> ScanItem {
         var copy = item
-        if let activity = work.activity(for: item.project ?? item.url.path), copy.canTrash {
+        if item.category == CleanupCatalog.projectDependencies.id {
+            copy.risk = .review
+            copy.selected = false
+        }
+        if let activity = work.activity(for: item), copy.canTrash {
             copy.risk = .review
             copy.selected = false
             if copy.detail == nil { copy.detail = WorkInProgress.note(activity) }

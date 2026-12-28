@@ -82,6 +82,8 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public var project: String?
     /// WP4: short explanation of how the dependency or build artifact is recreated after removal.
     public var rebuildHint: String? = nil
+    /// Why the project or item was considered active when scanned.
+    public var activityReason: String? = nil
 
     public init(
         url: URL, allowedRoot: URL, title: String? = nil, detail: String? = nil,

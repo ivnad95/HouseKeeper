@@ -19,7 +19,10 @@ public struct QuickCleanPlan: Sendable, Equatable {
     /// When the scan behind the plan started: its sizes are reused for the move only while fresh.
     public let measuredAt: Date
 
-    public static func isEligible(_ item: ScanItem) -> Bool { item.risk == .safe && item.selected && item.canTrash }
+    public static func isEligible(_ item: ScanItem) -> Bool {
+        item.category != CleanupCatalog.projectDependencies.id && item.category != "cleanup.projectDependencies"
+            && item.risk == .safe && item.selected && item.canTrash
+    }
 
     public init(result: ModuleResult) {
         var seen = Set<String>()
