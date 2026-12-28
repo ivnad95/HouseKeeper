@@ -186,8 +186,20 @@ extension ModuleStyle {
         case .cleanup:
             [("archivebox", "Caches & logs"), ("globe", "App caches"), ("hammer", "Developer junk"),
              ("cpu", "AI models"), ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)")]
-        default:
-            of(module).features
+        case .smartCare:
+            [("checklist", "Modules you enable"), ("checkmark.seal", "Recommended only")]
+        case .myClutter:
+            [("doc.on.doc", "Duplicates"), ("photo.on.rectangle.angled", "Similar photos"),
+             ("doc.badge.clock", "Large & old files")]
+        case .spaceLens:
+            [("map", "Folder map"), ("lock", "Protected areas"), ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)")]
+        case .applications:
+            [("trash.square", "Complete uninstall"), ("arrow.down.app", "Updates"), ("puzzlepiece.extension", "Leftovers")]
+        case .performance:
+            [("wrench.and.screwdriver", "Maintenance"), ("power", "Login items"),
+             ("exclamationmark.shield", "Unsigned items flagged")]
+        case .protection:
+            [("safari", "Browser traces"), ("wifi", "Saved networks"), ("lock.shield", "Permissions")]
         }
     }
 }

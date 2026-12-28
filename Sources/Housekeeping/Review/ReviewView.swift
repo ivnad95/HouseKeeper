@@ -44,6 +44,8 @@ struct ReviewView: View {
                 }
             }
             .padding(.horizontal, Metrics.inner)
+            tierLegend
+                .padding(.horizontal, Metrics.inner)
             bottomBar
                 .padding(.horizontal, Metrics.inner)
                 .padding(.vertical, Metrics.inner)
@@ -70,7 +72,7 @@ struct ReviewView: View {
             .accessibilityLabel("Sort")
             .accessibilityValue(flow.sort.rawValue)
             Menu {
-                Button("Recommended") { flow.selectRecommended() }
+                Button("Recommended only") { flow.selectRecommended() }
                 Button("All") { flow.selectAll() }
                 Button("None") { flow.selectNone() }
             } label: {
@@ -83,6 +85,23 @@ struct ReviewView: View {
             .accessibilityLabel("Select items")
         }
         .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
+    }
+
+    private var tierLegend: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Metrics.compact) {
+                ForEach(CleaningTier.allCases) { tier in
+                    HStack(spacing: Metrics.tight) {
+                        ClassificationChip(tier: tier, compact: true)
+                        Text(tier.explanation)
+                            .font(TypeScale.fine)
+                            .foregroundStyle(Palette.tertiary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private var bottomBar: some View {

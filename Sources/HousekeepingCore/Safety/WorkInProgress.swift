@@ -101,6 +101,9 @@ public enum WorkInProgress {
     static let editorProcesses: [(prefix: String, app: String)] = [
         ("cursor", "Cursor"), ("code helper", "VS Code"), ("code -", "VS Code"), ("windsurf", "Windsurf"),
         ("xcode", "Xcode"), ("zed", "Zed"), ("sublime", "Sublime Text"), ("nova", "Nova"), ("nvim", "Neovim"),
+        ("idea", "JetBrains"), ("pycharm", "PyCharm"), ("webstorm", "WebStorm"), ("goland", "GoLand"),
+        ("rustrover", "RustRover"), ("android studio", "Android Studio"), ("studio ", "Android Studio"),
+        ("docker", "Docker"), ("podman", "Podman"),
         ("vim", "Vim"), ("emacs", "Emacs"), ("claude", "Claude Code"), ("codex", "Codex"), ("aider", "Aider"),
     ]
 
@@ -118,6 +121,7 @@ public enum WorkInProgress {
     public static func editorWorkplaces(roots: Roots, now: Date) -> [WorkSignals.Workplace] {
         let areas = ProjectAreas(roots: roots)
         var found: [(place: WorkSignals.Workplace, used: Date)] = []
+        found.append(contentsOf: jetBrainsWorkplaces(roots: roots, now: now, areas: areas).map { ($0.place, $0.used) })
         for (folder, app) in codeFamily {
             let storage = roots.home("Library/Application Support/\(folder)/User/workspaceStorage")
             guard case .success(let entries) = DirectoryListing.list(storage) else { continue }
@@ -146,8 +150,55 @@ public enum WorkInProgress {
 
     static let codeFamily: [(folder: String, app: String)] = [
         ("Code", "VS Code"), ("Code - Insiders", "VS Code"), ("Cursor", "Cursor"), ("Windsurf", "Windsurf"),
-        ("VSCodium", "VSCodium"),
+        ("VSCodium", "VSCodium"), ("Zed", "Zed"),
     ]
+
+    /// JetBrains and Android Studio keep recent project paths under Application Support.
+    static func jetBrainsWorkplaces(roots: Roots, now: Date, areas: ProjectAreas) -> [(place: WorkSignals.Workplace, used: Date)] {
+        let support = roots.home("Library/Application Support")
+        guard case .success(let entries) = DirectoryListing.list(support) else { return [] }
+        var found: [(place: WorkSignals.Workplace, used: Date)] = []
+        for entry in entries where entry.isDirectory && !entry.isSymlink {
+            let name = entry.name
+            let appName: String? = if name.hasPrefix("JetBrains") {
+                name.replacingOccurrences(of: "JetBrains", with: "").trimmingCharacters(in: .whitespaces) + " (JetBrains)"
+            } else if name.hasPrefix("Google/AndroidStudio") {
+                "Android Studio"
+            } else {
+                nil
+            }
+            guard let appName else { continue }
+            let recent = entry.url.appendingPathComponent("options/recentProjects.xml")
+            guard let data = try? Data(contentsOf: recent),
+                  let text = String(data: data, encoding: .utf8) else { continue }
+            let used = modificationDate(recent) ?? entry.modified
+            guard now.timeIntervalSince(used) <= recentWindow else { continue }
+            for path in recentProjectPaths(in: text) {
+                guard let place = areas.workplacePath(path) else { continue }
+                found.append((WorkSignals.Workplace(path: place, reason: "Opened in \(appName) \(ago(used, now: now))"), used))
+            }
+        }
+        var seen: Set<String> = []
+        return found.sorted { $0.used > $1.used }.filter { seen.insert($0.place.path.lowercased()).inserted }
+    }
+
+    /// Rough parse of JetBrains `recentProjects.xml` entries (`$PROJECT_DIR$/…` or absolute paths).
+    static func recentProjectPaths(in xml: String) -> [String] {
+        var paths: [String] = []
+        let markers = ["<option value=\"", "<entry key=\""]
+        for marker in markers {
+            var search = xml[...]
+            while let range = search.range(of: marker) {
+                search = search[range.upperBound...]
+                guard let end = search.firstIndex(of: "\"") else { break }
+                var value = String(search[..<end])
+                if value.hasPrefix("$PROJECT_DIR$/") { continue }
+                if value.hasPrefix("file://") { value = URL(string: value)?.path ?? value }
+                if value.hasPrefix("/") { paths.append(value) }
+            }
+        }
+        return paths
+    }
 
     /// `{"folder":"file:///…"}` is the folder; `{"workspace":"file:///…/x.code-workspace"}` means its folder.
     static func codeWorkspaceFolder(_ json: URL) -> String? {

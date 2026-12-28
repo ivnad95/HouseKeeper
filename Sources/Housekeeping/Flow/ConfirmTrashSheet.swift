@@ -44,8 +44,10 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(0)
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.header) {
+                    TierBreakdown(counts: tierCounts(folded))
+                        .staggeredAppear(1)
                     CategoryBreakdown(flow: flow, items: folded)
-                .staggeredAppear(1)
+                .staggeredAppear(2)
             if let check = flow.pendingCheck {
                 if !check.openApps.isEmpty { OpenAppsNote(flow: flow, apps: check.openApps) }
                 if !working.isEmpty { WorkingNote(working: working) }
@@ -132,6 +134,17 @@ struct ConfirmTrashSheet: View {
         .sheetChrome() // M26 D1
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm Move to \(TrashWording.name)")
+    }
+
+    private func tierCounts(_ items: [ScanItem]) -> [CleaningTier: Int] {
+        var counts: [CleaningTier: Int] = [:]
+        let work = flow.pendingWork
+        for item in items {
+            let actionable = flow.result?.categories.first { $0.id == item.category }?.info.actionable ?? true
+            let tier = CleaningTierClassifier.tier(for: item, work: work, categoryActionable: actionable)
+            counts[tier, default: 0] += 1
+        }
+        return counts
     }
 
     private func recoverNote(symbol: String, title: String, detail: String, action: String, run: @escaping () -> Void) -> some View {

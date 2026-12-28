@@ -1,5 +1,10 @@
 import SwiftUI
 
+// MARK: - Housekeeper Design System (v2)
+//
+// Use `TypeScale`, `Metrics`, `Palette` (Theme.swift), `Motion`, and `Glass` modifiers together.
+// Classification labels: `CleaningTier` + `ClassificationChip`.
+
 /// Design v2 type scale. Numbers always use `.monospacedDigit()` so they don't jitter while they roll.
 /// Variants of a style (a bold caption, a monospaced caption) are `TypeScale.caption.weight(.bold)` and
 /// `TypeScale.caption.monospaced()`, not new sizes (M23 step 5, M22 P2-20).

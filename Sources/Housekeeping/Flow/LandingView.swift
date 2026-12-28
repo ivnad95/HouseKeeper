@@ -231,7 +231,8 @@ struct ScanningView: View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         VStack(spacing: 0) {
             Spacer()
-            WorkingHero(symbol: style.symbol, tint: style.accent)
+            OpticalWaveScanner(symbol: style.symbol, tint: style.accent, progress: flow.result?.measuredCategoryFraction,
+                               side: 120)
             Text("Scanning…")
                 .font(TypeScale.title)
                 .accessibilityAddTraits(.isHeader)

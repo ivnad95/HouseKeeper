@@ -12,14 +12,20 @@ struct ItemRow: View {
     @State private var expanded = false
 #endif
 
+    private var tier: CleaningTier {
+        let actionable = flow.result?.categories.first { $0.id == item.category }?.info.actionable ?? true
+        let activity = flow.pendingWork.activity(for: item.url.path)
+        return CleaningTierClassifier.tier(for: item, activity: activity, categoryActionable: actionable)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ListRow(title: item.title, subtitle: subtitle,
                     value: Format.bytes(item.allocatedSize),
                     icon: .tile(item.isDirectory ? "folder" : "doc", IconTile.neutral), iconSize: 26,
                     titleTruncation: .middle,
-                    titleSymbol: item.risk == .review && item.canTrash
-                        ? ("hand.raised.fill", Palette.warning.opacity(0.85), "Not preselected: check before removing") : nil) {
+                    titleSymbol: tier == .recommended ? nil
+                        : (tier.symbol, tierForeground.opacity(0.9), tier.title)) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: $expanded, visible: item.isDirectory, label: item.title)
                     TriCheckbox(state: flow.isSelected(item) ? .all : .none, enabled: item.canTrash, label: item.title) {
@@ -27,6 +33,7 @@ struct ItemRow: View {
                     }
                 }
             } trailing: {
+                ClassificationChip(tier: tier, compact: true)
                 Text(Format.date(item.lastUsed))
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.tertiary)
@@ -57,6 +64,15 @@ struct ItemRow: View {
     }
 
     /// M18: a noticeable shared part (APFS clones, other hard links) comes first: emptying the Trash frees less.
+    private var tierForeground: Color {
+        switch tier {
+        case .recommended: Palette.mint
+        case .reviewRequired: Palette.warning
+        case .advanced: Palette.pool
+        case .protected: Palette.tertiary
+        }
+    }
+
     private var sharedNote: String? {
         guard item.sharedSize >= 1 << 20, item.sharedSize * 20 >= item.allocatedSize else { return nil }
         return "\(Format.bytes(item.sharedSize)) shared"
