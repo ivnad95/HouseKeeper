@@ -96,7 +96,9 @@ public struct SpaceScanner: Sendable {
         var folderNames: [String] = []
         var folderEntries: [EntryRecord] = []
         var seen = 0
-        let status = reader.forEachEntry(directoryFD: fd, shouldStop: { progress.isCancelled }) { entry in
+        // The folder already being read keeps a small amount of its contents, so stopping preserves a useful
+        // partial result without reading a whole million-entry folder.
+        let status = reader.forEachEntry(directoryFD: fd, shouldStop: { seen >= 128 && progress.isCancelled }) { entry in
             seen += 1
             if entry.error != 0 {
                 stats.unreadable += 1

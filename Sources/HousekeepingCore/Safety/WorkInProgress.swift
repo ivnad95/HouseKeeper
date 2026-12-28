@@ -33,10 +33,13 @@ public struct WorkSignals: Sendable, Equatable {
     /// Siblings don't count: a terminal in `~/Developer/App/web` says nothing about `~/Developer/App/App.xcodeproj`.
     public func activity(for path: String) -> String? {
         guard !workplaces.isEmpty else { return nil }
-        let subject = PathUtils.resolvePartially(PathUtils.normalize(path))
+        let subject = PathUtils.resolvePartially(path).lowercased()
+        let subjectASCII = PathUtils.isASCII(subject)
         return workplaces.first {
-            PathUtils.isInside(subject, $0.path, caseInsensitive: true)
-                || PathUtils.isStrictlyInside($0.path, subject, caseInsensitive: true)
+            let place = $0.path.lowercased()
+            let bothASCII = subjectASCII && PathUtils.isASCII(place)
+            return PathUtils.isInsideFolded(subject, place, bothASCII: bothASCII)
+                || (place != subject && PathUtils.isInsideFolded(place, subject, bothASCII: bothASCII))
         }?.reason
     }
 }

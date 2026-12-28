@@ -19,8 +19,9 @@ public enum PathUtils {
             if let real = realPath(head) {
                 return tail.isEmpty ? real : join(real, tail.reversed().joined(separator: "/"))
             }
-            tail.append((head as NSString).lastPathComponent)
-            head = (head as NSString).deletingLastPathComponent
+            let slash = head.utf8.lastIndex(of: 0x2F) ?? head.utf8.startIndex
+            tail.append(String(head[head.utf8.index(after: slash)...]))
+            head = slash == head.utf8.startIndex ? "/" : String(head[..<slash])
             if head.isEmpty { head = "/" }
         }
         return "/" + tail.reversed().joined(separator: "/")
