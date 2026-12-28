@@ -216,7 +216,7 @@ struct SmartCareResultsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(OverviewResultRowStyle())
             .disabled(items.isEmpty)
             .accessibilityLabel("Review \(part.title)")
             .accessibilityValue(stopped ? "Stopped before this check finished." :
@@ -240,7 +240,8 @@ struct SmartCareResultsView: View {
     private func header(_ result: ModuleResult) -> some View {
         let style = ModuleStyle.of(.smartCare)
         let held = flow.readiness.heldCount
-        let subtitle = "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
+        let subtitle = result.allItems.isEmpty ? "No items were found in the completed checks."
+            : "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
             + (held > 0 ? " · \(Format.items(held)) selected won't move as is" : "")
             + " · only recommended items start selected"
         return PageHeader(subtitle: subtitle,
@@ -333,5 +334,13 @@ struct SmartCareResultsView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(detail)
+    }
+}
+
+/// Keeps the explanation readable when a check has no items to review.
+private struct OverviewResultRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

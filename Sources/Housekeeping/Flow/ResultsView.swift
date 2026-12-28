@@ -203,7 +203,9 @@ struct ResultsView: View {
     private func header(_ result: ModuleResult) -> some View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         let held = flow.readiness.heldCount
-        let subtitle = "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
+        let subtitle = flow.usesScanExperience && result.allItems.isEmpty
+            ? "No items were found in the completed checks."
+            : "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
             + (held > 0 ? " · \(Format.items(held)) selected won't move as is" : "")
             + " · the rest is listed for your review"
         return PageHeader(subtitle: subtitle,
