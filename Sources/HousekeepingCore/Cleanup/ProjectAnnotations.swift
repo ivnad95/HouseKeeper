@@ -43,7 +43,14 @@ enum ProjectAnnotations {
                 if ProjectProtection.isKeepMarker(item.url.lastPathComponent) {
                     context.protection = ProjectProtection.keepReason
                 }
-                if item.project == nil { item.project = context.project }
+                if item.project == nil, let project = context.project {
+                    let logicalHome = PathUtils.normalize(roots.home.path)
+                    if home != logicalHome, PathUtils.isInside(project, home) {
+                        item.project = logicalHome + project.dropFirst(home.count)
+                    } else {
+                        item.project = project
+                    }
+                }
                 if let project = context.project, item.rebuildHint == nil {
                     item.rebuildHint = rebuildHint(for: path, project: project)
                 }
