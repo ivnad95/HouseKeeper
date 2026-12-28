@@ -25,6 +25,8 @@ struct ClutterReviewView: View {
                     .accessibilityLabel("Files")
             }
             .padding(.horizontal, Metrics.inner)
+            CleaningTierLegend()
+                .padding(.horizontal, Metrics.inner)
             ClutterActionBar(model: model, flow: flow)
                 .padding(Metrics.inner)
         }

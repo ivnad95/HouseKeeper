@@ -287,6 +287,9 @@ private struct LensListRow: View {
             selectionControl(protection: protection, covered: covered, direct: direct)
                 .frame(width: 24)
         } trailing: {
+            let tier = CleaningTierClassifier.tier(spaceProtection: protection)
+            ClassificationChip(tier: tier, compact: true)
+                .help(protection?.explanation ?? tier.explanation)
             VStack(alignment: .trailing, spacing: 5) {
                 Text(Format.bytes(node.size))
                     .font(TypeScale.rowDetail)
@@ -384,10 +387,11 @@ private struct LensListRow: View {
     }
 
     private func accessibilityState(protection: SpaceLensPolicy.Protection?, covered: Bool, direct: Bool) -> String {
-        if direct { return "selected" }
-        if covered { return "selected with its folder" }
-        if let protection { return "locked: \(protection.explanation)" }
-        return "not selected"
+        let tier = CleaningTierClassifier.tier(spaceProtection: protection).title
+        if direct { return "\(tier), selected" }
+        if covered { return "\(tier), selected with its folder" }
+        if let protection { return "\(tier), locked: \(protection.explanation)" }
+        return "\(tier), not selected"
     }
 
     @ViewBuilder

@@ -44,8 +44,17 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(0)
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.header) {
-                    TierBreakdown(counts: tierCounts(folded))
-                        .staggeredAppear(1)
+                    let counts = tierCounts(folded)
+                    VStack(alignment: .leading, spacing: Metrics.compact) {
+                        TierBreakdown(counts: counts)
+                        if (counts[.advanced] ?? 0) > 0 {
+                            Text("Advanced items may need administrator access, or may take time and an internet connection to recreate. Check the categories below before moving them.")
+                                .font(TypeScale.caption)
+                                .foregroundStyle(Palette.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .staggeredAppear(1)
                     CategoryBreakdown(flow: flow, items: folded)
                 .staggeredAppear(2)
             if let check = flow.pendingCheck {
@@ -88,12 +97,18 @@ struct ConfirmTrashSheet: View {
                     }
                     .buttonStyle(SecondaryButtonStyle())
                 }
-                if check.sharedBytes > 0 {
-                    Label("Up to \(Format.bytes(check.sharedBytes)) is shared with copies elsewhere, so emptying the \(TrashWording.name) frees less.",
-                          systemImage: "link")
-                        .font(TypeScale.caption)
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                if !movable.isEmpty {
+                    let estimate = CleanupEstimate(items: movable)
+                    VStack(alignment: .leading, spacing: Metrics.compact) {
+                        if estimate.sharedBytes > 0 {
+                            Label("Up to \(Format.bytes(estimate.sharedBytes)) is shared with copies elsewhere, so emptying the \(TrashWording.name) frees less.",
+                                  systemImage: "link")
+                        }
+                        Text(ResultWording.estimateDetail(estimated: estimate.estimatedReclaimBytes, format: Format.bytes))
+                    }
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 HStack(spacing: Metrics.compact) {
@@ -138,10 +153,15 @@ struct ConfirmTrashSheet: View {
 
     private func tierCounts(_ items: [ScanItem]) -> [CleaningTier: Int] {
         var counts: [CleaningTier: Int] = [:]
-        let work = flow.pendingWork
+        let check = flow.pendingCheck
+        let blocks = Dictionary((check?.blocked ?? []).map { ($0.item.id, $0.block) }, uniquingKeysWith: { first, _ in first })
+        let working = Dictionary((check?.working ?? []).map { ($0.item.id, $0.reason) }, uniquingKeysWith: { first, _ in first })
+        let openApps = Set((check?.openApps ?? []).map(\.bundleID))
+        let listOnly = Set((flow.result?.categories ?? []).filter { !$0.info.actionable }.map(\.id))
         for item in items {
-            let actionable = flow.result?.categories.first { $0.id == item.category }?.info.actionable ?? true
-            let tier = CleaningTierClassifier.tier(for: item, work: work, categoryActionable: actionable)
+            let tier = CleaningTierClassifier.tier(
+                for: item, activity: working[item.id], categoryActionable: !listOnly.contains(item.category),
+                openApps: openApps, block: blocks[item.id])
             counts[tier, default: 0] += 1
         }
         return counts

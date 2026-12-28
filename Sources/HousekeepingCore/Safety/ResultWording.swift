@@ -5,6 +5,19 @@ import Foundation
 public enum ResultWording {
     public static func items(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) items" }
 
+    public static func movedDetail(count: Int) -> String {
+        "\(items(count)). Moving to the \(TrashWording.name) hasn't freed any space yet. Empty the \(TrashWording.name) in Finder to recover space, or use Undo to put items back."
+    }
+
+    public static func estimateDetail(estimated: Int64, format: (Int64) -> String) -> String {
+        "Moving these items frees no space yet. Estimated space after emptying the \(TrashWording.name): \(format(estimated))."
+    }
+
+    public static func receiptDetail(_ receipt: CleanupReceipt, format: (Int64) -> String) -> String {
+        guard receipt.notMovedCount > 0 else { return "" }
+        return "\(items(receipt.notMovedCount)) (\(format(receipt.notMovedBytes))) of the \(items(receipt.selectedCount)) you selected remained in place; see below for why."
+    }
+
     /// "Put back 3 items", or "Nothing was put back" (never "Put back 0 items").
     public static func putBackTitle(restored: Int) -> String {
         restored == 0 ? "Nothing was put back" : "Put back \(items(restored))"

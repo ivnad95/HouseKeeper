@@ -155,7 +155,7 @@ final class ModuleFlow {
 
     func show(_ result: ModuleResult) {
         self.result = result
-        selection = Set(result.allItems.filter(\.selected).map(\.id))
+        selection = result.preselectedIDs
         focusedGroupID = result.groups.first { group in result.categories(in: group).contains { !$0.items.isEmpty } }?.id
             ?? result.groups.first?.id
         focusedCategoryID = nil
@@ -178,7 +178,7 @@ final class ModuleFlow {
         let before = index.ids
         let filled = current.filling(from: newer)
         result = filled
-        selection.formUnion(filled.allItems.filter { $0.selected && !before.contains($0.id) }.map(\.id))
+        selection.formUnion(filled.preselectedIDs.subtracting(before))
     }
 
     func startOver() {

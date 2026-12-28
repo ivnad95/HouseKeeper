@@ -309,9 +309,14 @@ extension CleanupContext {
                 detail = OpenOwners.note(traits.ownerName)
             }
             // M24: nothing of a project being worked on right now is ticked (see `WorkInProgress`).
+            var scanActivity: String?
+            if closeOwnerFirst && canTrash && options.isOpen(traits.ownerBundleID) {
+                scanActivity = "\(traits.ownerName ?? "Its app") was open during the scan"
+            }
             if canTrash, let activity = options.work.activity(for: traits.project ?? candidate.url.path) {
                 risk = .review
                 detail = WorkInProgress.note(activity)
+                scanActivity = activity
             }
             var item = ScanItem(
                 url: candidate.url, allowedRoot: candidate.allowedRoot, title: traits.title,
@@ -322,6 +327,7 @@ extension CleanupContext {
             item.sharedSize = total.shared
             item.quitOwnerFirst = closeOwnerFirst && traits.ownerBundleID != nil
             item.project = traits.project
+            item.scanActivity = scanActivity
             items.append(item)
         }
         return CategoryResult(info: info, items: items.sorted { $0.allocatedSize > $1.allocatedSize },

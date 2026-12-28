@@ -13,6 +13,7 @@ public enum SpaceLensActions {
         public let locations: [Int32: String]
         /// Selected nodes the policy refused at action time (never sent to the Trash).
         public let refused: [Int32]
+        public let receipt: CleanupReceipt
     }
 
     public static func trash(_ selection: SpaceSelection, in tree: SpaceTree, policy: SpaceLensPolicy,
@@ -21,9 +22,11 @@ public enum SpaceLensActions {
         var requests: [TrashRequest] = []
         var locations: [Int32: String] = [:]
         var refused: [Int32] = []
+        var lines: [CleanupReceipt.Line] = []
         for node in selection.nodes(in: tree) {
             // Inside another selected folder: it goes along with that folder.
             if selection.ids.contains(where: { tree.isAncestor($0, of: node.id) }) { continue }
+            lines.append(CleanupReceipt.Line(path: tree.url(of: node.id).path, bytes: tree.size(of: node.id)))
             // Re-check: the selection may be stale, and protected nodes never move.
             guard policy.isSelectable(node.id, in: tree) else {
                 refused.append(node.id)
@@ -38,7 +41,8 @@ public enum SpaceLensActions {
         let movedPaths = Set(outcome.moved.map(\.original))
         let moved = Set(locations.filter { movedPaths.contains($0.value) }.keys)
         return TrashResult(outcome: outcome, before: tree, after: tree.removing(moved), movedIDs: moved,
-                           locations: locations, refused: refused)
+                           locations: locations, refused: refused,
+                           receipt: CleanupReceipt(selected: lines, outcome: outcome))
     }
 
     /// Puts the batch back. The returned tree shows every node that is back in place.

@@ -176,7 +176,7 @@ struct WorkInProgressTests {
         let busy = try #require(found[fx.resolve("~/Developer/busy-app/node_modules").path])
         #expect(busy.risk == .review && !busy.selected && busy.detail == "A terminal is open in it · not ticked")
         let idle = try #require(found[fx.resolve("~/Developer/idle-app/node_modules").path])
-        #expect(idle.risk == .safe && idle.selected)
+        #expect(idle.risk == .safe && !idle.selected && idle.cleaningTier == .advanced)
     }
 
     @Test func xcodeBuildDataKnowsItsProject() async throws {
