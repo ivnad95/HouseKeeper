@@ -21,6 +21,8 @@ public struct WalkTotals: Sendable, Equatable {
     /// Allocated bytes that may stay on disk after removal: files with other hard links, and (with
     /// `measuresSharing`) APFS clones that may share blocks with files elsewhere. An upper bound.
     public var shared: Int64 = 0
+    /// A folder below the measured root is a Photos library (only recorded when detection is enabled).
+    var containsPhotosLibrary = false
 
     public init() {}
 
@@ -34,6 +36,7 @@ public struct WalkTotals: Sendable, Equatable {
         mountsSkipped += other.mountsSkipped
         newest = max(newest, other.newest)
         shared += other.shared
+        containsPhotosLibrary = containsPhotosLibrary || other.containsPhotosLibrary
         if rootError == 0 { rootError = other.rootError }
     }
 }
@@ -63,6 +66,8 @@ public struct FileWalker: Sendable {
     public var threadCount = max(2, ProcessInfo.processInfo.activeProcessorCount)
     /// Also read APFS clone flags so `WalkTotals.shared` includes clones (hard links are always counted).
     public var measuresSharing = false
+    /// Record nested Photos libraries during the same walk that measures sizes.
+    var detectsPhotosLibraries = false
 
     public init(progress: ScanProgress? = nil) { self.progress = progress }
 
@@ -161,6 +166,9 @@ public struct FileWalker: Sendable {
             if entry.error != 0 {
                 local[job.bucket].unreadable += 1
                 return
+            }
+            if detectsPhotosLibraries && entry.isDirectory && PathGuard.isPhotosLibrary(entry.name) {
+                local[job.bucket].containsPhotosLibrary = true
             }
             if entry.isDataless {
                 local[job.bucket].datalessSkipped += 1
