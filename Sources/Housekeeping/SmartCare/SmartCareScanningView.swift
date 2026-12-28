@@ -59,7 +59,7 @@ struct SmartCareScanningView: View {
             .frame(maxWidth: 960)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .pageFooter {
             HStack {
                 Label("Nothing changes until you confirm.", systemImage: "checkmark.shield")
                     .font(TypeScale.caption)

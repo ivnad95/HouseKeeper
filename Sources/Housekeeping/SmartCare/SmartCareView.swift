@@ -336,7 +336,7 @@ struct SystemOverviewDashboard: View {
     }
 
     private var lastRun: String {
-        guard let date = app.settings.lastSmartCare else { return "Hasn't run yet" }
+        guard let date = app.settings.lastSmartCare else { return "No previous scan" }
         return "Last run " + date.formatted(.relative(presentation: .named))
     }
 }

@@ -54,7 +54,7 @@ struct ReclaimLandingView: View {
                                 Spacer(minLength: 0)
                             }
                             .padding(Metrics.inner)
-                            .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: 80, maxHeight: .infinity, alignment: .topLeading)
                             .insetSurface(cornerRadius: Metrics.panelRadius)
                             .accessibilityElement(children: .combine)
                         }
@@ -194,7 +194,7 @@ struct ReclaimScanningView: View {
             .frame(maxWidth: 1040)
             .frame(maxWidth: .infinity)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .pageFooter {
             HStack {
                 Label("Nothing changes until you confirm.", systemImage: "checkmark.shield")
                     .font(TypeScale.caption)
@@ -252,7 +252,7 @@ struct LiveScanCategories: View {
                 ForEach(compactStatuses) { status in row(status) }
             }
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Metrics.compact)],
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Metrics.compact)],
                       alignment: .leading, spacing: Metrics.compact) {
                 ForEach(statuses) { status in row(status) }
             }
@@ -450,43 +450,51 @@ struct ScanClassificationSummary: View {
 
     var body: some View {
         let counts = counts
-        VStack(alignment: .leading, spacing: Metrics.control) {
+        VStack(alignment: .leading, spacing: Metrics.compact) {
             Text("Findings by classification")
-                .font(TypeScale.headline)
+                .font(TypeScale.bodyStrong)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: Metrics.compact)], spacing: Metrics.compact) {
-                ForEach(CleaningTier.allCases) { tier in
-                    let count = counts[tier] ?? 0
-                    Button {
-                        flow.review(tier: tier)
-                    } label: {
-                        VStack(alignment: .leading, spacing: Metrics.inset) {
-                            HStack(spacing: Metrics.inset) {
-                                Image(systemName: tier.symbol)
-                                    .foregroundStyle(tier.colour)
-                                    .accessibilityHidden(true)
-                                Text(tier.title)
-                                    .foregroundStyle(Palette.textPrimary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .font(TypeScale.captionStrong)
-                            Text(Format.items(count))
-                                .font(TypeScale.panelStat)
-                                .monospacedDigit()
-                                .foregroundStyle(Palette.textPrimary)
-                        }
-                        .padding(Metrics.inner)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .insetSurface(cornerRadius: Metrics.panelRowRadius)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(count == 0)
-                    .help(tier.explanation)
-                    .accessibilityLabel("\(tier.title), \(Format.items(count))")
-                    .accessibilityHint(count == 0 ? "" : "Opens these items for review")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Metrics.compact) { entries(counts) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Metrics.compact)], spacing: Metrics.compact) {
+                    entries(counts)
                 }
             }
+        }
+    }
+
+    private func entries(_ counts: [CleaningTier: Int]) -> some View {
+        ForEach(CleaningTier.allCases) { tier in
+            let count = counts[tier] ?? 0
+            Button {
+                flow.review(tier: tier)
+            } label: {
+                HStack(spacing: Metrics.inset) {
+                    Image(systemName: tier.symbol)
+                        .foregroundStyle(tier.colour)
+                        .accessibilityHidden(true)
+                    Text(tier.title)
+                        .font(TypeScale.captionStrong)
+                        .foregroundStyle(Palette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Metrics.tight)
+                    Text(Format.items(count))
+                        .font(TypeScale.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize()
+                }
+                .padding(.horizontal, Metrics.inner)
+                .padding(.vertical, Metrics.control)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                .insetSurface(cornerRadius: Metrics.panelRowRadius)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(count == 0)
+            .help(tier.explanation)
+            .accessibilityLabel("\(tier.title), \(Format.items(count))")
+            .accessibilityHint(count == 0 ? "" : "Opens these items for review")
         }
     }
 

@@ -104,19 +104,26 @@ struct SmartCareResultsView: View {
 
     private func resultHero(_ result: ModuleResult) -> some View {
         let availableNow = app.diskSpace.disk?.available
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Metrics.inner)],
-                         alignment: .leading, spacing: Metrics.inner) {
-            heroStat("Found", value: Format.bytes(result.totalSize), tint: Palette.textPrimary)
-            heroStat("Estimated movable", value: Format.bytes(flow.selectedMovableSize), tint: Palette.freeAction)
-            if flow.readiness.heldSize > 0 || flow.readiness.heldCount > 0 {
-                heroStat("Won't move as is", value: Format.bytes(flow.readiness.heldSize), tint: Palette.warning)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: Metrics.inner) { heroStats(result, availableNow: availableNow) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Metrics.inner)],
+                      alignment: .leading, spacing: Metrics.inner) {
+                heroStats(result, availableNow: availableNow)
             }
-            heroStat("Available now", value: availableNow.map(Format.bytes) ?? "Unavailable",
-                     tint: availableNow == nil ? Palette.warning : Palette.mint)
         }
-        .padding(Metrics.card)
+        .padding(Metrics.section)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.10))
+    }
+
+    @ViewBuilder private func heroStats(_ result: ModuleResult, availableNow: Int64?) -> some View {
+        heroStat("Found", value: Format.bytes(result.totalSize), tint: Palette.textPrimary)
+        heroStat("Estimated movable", value: Format.bytes(flow.selectedMovableSize), tint: Palette.freeAction)
+        if flow.readiness.heldSize > 0 || flow.readiness.heldCount > 0 {
+            heroStat("Won't move as is", value: Format.bytes(flow.readiness.heldSize), tint: Palette.warning)
+        }
+        heroStat("Available now", value: availableNow.map { DiskSpaceFormat.bytes($0) } ?? "Unavailable",
+                 tint: availableNow == nil ? Palette.warning : Palette.mint)
     }
 
     private func heroStat(_ label: String, value: String, tint: Color) -> some View {

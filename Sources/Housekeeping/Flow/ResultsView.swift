@@ -93,16 +93,18 @@ struct ResultsView: View {
 
     private func reclaimSummary(_ result: ModuleResult) -> some View {
         let estimate = CleanupEstimate(items: flow.selectedItems)
-        return VStack(alignment: .leading, spacing: Metrics.gap) {
+        return VStack(alignment: .leading, spacing: Metrics.compact) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: Metrics.block) {
+                HStack(alignment: .center, spacing: Metrics.section) {
                     reclaimMetric("Found", value: Format.bytes(result.totalSize),
                                   detail: Format.items(result.allItems.count), tint: Palette.textPrimary)
                     reclaimMetric("Estimated movable", value: Format.bytes(flow.selectedMovableSize),
                                   detail: "\(Format.items(flow.selectedMovableCount)) selected", tint: Palette.freeAction)
-                    reclaimMetric("Held in place", value: Format.bytes(flow.readiness.heldSize),
-                                  detail: "\(Format.items(flow.readiness.heldCount)) selected",
-                                  tint: flow.readiness.heldCount > 0 ? Palette.warning : Palette.textPrimary)
+                    if flow.readiness.heldCount > 0 {
+                        reclaimMetric("Held in place", value: Format.bytes(flow.readiness.heldSize),
+                                      detail: "\(Format.items(flow.readiness.heldCount)) selected", tint: Palette.warning)
+                    }
+                    recommendedButton
                 }
                 VStack(alignment: .leading, spacing: Metrics.inner) {
                     reclaimMetric("Found", value: Format.bytes(result.totalSize),
@@ -113,34 +115,26 @@ struct ResultsView: View {
                         reclaimMetric("Held in place", value: Format.bytes(flow.readiness.heldSize),
                                       detail: "\(Format.items(flow.readiness.heldCount)) selected", tint: Palette.warning)
                     }
-                }
-            }
-            Divider().opacity(0.35)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Metrics.inner) {
-                    reclaimExplanation(estimate)
-                    Spacer(minLength: Metrics.compact)
-                    recommendedButton
-                }
-                VStack(alignment: .leading, spacing: Metrics.compact) {
-                    reclaimExplanation(estimate)
                     recommendedButton
                 }
             }
+            reclaimExplanation(estimate)
         }
-        .padding(Metrics.card)
+        .padding(Metrics.section)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(cornerRadius: Metrics.cardRadius, tint: ModuleStyle.of(.cleanup).accent.opacity(0.10))
+        .glassSurface(cornerRadius: Metrics.panelRadius, tint: ModuleStyle.of(.cleanup).accent.opacity(0.10))
     }
 
     private func reclaimMetric(_ title: String, value: String, detail: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.tight) {
+        VStack(alignment: .leading, spacing: Metrics.pair) {
             Text(title).font(TypeScale.captionStrong).foregroundStyle(Palette.secondary)
-            Text(value).font(TypeScale.statValue).monospacedDigit().foregroundStyle(tint)
-                .lineLimit(1).minimumScaleFactor(0.75)
-            Text(detail).font(TypeScale.caption).foregroundStyle(Palette.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: Metrics.compact) {
+                Text(value).font(TypeScale.statValue).monospacedDigit().foregroundStyle(tint)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Text(detail).font(TypeScale.caption).foregroundStyle(Palette.secondary)
+            }
         }
-        .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 

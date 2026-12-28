@@ -36,10 +36,10 @@ struct ReviewView: View {
                     }
                 } else {
                     HStack(spacing: Metrics.inner) {
-                        GroupColumn(flow: flow).frame(width: 220).reviewPanel()
+                        GroupColumn(flow: flow).frame(width: flow.usesScanExperience ? min(260, geometry.size.width * 0.23) : 220).reviewPanel()
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Groups")
-                        CategoryColumn(flow: flow).frame(width: 250).reviewPanel()
+                        CategoryColumn(flow: flow).frame(width: flow.usesScanExperience ? min(290, geometry.size.width * 0.26) : 250).reviewPanel()
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Categories")
                         ItemColumn(flow: flow).frame(maxWidth: .infinity).reviewPanel()
