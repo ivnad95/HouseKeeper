@@ -1,21 +1,23 @@
+import AppKit
 import Foundation
 import HousekeepingCore
 import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.reduceMotionEffective) private var reduceMotion
+    @GlassRendering private var rendering
     @State private var lastCleanup: HistoryEntry?
+    @State private var historyLoaded = false
     @State private var memory: MemoryFigures?
+    @State private var memoryLoaded = false
     @State private var storageReveal: Double = 0
+    @State private var refreshingDisk = false
+    @State private var hoveredModule: ModuleID?
 
     private static let hardwareChip = HomeHardwareInfo.chipLabel()
     private let osVersionLabel: String = HomeHardwareInfo.osVersionLabel()
 
-    @State private var showActivity = false
-
-    @State private var hoveredModule: ModuleID?
     var body: some View {
         GeometryReader { bounds in
             let available = bounds.size.height - bounds.safeAreaInsets.bottom
@@ -23,53 +25,58 @@ struct HomeView: View {
             let contentWidth = min(1_200, max(0, bounds.size.width - 2 * Metrics.page))
             let narrow = contentWidth < 850
             let heroLayout = narrow
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.inner))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: Metrics.gap))
-            let stageHeight = min(340, max(216, available - (compact ? 266 : 444)))
-            ScrollView {
-                VStack(alignment: .leading, spacing: compact ? 16 : 20) {
-                    HStack(spacing: 12) {
-                        header
-                        systemOverviewButton
-                        if compact {
-                            Button { showActivity.toggle() } label: {
-                                Label("Activity", systemImage: "waveform.path.ecg")
-                            }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .popover(isPresented: $showActivity) {
-                                telemetryStrip.frame(idealWidth: 540, maxWidth: 640).padding()
-                            }
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.gap))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.gap))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: compact ? Metrics.inner : Metrics.card) {
+                        HStack(spacing: Metrics.inner) {
+                            header
+                            systemOverviewButton
                         }
-                    }
-                    heroLayout {
-                        commandStage(compact: contentWidth < 1_040)
-                        storagePanel
-                            .padding(Metrics.control)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(width: narrow ? nil : min(436, contentWidth * 0.40))
-                            .glassSurface(cornerRadius: 22, elevation: .rest)
-                    }
-                    .frame(minHeight: narrow ? nil : stageHeight)
-                    .background {
-                        if !opaque {
-                            RadialGradient(colors: [Palette.pool.opacity(0.15), .clear],
-                                           center: UnitPoint(x: 0.12, y: 0.5),
-                                           startRadius: 8, endRadius: 285)
-                                .allowsHitTesting(false)
+                        heroLayout {
+                            commandStage(compact: compact, contentWidth: contentWidth)
+                            storagePanel(compact: compact)
+                                .frame(width: narrow ? nil : min(460, contentWidth * 0.42))
                         }
+                        .fixedSize(horizontal: false, vertical: true)
+                        HomeProCard()
+                        VStack(alignment: .leading, spacing: Metrics.compact) {
+                            HStack {
+                                sectionTitle("Quick actions")
+                                Spacer(minLength: Metrics.compact)
+                                Button {
+                                    Motion.perform(reduceMotion) { model.navigate(to: .module(.myClutter)) }
+                                } label: {
+                                    Label("File Explorer", systemImage: "folder")
+                                }
+                                .buttonStyle(LinkButtonStyle(ink: Palette.secondary))
+                                .font(TypeScale.label)
+                                .accessibilityHint("Find large files, duplicates and downloads")
+                            }
+                            quickActionsRow(compact: compact, narrow: narrow)
+                        }
+                        telemetryStrip
+                            .accessibilityElement(children: .contain)
+                            .accessibilityLabel("Recent activity")
+                            .id("home.activity")
                     }
-                    HomeProCard()
-                    quickActionsRow(compact: compact, narrow: narrow)
-                    if !compact { telemetryStrip }
+                    .padding(.horizontal, Metrics.page)
+                    .padding(.top, Metrics.inset)
+                    .padding(.bottom, Metrics.section)
+                    .frame(maxWidth: 1_200 + 2 * Metrics.page)
+                    .frame(minHeight: max(0, available), alignment: narrow || compact ? .top : .center)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, Metrics.page)
-                .padding(.top, 6)
-                .padding(.bottom, Metrics.inner)
-                .frame(maxWidth: 1_200)
-                .frame(minHeight: max(0, available), alignment: narrow || compact ? .top : .center)
-                .frame(maxWidth: .infinity)
+                .scrollBounceBehavior(.basedOnSize)
+#if HOUSEKEEPER_DEV
+                .task {
+                    guard model.roots.isOverridden, Autopilot.scrollToEnd else { return }
+                    try? await Task.sleep(for: .milliseconds(900))
+                    proxy.scrollTo("home.activity", anchor: .bottom)
+                }
+#endif
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .reportsDiskSpaceVisibility(model.diskSpace, as: "home")
         .onAppear {
@@ -79,187 +86,401 @@ struct HomeView: View {
                 Motion.perform(false, Motion.reveal) { storageReveal = 1 }
             }
         }
-        .task {
-            let history = model.history
-            lastCleanup = await runBlocking {
-                history.all.filter { ($0.module == .cleanup || $0.module == .smartCare) && $0.batch != nil }
-                    .max(by: { $0.date < $1.date })
-            }
-            guard !model.roots.isOverridden else { return }
-            memory = await runBlocking { MemoryFigures.read() }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced { Motion.withoutAnimation { storageReveal = 1 } }
         }
+        .task {
+            if model.diskSpace.snapshot == nil {
+                await model.diskSpace.refresh(trash: true)
+            }
+        }
+        .task(id: model.storesWarmedUp) { await loadActivity() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await loadActivity() }
+        }
+    }
+
+    private func loadActivity() async {
+        let history = model.history
+        let latest = await runBlocking {
+            history.all.filter { ($0.module == .cleanup || $0.module == .smartCare) && $0.batch != nil }
+                .max(by: { $0.date < $1.date })
+        }
+        guard !Task.isCancelled else { return }
+        lastCleanup = latest
+        historyLoaded = true
+        guard !model.roots.isOverridden else {
+            memoryLoaded = true
+            return
+        }
+        let figures = await runBlocking { MemoryFigures.read() }
+        guard !Task.isCancelled else { return }
+        memory = figures
+        memoryLoaded = true
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(TypeScale.headline)
+            .foregroundStyle(Palette.textPrimary)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .center, spacing: Metrics.inner) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("My Mac")
-                    .font(TypeScale.page)
-                    .tracking(-0.4)
-                    .foregroundStyle(Palette.cream)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.68)
-                    .accessibilityAddTraits(.isHeader)
-                Text([Self.hardwareChip, osVersionLabel].compactMap { $0 }.joined(separator: " · "))
-                    .foregroundStyle(Palette.secondary)
-                    .font(TypeScale.lead)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
+        HStack(alignment: .firstTextBaseline, spacing: Metrics.section) {
+            Text("My Mac")
+                .font(TypeScale.page)
+                .tracking(-0.4)
+                .foregroundStyle(Palette.textPrimary)
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            Label([Self.hardwareChip, osVersionLabel].compactMap { $0 }.joined(separator: " · "),
+                  systemImage: "laptopcomputer")
+                .foregroundStyle(Palette.textSecondary)
+                .font(TypeScale.body)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Metrics.compact)
         }
     }
 
     // MARK: Interactive Mac Command Stage
 
-    private func commandStage(compact: Bool) -> some View {
-        HStack(spacing: 14) {
-            Group {
-                if reduceMotion { HomeMacIllustration() } else { HomeMacScene3D() }
-            }
-            .frame(width: compact ? 172 : 244, height: compact ? 122 : 178)
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(scanStartsNewRun ? "Ready to scan" : "Scan in progress")
-                    .font(TypeScale.title)
-                    .foregroundStyle(Palette.cream)
-                Text("Find files you can clear. You choose what moves to the \(TrashWording.name).")
-                    .font(TypeScale.body)
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                scanMacButton.frame(maxWidth: 186).padding(.top, 6)
-            }
+    private var flow: ModuleFlow? { model.flow(.smartCare) }
+    private var phase: ModuleFlow.Phase { flow?.phase ?? .landing }
+
+    private var scanTitle: String {
+        switch phase {
+        case .landing: "Ready to scan"
+        case .scanning: "Scan in progress"
+        case .results:
+            if flow?.result?.wasCancelled == true { "Scan cancelled" }
+            else if flow?.result?.isPartial == true { "First results are ready" }
+            else { "Scan results are ready" }
+        case .review: "Review in progress"
+        case .acting: "Moving files to the \(TrashWording.name)"
+        case .summary: "Cleanup summary"
         }
-        .padding(.trailing, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var scanMacButton: some View {
+    private var scanMessage: String {
+        switch phase {
+        case .landing:
+            return "Find files to review. You choose what moves to the \(TrashWording.name)."
+        case .scanning:
+            return "\(Format.items(flow?.itemsVisited ?? 0)) checked so far. Scanning doesn't remove any files."
+        case .results:
+            if let result = flow?.result {
+                if result.wasCancelled { return "Open System Overview to see the results collected before the scan stopped." }
+                if result.isPartial { return "Some categories are still being measured. You can review the items found so far." }
+                if result.categories.allSatisfy({ $0.items.isEmpty }) { return "No items to review. Open System Overview to see the scan details." }
+                return "Review the items found and choose what moves to the \(TrashWording.name)."
+            }
+            return "Open System Overview to review the results."
+        case .review:
+            return "Your review and selections are still open in System Overview."
+        case .acting:
+            if let flow, flow.actTotal > 0 {
+                return "\(flow.actDone) of \(Format.items(flow.actTotal)) processed."
+            }
+            return "Open System Overview to follow the cleanup."
+        case .summary:
+            return "See what was moved. You can undo moves from Recovery Centre."
+        }
+    }
+
+    private var scanAction: (title: String, symbol: String) {
+        switch phase {
+        case .landing: ("Scan Mac", "sparkles")
+        case .scanning: ("View Scan", "arrow.right")
+        case .results: ("Review Results", "arrow.right")
+        case .review: ("Continue Review", "arrow.right")
+        case .acting: ("View Progress", "arrow.right")
+        case .summary: ("View Summary", "arrow.right")
+        }
+    }
+
+    private func commandStage(compact: Bool, contentWidth: CGFloat) -> some View {
+        let heroWidth = contentWidth < 850 ? contentWidth : contentWidth - min(460, contentWidth * 0.42) - Metrics.gap
+        let macWidth: CGFloat = compact ? min(230, heroWidth * 0.38) : min(320, heroWidth * 0.46)
+        return HStack(spacing: Metrics.compact) {
+            VStack(alignment: .leading, spacing: compact ? Metrics.compact : Metrics.inner) {
+                Text(scanTitle)
+                    .font(compact ? TypeScale.title : TypeScale.page)
+                    .tracking(-0.3)
+                    .foregroundStyle(Palette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(scanMessage)
+                    .font(compact ? TypeScale.body : TypeScale.subtitle)
+                    .foregroundStyle(Palette.textSecondary)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Metrics.compact) { scanActions }
+                    VStack(alignment: .leading, spacing: Metrics.inset) { scanActions }
+                }
+                .padding(.top, Metrics.tight)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+
+            Group {
+                if reduceMotion || rendering == .highContrast {
+                    HomeMacIllustration()
+                        .padding(.horizontal, Metrics.card)
+                        .padding(.vertical, Metrics.inner)
+                } else {
+                    HomeMacScene3D()
+                }
+            }
+            .frame(width: macWidth, height: macWidth * 0.78)
+            .background {
+                if !rendering.isSolid {
+                    RadialGradient(colors: [Palette.pool.opacity(0.18), .clear],
+                                   center: .center, startRadius: 4, endRadius: macWidth * 0.39)
+                        .allowsHitTesting(false)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .padding(compact ? Metrics.section : Metrics.block)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .glassSurface(cornerRadius: Metrics.glassRadius, tint: Palette.freeAction.opacity(0.08), elevation: .rest)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Scan")
+    }
+
+    @ViewBuilder
+    private var scanActions: some View {
         Button {
             Motion.perform(reduceMotion) {
-                model.showModule(.smartCare)
-                if scanStartsNewRun { model.flow(.smartCare)?.startScan() }
+                let start = phase == .landing
+                model.navigate(to: .module(.smartCare))
+                if start { model.flow(.smartCare)?.startScan() }
             }
         } label: {
-            Label(scanStartsNewRun ? "Scan Mac" : "Resume Scan", systemImage: "sparkles")
-                .font(TypeScale.bodyStrong)
-                .foregroundStyle(Palette.onAccent)
-                .padding(.horizontal, Metrics.header)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background(
-                    Capsule()
-                        .fill(LinearGradient(colors: [Palette.pool, Palette.freeAction], startPoint: .top, endPoint: .bottom))
-                )
-                .overlay(Capsule().strokeBorder(.white.opacity(0.52), lineWidth: 1))
-                .elevated(.rest, visible: true)
+            Label(scanAction.title, systemImage: scanAction.symbol)
+                .lineLimit(1)
+                .frame(minWidth: 112)
         }
-        .buttonStyle(.plain)
-        .pressable(in: Capsule())
-        .accessibilityHint(scanStartsNewRun ? "Scans safely for items to review. Nothing is removed automatically." : "")
+        .buttonStyle(PrimaryButtonStyle())
+        .contentShape(.focusEffect, Capsule())
+        .accessibilityHint(phase == .landing
+                           ? "Scans safely for items to review. Nothing is removed automatically."
+                           : "Opens the current state in System Overview.")
+        .accessibilityIdentifier("home.scan")
+
+        if phase == .results {
+            ReplaceScanButton(title: "Scan Again", symbol: "arrow.clockwise", needsConfirmation: true) {
+                model.navigate(to: .module(.smartCare))
+                model.flow(.smartCare)?.startScan()
+            }
+            .buttonStyle(LinkButtonStyle(ink: Palette.secondary))
+            .font(TypeScale.label)
+            .fixedSize()
+        }
     }
 
     private var systemOverviewButton: some View {
         Button {
             Motion.perform(reduceMotion) {
-                model.showModule(.smartCare)
+                model.navigate(to: .module(.smartCare))
             }
         } label: {
             Label("System Overview", systemImage: "gauge.with.dots.needle.33percent")
                 .lineLimit(1)
         }
         .buttonStyle(SecondaryButtonStyle())
-    }
-
-    private var scanStartsNewRun: Bool {
-        guard let phase = model.flow(.smartCare)?.phase else { return true }
-        return phase == .landing || phase == .results
+        .contentShape(.focusEffect, Capsule())
     }
 
     // MARK: Mac Storage Panel
 
-    private var storagePanel: some View {
+    private var diskSnapshot: DiskSpaceSnapshot? {
+#if HOUSEKEEPER_DEV
+        if model.roots.isOverridden,
+           ProcessInfo.processInfo.environment["HK_AUTOPILOT"] == "home",
+           let state = ProcessInfo.processInfo.environment["HK_HOME_STATE"] {
+            switch state {
+            case "loading": return nil
+            case "unavailable": return DiskSpaceSnapshot()
+            case "low":
+                return DiskSpaceSnapshot(
+                    disk: DiskStatus(name: "Fixture disk", total: 500_000_000_000,
+                                     available: 24_000_000_000, plainAvailable: 24_000_000_000),
+                    trash: TrashStatus(state: .measured, bytes: 8_000_000_000, items: 4))
+            default: break
+            }
+        }
+#endif
+        return model.diskSpace.snapshot
+    }
+
+    private func storagePanel(compact: Bool) -> some View {
         let reveal = reduceMotion ? 1.0 : storageReveal
-        return VStack(alignment: .leading, spacing: Metrics.compact) {
-            HStack {
-                Text("Mac Storage")
+        let snapshot = diskSnapshot
+        return VStack(alignment: .leading, spacing: compact ? Metrics.control : Metrics.section) {
+            HStack(spacing: Metrics.compact) {
+                Label("Mac storage", systemImage: "internaldrive")
                     .font(TypeScale.headline)
+                    .foregroundStyle(Palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                if let disk = model.diskSpace.disk {
-                    Text("\(DiskSpaceFormat.bytes(disk.total)) Total")
-                        .foregroundStyle(Palette.secondary)
+                Spacer(minLength: Metrics.compact)
+                if let disk = snapshot?.disk, disk.total > 0 {
+                    Text("\(DiskSpaceFormat.bytes(disk.total)) total")
+                        .foregroundStyle(Palette.textSecondary)
                         .font(TypeScale.body)
                         .monospacedDigit()
                 }
             }
-            if let disk = model.diskSpace.disk, disk.total > 0 {
-                HStack(spacing: Metrics.inner) {
-                    capacityBar(disk: disk, trash: model.diskSpace.trash, reveal: reveal, height: 16, low: model.diskSpace.isLow)
-                    // One shared rule for the used share: 100% only for a disk that is really full, an unknown reading
-                    // is unknown, and the number VoiceOver reads is the number on screen.
-                    let percent = DiskSpaceFormat.usedPercent(disk)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        if let percent {
-                            AnimatedPercentText(percent: Double(percent) * reveal)
-                                .font(TypeScale.statValue)
-                                .foregroundStyle(model.diskSpace.isLow ? Palette.warning : Palette.cream)
-                        } else {
-                            Text("–")
-                                .font(TypeScale.statValue)
-                                .foregroundStyle(Palette.secondary)
-                        }
-                        Text("Used")
+            if let disk = snapshot?.disk, let percent = DiskSpaceFormat.usedPercent(disk) {
+                let low = Double(disk.available) / Double(disk.total) < 0.1
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.compact) {
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.inset) {
+                        Text(DiskSpaceFormat.bytes(disk.available))
+                            .font(compact ? TypeScale.statValue : TypeScale.display)
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.textPrimary)
+                        Text("available")
+                            .font(TypeScale.body)
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: Metrics.compact)
+                    HStack(alignment: .firstTextBaseline, spacing: Metrics.tight) {
+                        AnimatedPercentText(percent: Double(percent) * reveal)
+                            .font(TypeScale.panelStat)
+                            .foregroundStyle(low ? Palette.warning : Palette.textPrimary)
+                        Text("used")
                             .font(TypeScale.caption)
-                            .foregroundStyle(Palette.secondary)
+                            .foregroundStyle(Palette.textSecondary)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Storage used")
-                    .accessibilityValue((percent.map { "\($0) percent" } ?? "not measured")
-                                        + (model.diskSpace.isLow ? ", nearly full" : ""))
+                    .accessibilityValue("\(percent) percent" + (low ? ", nearly full" : ""))
                 }
-                HStack(spacing: Metrics.section) {
-                    storageLegend("Used", value: disk.used, color: model.diskSpace.isLow ? Palette.warning : Palette.freeAction)
+                capacityBar(disk: disk, trash: snapshot?.trash, reveal: reveal, height: compact ? 12 : 16, low: low)
+                ChipFlowLayout(spacing: Metrics.section) {
+                    storageLegend("Used", value: disk.used, color: low ? Palette.warning : Palette.freeAction)
                     storageLegend("Available", value: disk.available, color: Palette.mint)
-                    if let trash = model.diskSpace.trash, trash.state == .measured, trash.bytes > 0 {
+                    if let trash = snapshot?.trash, trash.state == .measured, trash.bytes > 0 {
                         storageLegend("\(TrashWording.name)", value: trash.bytes, color: Palette.peach)
+                            .help("Space used by the \(TrashWording.name) is included in used storage.")
+                            .accessibilityLabel("\(TrashWording.name), included in used storage, \(DiskSpaceFormat.bytes(trash.bytes))")
                     }
                 }
+                if low {
+                    Label("Less than a tenth of this disk is available.", systemImage: "exclamationmark.triangle.fill")
+                        .font(TypeScale.captionStrong)
+                        .foregroundStyle(Palette.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if snapshot?.trash?.state == .needsFullDiskAccess {
+                    Text("The \(TrashWording.name) size needs Full Disk Access.")
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else if snapshot == nil {
+                HStack(spacing: Metrics.control) {
+                    WorkingSpinner(size: 16).accessibilityHidden(true)
+                    Text("Reading disk capacity…")
+                        .font(TypeScale.body)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
+                .accessibilityElement(children: .combine)
             } else {
-                Text(model.diskSpace.snapshot == nil ? "Reading disk capacity…" : "Disk capacity unavailable")
-                    .font(TypeScale.body)
-                    .foregroundStyle(Palette.secondary)
+                ErrorStateView(
+                    title: "Disk capacity unavailable",
+                    message: "Couldn't read the startup disk. Try again to refresh the reading.",
+                    inline: true,
+                    retryTitle: refreshingDisk ? "Reading…" : "Try Again",
+                    retry: {
+                        guard !refreshingDisk else { return }
+                        refreshingDisk = true
+                        Task {
+                            await model.diskSpace.refresh(trash: true)
+                            refreshingDisk = false
+                            if let disk = model.diskSpace.disk, DiskSpaceFormat.usedPercent(disk) != nil {
+                                Announce.post("Disk capacity updated.")
+                            } else {
+                                Announce.post("Disk capacity is still unavailable.")
+                            }
+                        }
+                    })
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .center, spacing: Metrics.compact) {
+                if let disk = snapshot?.disk, DiskSpaceFormat.usedPercent(disk) != nil,
+                   let note = DiskSpaceFormat.purgeableNote(disk) {
+                    Text(note)
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    Motion.perform(reduceMotion) { model.navigate(to: .module(.spaceLens)) }
+                } label: {
+                    HStack(spacing: Metrics.tight) {
+                        Text("Storage Atlas")
+                        Image(systemName: "chevron.right")
+                            .font(TypeScale.glyph)
+                            .accessibilityHidden(true)
+                    }
+                    .font(TypeScale.label)
+                    .foregroundStyle(Palette.pool)
+                    .frame(minHeight: Metrics.minimumTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityHint("Shows which folders and files use disk space")
             }
         }
-        .padding(Metrics.inner)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(compact ? Metrics.section : Metrics.block)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .glassSurface(cornerRadius: Metrics.glassRadius, elevation: .rest)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Mac storage")
     }
 
     private func storageLegend(_ title: String, value: Int64, color: Color) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                Text(DiskSpaceFormat.bytes(value))
-                    .font(TypeScale.bodyStrong)
-                    .foregroundStyle(Palette.cream)
-                    .monospacedDigit()
-                    .contentTransition(reduceMotion ? .identity : .numericText())
-                    .motionAnimation(Motion.screen, value: value)
-            }
+        HStack(alignment: .top, spacing: Metrics.inset) {
+            Circle().fill(color).frame(width: 8, height: 8)
+                .overlay {
+                    if rendering == .highContrast {
+                        Circle().strokeBorder(Palette.cream, lineWidth: 1)
+                    }
+                }
+                .padding(.top, 3)
+                .accessibilityHidden(true)
+            Text(title).font(TypeScale.caption).foregroundStyle(Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(DiskSpaceFormat.bytes(value))
+                .font(TypeScale.captionStrong)
+                .foregroundStyle(Palette.textPrimary)
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .identity : .numericText())
+                .motionAnimation(Motion.screen, value: value)
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func quickActionsRow(compact: Bool, narrow: Bool) -> some View {
         GlassGroup(spacing: Metrics.control) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 148), spacing: Metrics.control), count: narrow ? 2 : 4), spacing: Metrics.control) {
-                quickTile(compact, .cleanup, title: "Clean up", subtitle: "Remove temporary files and cache",
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 148), spacing: Metrics.control), count: narrow ? 2 : 4),
+                      spacing: Metrics.control) {
+                quickTile(compact, .cleanup, subtitle: "Temporary files and caches",
                           emblem: .cleanup, tint: Palette.freeAction)
-                quickTile(compact, .performance, title: "Performance", subtitle: "Run maintenance and check what starts up",
+                quickTile(compact, .performance, subtitle: "Maintenance and startup items",
                           emblem: .performance, tint: Palette.turquoise)
-                quickTile(compact, .protection, title: "Privacy", subtitle: "Review permissions and background items",
+                quickTile(compact, .protection, subtitle: "Permissions and privacy",
                           emblem: .protection, tint: Palette.vermilion)
-                quickTile(compact, .applications, title: "Manage apps", subtitle: "Update, uninstall and remove leftovers",
+                quickTile(compact, .applications, subtitle: "Updates and uninstalling",
                           emblem: .applications, tint: Palette.sunset)
             }
         }
@@ -268,28 +489,35 @@ struct HomeView: View {
     private func quickTile(
         _ compact: Bool,
         _ module: ModuleID,
-        title: String,
         subtitle: String,
         emblem: OpticalUtilityEmblem.Kind,
         tint: Color
     ) -> some View {
-        Button {
-            Motion.perform(reduceMotion) { model.showModule(module) }
+        let title = ModuleStyle.of(module).title
+        let shape = RoundedRectangle(cornerRadius: Metrics.companionRadius, style: .continuous)
+        return Button {
+            Motion.perform(reduceMotion) { model.navigate(to: .module(module)) }
         } label: {
-            HStack(alignment: .center, spacing: 9) {
-                OpticalUtilityEmblem(kind: emblem, accent: tint, size: compact ? 30 : 34)
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: Metrics.control) {
+                OpticalUtilityEmblem(kind: emblem, accent: tint, size: compact ? 30 : 36)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text(title)
                         .font(TypeScale.bodyStrong)
-                        .foregroundStyle(Palette.cream)
-                        .lineLimit(2)
+                        .foregroundStyle(Palette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(subtitle)
                         .font(TypeScale.caption)
-                        .foregroundStyle(Palette.secondary)
-                        .lineLimit(2)
+                        .foregroundStyle(Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let badge = model.moduleBadges[module] {
+                        Text("Last result: \(badge)")
+                            .font(TypeScale.captionStrong)
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.textPrimary)
+                    }
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(TypeScale.glyph)
                     .foregroundStyle(hoveredModule == module ? tint : Palette.secondary)
@@ -297,28 +525,31 @@ struct HomeView: View {
                     .motionAnimation(Motion.spring, value: hoveredModule == module)
                     .accessibilityHidden(true)
             }
-            .padding(Metrics.control)
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: compact ? 78 : 88, alignment: .leading)
-            .glassSurface(cornerRadius: 20, tint: tint.opacity(0.12), interactive: true, elevation: .rest)
-            .pressable(in: RoundedRectangle(cornerRadius: 20, style: .continuous), lift: false)
+            .padding(compact ? Metrics.control : Metrics.section)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: compact ? 68 : 88, maxHeight: .infinity, alignment: .leading)
+            .glassSurface(cornerRadius: Metrics.companionRadius, tint: tint.opacity(0.10), interactive: true, elevation: .rest)
+            .pressable(in: shape, lift: false)
         }
         .buttonStyle(.plain)
+        .contentShape(.focusEffect, shape)
         .onHover { inside in
             if inside { hoveredModule = module }
             else if hoveredModule == module { hoveredModule = nil }
         }
         .help(subtitle)
         .accessibilityLabel(title)
+        .accessibilityValue(model.moduleBadges[module].map { "Last result \($0)" } ?? "")
         .accessibilityHint(subtitle)
     }
 
-    // MARK: Bottom Telemetry Strip
+    // MARK: Recent Activity
 
     private var telemetryStrip: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Metrics.gap) {
+            HStack(alignment: .top, spacing: Metrics.control) {
                 telemetryCards
             }
+            .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Metrics.control) {
                 telemetryCards
             }
@@ -327,38 +558,46 @@ struct HomeView: View {
 
     @ViewBuilder
     private var telemetryCards: some View {
-        telemetryCard("Latest scan", tint: Palette.mint, symbol: "checkmark.circle.fill",
-                      trailing: nil,
-                      wave: false) {
-            Text(model.settings.lastSmartCare.map { "Completed \(Format.date($0)) · review findings" } ?? "Not scanned yet · run a read-only scan")
+        telemetryCard("Latest scan", tint: Palette.mint,
+                      symbol: model.settings.lastSmartCare == nil ? "clock" : "checkmark.circle.fill",
+                      trailing: nil, hint: "Opens System Overview") {
+            Text(model.settings.lastSmartCare.map { "Completed \(Format.date($0))" } ?? "No scan yet")
         } action: {
-            model.showModule(.smartCare)
+            model.navigate(to: .module(.smartCare))
         }
 
-        telemetryCard("Last Cleanup", tint: Palette.peach, symbol: "paintbrush.pointed.fill",
+        telemetryCard("Last cleanup", tint: Palette.peach, symbol: "paintbrush.pointed.fill",
                       trailing: lastCleanup.map { Format.bytes($0.bytes) },
-                      wave: false) {
-            if let lastCleanup {
+                      hint: "Opens Recovery Centre") {
+            if !historyLoaded {
+                Text("Reading cleanup history…")
+            } else if model.history.lastError != nil {
+                Text("Couldn't read cleanup history")
+            } else if let lastCleanup {
                 Text("\(Format.date(lastCleanup.date)) · moved to \(TrashWording.name)")
                     .monospacedDigit()
             } else {
-                Text("All \(TrashWording.name) moves keep Undo history")
+                Text("No cleanup yet")
             }
         } action: {
             model.navigate(to: .history)
         }
 
-        telemetryCard("Memory Usage", tint: Palette.turquoise, symbol: "memorychip.fill",
+        telemetryCard("Memory usage", tint: Palette.turquoise, symbol: "memorychip.fill",
                       trailing: memory.map { $0.usedFraction.formatted(.percent.precision(.fractionLength(0))) },
-                      wave: false) {
+                      hint: "Opens Resource Monitor") {
             if let memory {
-                Text("\(Format.bytes(Int64(clamping: memory.used))) / \(Format.bytes(Int64(clamping: memory.physical)))")
+                Text("\(Format.bytes(Int64(clamping: memory.used))) of \(Format.bytes(Int64(clamping: memory.physical)))")
                     .monospacedDigit()
-            } else {
+            } else if !memoryLoaded {
+                Text("Reading memory usage…")
+            } else if model.roots.isOverridden {
                 Text("Open Resource Monitor")
+            } else {
+                Text("Memory reading unavailable")
             }
         } action: {
-            model.showModule(.performance)
+            model.navigate(to: .module(.performance))
         }
     }
 
@@ -367,76 +606,47 @@ struct HomeView: View {
         tint: Color,
         symbol: String,
         trailing: String? = nil,
-        wave: Bool = false,
+        hint: String,
         @ViewBuilder content: () -> Content,
         action: @escaping () -> Void
     ) -> some View {
-        Button {
+        let shape = RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+        return Button {
             Motion.perform(reduceMotion) { action() }
         } label: {
-            VStack(alignment: .leading, spacing: Metrics.compact) {
-                HStack(spacing: Metrics.inner) {
-                    IconTile(symbol: symbol, accent: tint, size: 34, prominent: true)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(TypeScale.headline).foregroundStyle(Palette.cream)
-                        content().font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                    }
-                    Spacer(minLength: 4)
-                    if let trailing {
-                        Text(trailing)
-                            .font(TypeScale.bodyStrong)
-                            .monospacedDigit()
-                            .foregroundStyle(Palette.cream)
-                    }
+            HStack(spacing: Metrics.control) {
+                Image(systemName: symbol)
+                    .font(TypeScale.headline)
+                    .foregroundStyle(tint)
+                    .frame(width: 30, height: 30)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.12)))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.pair) {
+                    Text(title).font(TypeScale.bodyStrong).foregroundStyle(Palette.textPrimary)
+                    content().font(TypeScale.caption).foregroundStyle(Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Metrics.tight)
+                if let trailing {
+                    Text(trailing)
+                        .font(TypeScale.bodyStrong)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.textPrimary)
+                        .fixedSize()
                 }
             }
-            .padding(Metrics.control)
-            .padding(.bottom, wave ? 12 : 0)
-            .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-            .background(alignment: .bottom) {
-                if wave {
-                    telemetryWave(tint: tint)
-                        .frame(height: 28)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-            }
-            .glassSurface(cornerRadius: 20, tint: tint.opacity(0.14), interactive: true, elevation: .rest)
-            .pressable(in: RoundedRectangle(cornerRadius: 20, style: .continuous), lift: false)
+            .padding(Metrics.inner)
+            .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity, alignment: .leading)
+            .glassSurface(cornerRadius: Metrics.panelRadius, elevation: .rest)
+            .pressable(in: shape, lift: false)
         }
         .buttonStyle(.plain)
+        .contentShape(.focusEffect, shape)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(hint)
     }
 
-    private func telemetryWave(tint: Color) -> some View {
-        Canvas { context, size in
-            let w = size.width, h = size.height
-            guard w > 0, h > 0 else { return }
-            var line = Path()
-            line.move(to: CGPoint(x: 0, y: h * 0.65))
-            line.addCurve(to: CGPoint(x: w * 0.35, y: h * 0.38),
-                          control1: CGPoint(x: w * 0.12, y: h * 0.72),
-                          control2: CGPoint(x: w * 0.24, y: h * 0.28))
-            line.addCurve(to: CGPoint(x: w * 0.70, y: h * 0.56),
-                          control1: CGPoint(x: w * 0.48, y: h * 0.50),
-                          control2: CGPoint(x: w * 0.58, y: h * 0.68))
-            line.addCurve(to: CGPoint(x: w, y: h * 0.28),
-                          control1: CGPoint(x: w * 0.82, y: h * 0.42),
-                          control2: CGPoint(x: w * 0.90, y: h * 0.18))
-
-            var area = line
-            area.addLine(to: CGPoint(x: w, y: h))
-            area.addLine(to: CGPoint(x: 0, y: h))
-            area.closeSubpath()
-
-            context.fill(area, with: .linearGradient(
-                Gradient(colors: [tint.opacity(0.32), tint.opacity(0.04)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
-            context.stroke(line, with: .color(tint.opacity(0.75)), lineWidth: 1.5)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// `low`: under a tenth free, so the used fill turns to the caution colour instead of the calm teal.
+    /// `low`: under a tenth free, so the used fill turns to the caution colour.
     private func capacityBar(disk: DiskStatus, trash: TrashStatus?, reveal: Double, height: CGFloat,
                              low: Bool = false) -> some View {
         let total = max(1.0, Double(disk.total))
@@ -453,7 +663,7 @@ struct HomeView: View {
             let trashW = trashBytes > 0 ? min(w, max(4 * clampedReveal, w * trashFrac)) : 0
             let usedW = max(0, min(w - trashW, w * usedFrac))
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.mint.opacity(0.24))
+                Capsule().fill(Palette.mint.opacity(rendering == .highContrast ? 0.35 : 0.24))
                 HStack(spacing: 1) {
                     if usedW > 0 {
                         Rectangle()
@@ -470,7 +680,8 @@ struct HomeView: View {
                 }
                 .clipShape(Capsule())
             }
-            .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
+            .overlay(Capsule().strokeBorder(Palette.cream.opacity(rendering == .highContrast ? 0.8 : 0.32),
+                                            lineWidth: rendering == .highContrast ? 1.5 : 0.75))
         }
         .frame(height: height)
         .accessibilityHidden(true)

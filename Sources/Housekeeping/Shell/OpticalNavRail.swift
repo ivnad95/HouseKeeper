@@ -76,7 +76,7 @@ enum NavItem: Hashable, Identifiable {
 struct OpticalNavRail: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reduceMotionEffective) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @GlassRendering private var rendering
     @Namespace private var selectionLens
     let collapsed: Bool
 
@@ -115,25 +115,7 @@ struct OpticalNavRail: View {
         .padding(.bottom, 12)
         .frame(width: collapsed ? Self.compactWidth : Self.expandedWidth)
         .frame(maxHeight: .infinity)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Palette.backgroundInk.opacity(opaque ? 0.94 : 0.36))
-                .overlay {
-                    if !opaque {
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(LinearGradient(
-                                colors: [Palette.auroraCoral.opacity(0.10), .clear, Palette.auroraWarm.opacity(0.16)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ))
-                    }
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(Palette.cream.opacity(0.14), lineWidth: 0.75)
-                }
-        }
-        .elevated(.raised)
+        .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.auroraCoral.opacity(0.10), elevation: .raised)
         .focusEffectDisabled(!model.keyboardNavigated)
         .onAppear(perform: watchForKeyboardNavigation)
         .onChange(of: model.keyboardNavigated) { stopWatchingForKeyboardNavigation() }
@@ -147,7 +129,7 @@ struct OpticalNavRail: View {
             if hovered != .toggle { hovered = nil }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Navigation Rail")
+        .accessibilityLabel("Navigation rail")
     }
 
     // MARK: Brand
@@ -163,9 +145,9 @@ struct OpticalNavRail: View {
                         Text("HouseKeeper")
                             .font(TypeScale.headline)
                             .foregroundStyle(Palette.cream)
-                        Text("Mac Care & Optimisation")
+                        Text("Mac care and optimisation")
                             .font(TypeScale.footnote)
-                            .foregroundStyle(Palette.tertiary)
+                            .foregroundStyle(Palette.textSecondary)
                     }
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -369,11 +351,12 @@ private struct OpticalNavRow: View {
 
     var body: some View {
         let accent = Palette.freeAction
-        let highContrast = contrast == .increased
+        let highContrast = contrast == .increased || GlassSupport.forceHighContrast
         Button(action: action) {
             HStack(spacing: 11) {
                 Image(systemName: item.symbol)
                     .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                    .accessibilityHidden(true)
                     .foregroundStyle(selected || hovering || highContrast ? Palette.cream : Palette.secondary)
                     .frame(width: 22, height: 22)
                     .scaleEffect(hovering && !reduceMotion ? 1.08 : 1)
@@ -425,7 +408,7 @@ private struct OpticalNavRow: View {
                             )
                         )
                         .shadow(color: accent.opacity(0.28), radius: 8, y: 2)
-                        .matchedGeometryEffect(id: "nav.lens", in: selection)
+                        .matchedGeometryEffect(id: "nav.lens", in: selection, isSource: !reduceMotion)
                 }
             }
             .motionAnimation(Motion.magneticHover, value: hovering)

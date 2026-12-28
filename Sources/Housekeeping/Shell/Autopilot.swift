@@ -57,6 +57,20 @@ enum Autopilot {
             model.showHome()
         case "utilities":
             model.showUtilities()
+        case "home:palette", "home:scanning", "home:results", "home:autohide":
+            guard model.roots.isOverridden else { return }
+            model.showHome()
+            if step == "home:palette" {
+                NotificationCenter.default.post(name: .openCommandPalette, object: nil)
+            } else if step == "home:scanning" {
+                model.flow(.smartCare)?.previewScanning(path: model.roots.home("Library/Caches").path, items: 1_248)
+            } else if step == "home:results" {
+                guard let smart = model.flow(.smartCare) else { return }
+                smart.startScan()
+                _ = await waitUntil({ smart.phase == .results })
+            } else {
+                model.sidebarCollapsedByUser = true
+            }
         case "scanning":
             model.showModule(.cleanup)
             if model.roots.isOverridden {

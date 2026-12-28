@@ -20,11 +20,11 @@ struct RootView: View {
                                 DevRootBanner(path: model.roots.root.path)
                             }
 #endif
-                            ForEach(model.storageProblems, id: \.self) { problem in
-                                Banner(symbol: "exclamationmark.triangle", text: problem, tint: Palette.warning)
+                            if !model.storageProblems.isEmpty {
+                                StorageProblemBanner(problems: model.storageProblems)
                             }
-                            if access == .banner { OnboardingAccessBanner().transition(.blurFade) }
-                            if model.access.justGranted { OnboardingGrantedNote().transition(.blurFade) }
+                            if access == .banner { OnboardingAccessBanner().transition(reduceMotion ? .identity : .blurFade) }
+                            if model.access.justGranted { OnboardingGrantedNote().transition(reduceMotion ? .identity : .blurFade) }
                             Spacer(minLength: 0)
                         }
                         .padding(.leading, 78) // clear top-left window traffic lights cleanly
@@ -35,7 +35,7 @@ struct RootView: View {
                         OnboardingAccessCard()
                             .padding(.horizontal, Metrics.inner)
                             .padding(.top, showsBannerRow ? 0 : 28)
-                            .transition(.blurFade)
+                            .transition(reduceMotion ? .identity : .blurFade)
                     }
                     GeometryReader { geometry in
                         content
@@ -50,6 +50,8 @@ struct RootView: View {
                 .padding(.top, showsBannerRow || access == .card ? 0 : 22)
                 .motionAnimation(Motion.spring, value: access)
                 .motionAnimation(Motion.spring, value: model.access.justGranted)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(currentDestination.title)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { columnHeight = $0 }
                 .onChange(of: access == .card && contentHeight > areaHeight + 1) { _, cardOverflows in
                     if cardOverflows { blockCardIfStillOverflowing() }
@@ -64,6 +66,8 @@ struct RootView: View {
                 }
                 .zIndex(15)
             }
+            .disabled(showCommandPalette)
+            .accessibilityHidden(showCommandPalette)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .background(GlassBackdrop(accent: backdropAccent, atmosphere: currentAtmosphere))
@@ -90,6 +94,13 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openCommandPalette)) { _ in
             showCommandPalette = true
+        }
+        .onChange(of: currentDestination) { _, destination in
+            Announce.post(destination.title)
+        }
+        .onChange(of: model.storageProblems) { old, problems in
+            let added = problems.filter { !old.contains($0) }
+            if !added.isEmpty { Announce.post(added.joined(separator: ". ")) }
         }
 #if !APP_STORE
         .onReceive(NotificationCenter.default.publisher(for: .openProComparison)) { _ in
@@ -252,7 +263,7 @@ struct RootView: View {
                     }
                 }
                 .id(destination)
-                .transition(reduceMotion ? .opacity : .screenSwitch)
+                .transition(reduceMotion ? .identity : .screenSwitch)
                 .zIndex(2)
             }
         }
@@ -300,6 +311,62 @@ struct Banner: View {
     }
 }
 
+/// Storage errors can be read in full, even when the banner truncates them.
+private struct StorageProblemBanner: View {
+    let problems: [String]
+    @State private var showingDetails = false
+
+    var body: some View {
+        Button {
+            showingDetails.toggle()
+        } label: {
+            Banner(symbol: "exclamationmark.triangle",
+                   text: problems.count == 1 ? problems[0] : "\(problems.count) problems reading or saving app data",
+                   tint: Palette.warning)
+        }
+        .buttonStyle(.plain)
+        .contentShape(.focusEffect, Capsule())
+        .accessibilityLabel(problems.joined(separator: ". "))
+        .accessibilityHint("Shows the full details")
+        .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: Metrics.inner) {
+                Text("App data problems")
+                    .font(TypeScale.headline)
+                    .accessibilityAddTraits(.isHeader)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Metrics.control) {
+                        ForEach(problems, id: \.self) { problem in
+                            Label {
+                                Text(problem)
+                                    .foregroundStyle(Palette.textPrimary)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .foregroundStyle(Palette.warning)
+                                    .accessibilityHidden(true)
+                            }
+                            .font(TypeScale.body)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 240)
+                HStack {
+                    Spacer()
+                    Button("Close") { showingDetails = false }
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding(Metrics.card)
+            .frame(width: 400)
+            .foregroundStyle(Palette.textPrimary)
+            .background(Palette.backgroundBottom)
+        }
+    }
+}
+
 private struct ReduceMotionKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -315,104 +382,292 @@ extension EnvironmentValues {
 /// ⌘K Command Palette for instant keyboard search and navigation across all workspaces.
 private struct CommandPaletteOverlay: View {
     @Environment(AppModel.self) private var model
+    @GlassRendering private var rendering
     @Binding var isPresented: Bool
     @State private var query = ""
+    @State private var highlighted: String?
     @FocusState private var searchFocused: Bool
+    @AccessibilityFocusState private var searchAccessibilityFocused: Bool
 
     private struct WorkspaceItem: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let action: (AppModel) -> Void
+        let destination: ShellDestination
+        let keywords: String
+        var id: String { destination.title }
+        var title: String { destination.title }
+        var symbol: String { destination.symbol }
+
+        @MainActor var detail: String {
+            switch destination {
+            case .home: "Scan your Mac and check storage"
+            case .module(let module): ModuleStyle.of(module).claim
+            case .utilities: "Open additional maintenance tools"
+            case .history: "Review cleanup history and put items back"
+            case .settings: "Change scanning, exclusions and accessibility settings"
+            }
+        }
+
+        @MainActor var shortcut: String? {
+            guard case .module(let module) = destination,
+                  let index = AppCommands.modules.firstIndex(of: module) else { return nil }
+            return "⌘\(index + 1)"
+        }
     }
 
     private static let items: [WorkspaceItem] = [
-        WorkspaceItem(id: "home", title: "Home", symbol: "house.fill") { $0.showHome() },
-        WorkspaceItem(id: "overview", title: "System Overview", symbol: "gauge.with.dots.needle.33percent") { navigate($0, to: .smartCare) },
-        WorkspaceItem(id: "atlas", title: "Storage Atlas", symbol: "square.grid.2x2") { navigate($0, to: .spaceLens) },
-        WorkspaceItem(id: "explorer", title: "File Explorer", symbol: "folder") { navigate($0, to: .myClutter) },
-        WorkspaceItem(id: "reclaim", title: "Reclaim", symbol: "trash") { navigate($0, to: .cleanup) },
-        WorkspaceItem(id: "monitor", title: "Resource Monitor", symbol: "cpu") { navigate($0, to: .performance) },
-        WorkspaceItem(id: "privacy", title: "Privacy & Integrity", symbol: "lock.shield") { navigate($0, to: .protection) },
-        WorkspaceItem(id: "apps", title: "App Manager", symbol: "square.stack.3d.up") { navigate($0, to: .applications) },
-        WorkspaceItem(id: "utilities", title: "Utilities", symbol: "wrench.and.screwdriver") { $0.showUtilities() },
-        WorkspaceItem(id: "recovery", title: "Recovery Centre", symbol: "arrow.uturn.backward.circle") {
-            $0.showingHistory = true
-            $0.showingSettings = false
-        },
-        WorkspaceItem(id: "settings", title: "Settings", symbol: "gearshape") { $0.showSettings() }
+        WorkspaceItem(destination: .home, keywords: "dashboard start"),
+        WorkspaceItem(destination: .module(.smartCare), keywords: "scan smart care"),
+        WorkspaceItem(destination: .module(.spaceLens), keywords: "disk space storage map"),
+        WorkspaceItem(destination: .module(.myClutter), keywords: "files duplicates large downloads"),
+        WorkspaceItem(destination: .module(.cleanup), keywords: "clean cleanup cache junk"),
+        WorkspaceItem(destination: .module(.performance), keywords: "performance memory cpu maintenance"),
+        WorkspaceItem(destination: .module(.protection), keywords: "privacy security permissions"),
+        WorkspaceItem(destination: .module(.applications), keywords: "apps uninstall update"),
+        WorkspaceItem(destination: .utilities, keywords: "tools"),
+        WorkspaceItem(destination: .history, keywords: "history undo restore put back"),
+        WorkspaceItem(destination: .settings, keywords: "preferences accessibility exclusions")
     ]
 
-    private static func navigate(_ model: AppModel, to module: ModuleID) {
-        model.seenModules.insert(module)
-        model.showModule(module)
+    private var filtered: [WorkspaceItem] {
+        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !terms.isEmpty else { return Self.items }
+        let matches = Self.items.filter { item in
+            let text = [item.title, item.keywords, item.detail].joined(separator: " ")
+            return terms.allSatisfy { text.localizedStandardContains($0) }
+        }
+        // Title matches come before matches in descriptions or keywords.
+        let query = terms.joined(separator: " ")
+        return matches.filter { $0.title.localizedStandardContains(query) }
+            + matches.filter { !$0.title.localizedStandardContains(query) }
     }
 
-    private var filtered: [WorkspaceItem] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return Self.items }
-        return Self.items.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
+    private var current: ShellDestination {
+        if model.showingUtilities { return .utilities }
+        if model.showingHistory { return .history }
+        if model.showingSettings { return .settings }
+        if model.showingHome { return .home }
+        return .module(model.selectedModule)
+    }
+
+    private var selected: WorkspaceItem? {
+        filtered.first(where: { $0.id == highlighted }) ?? filtered.first
     }
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.52)
-                .ignoresSafeArea()
-                .onTapGesture { isPresented = false }
-            VStack(spacing: 0) {
-                HStack(spacing: Metrics.compact) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(Palette.secondary)
-                    TextField("Jump to workspace…", text: $query)
-                        .textFieldStyle(.plain)
-                        .font(TypeScale.title)
-                        .focused($searchFocused)
-                        .onSubmit {
-                            if let first = filtered.first { select(first) }
-                        }
-                    Button("Esc") { isPresented = false }
-                        .buttonStyle(.plain)
-                        .font(TypeScale.caption)
-                        .foregroundStyle(Palette.tertiary)
-                        .keyboardShortcut(.cancelAction)
-                }
-                .padding(Metrics.card)
-                Divider().opacity(0.15)
-                ScrollView {
-                    VStack(spacing: Metrics.pair) {
-                        ForEach(filtered) { item in
-                            Button { select(item) } label: {
-                                HStack(spacing: Metrics.compact) {
-                                    Image(systemName: item.symbol)
-                                        .foregroundStyle(Palette.freeAction)
-                                        .frame(width: 20)
-                                    Text(item.title)
-                                        .font(TypeScale.body)
-                                        .foregroundStyle(Palette.cream)
-                                    Spacer()
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(rendering.isSolid ? 0.72 : 0.52)
+                    .ignoresSafeArea()
+                    .onTapGesture { isPresented = false }
+                    .accessibilityHidden(true)
+                VStack(spacing: 0) {
+                    HStack(spacing: Metrics.control) {
+                        Image(systemName: "magnifyingglass")
+                            .font(TypeScale.headline)
+                            .foregroundStyle(Palette.textSecondary)
+                            .accessibilityHidden(true)
+                        TextField("Search workspaces…", text: $query, prompt: Text(""))
+                            .textFieldStyle(.plain)
+                            .overlay(alignment: .leading) {
+                                if query.isEmpty {
+                                    Text("Search workspaces…")
+                                        .font(TypeScale.columnTitle)
+                                        .foregroundStyle(Palette.textSecondary)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
                                 }
-                                .padding(.horizontal, Metrics.compact)
-                                .padding(.vertical, Metrics.inset)
-                                .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .font(TypeScale.columnTitle)
+                            .focused($searchFocused)
+                            .accessibilityFocused($searchAccessibilityFocused)
+                            .accessibilityLabel("Search workspaces")
+                            .accessibilityHint("Use the up and down arrow keys to choose a workspace, then press Return to open it.")
+                            .onSubmit {
+                                if let selected { select(selected) }
+                            }
+                            .onKeyPress(.downArrow) { move(1); return .handled }
+                            .onKeyPress(.upArrow) { move(-1); return .handled }
+                        Button { isPresented = false } label: {
+                            Text("Esc")
+                                .font(TypeScale.captionStrong)
+                                .foregroundStyle(Palette.textSecondary)
+                                .padding(.horizontal, Metrics.compact)
+                                .frame(minWidth: 32, minHeight: Metrics.minimumTarget)
+                                .background(RoundedRectangle(cornerRadius: 6).fill(Palette.panelStrong))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityLabel("Close command palette")
+                    }
+                    .padding(Metrics.card)
+                    Divider().overlay(Palette.hairline)
+                    if filtered.isEmpty {
+                        VStack(spacing: Metrics.compact) {
+                            Image(systemName: "magnifyingglass")
+                                .font(TypeScale.title)
+                                .foregroundStyle(Palette.textTertiary)
+                                .accessibilityHidden(true)
+                            Text("No workspaces found")
+                                .font(TypeScale.headline)
+                                .foregroundStyle(Palette.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Try another name, such as storage, apps or settings.")
+                                .font(TypeScale.body)
+                                .foregroundStyle(Palette.textSecondary)
+                                .multilineTextAlignment(.center)
+                            Button("Clear Search") {
+                                query = ""
+                                searchFocused = true
+                            }
+                            .buttonStyle(SecondaryButtonStyle(compact: true))
+                            .padding(.top, Metrics.tight)
+                        }
+                        .padding(Metrics.block)
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(spacing: Metrics.pair) {
+                                    ForEach(filtered) { item in
+                                        row(item).id(item.id)
+                                    }
+                                }
+                                .padding(Metrics.compact)
+                            }
+                            .scrollClipDisabled(false)
+                            .frame(height: min(CGFloat(filtered.count) * 48 + Metrics.section,
+                                               max(160, geometry.size.height - 180), 392))
+                            .clipped()
+                            .contentShape(Rectangle())
+                            .onChange(of: highlighted) { _, id in
+                                guard let id else { return }
+                                Motion.withoutAnimation { proxy.scrollTo(id) }
+                            }
                         }
                     }
-                    .padding(Metrics.compact)
+                    Divider().overlay(Palette.hairline)
+                    HStack(spacing: Metrics.section) {
+                        Text("↑↓ Choose")
+                        Text("↩ Open")
+                        Spacer()
+                        Text(filtered.count == 1 ? "1 workspace" : "\(filtered.count) workspaces")
+                            .monospacedDigit()
+                    }
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.textSecondary)
+                    .padding(.horizontal, Metrics.card)
+                    .padding(.vertical, Metrics.control)
+                    .background(Palette.backgroundBottom)
+                    .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: Metrics.cardRadius,
+                                                      bottomTrailingRadius: Metrics.cardRadius, style: .continuous))
+                    .zIndex(1)
                 }
-                .frame(maxHeight: 300)
+                .frame(width: min(Metrics.sheetWidthWide, max(0, geometry.size.width - 2 * Metrics.page)))
+                .background {
+                    RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                        .fill(Palette.backgroundBottom.opacity(rendering.isSolid ? 1 : 0.92))
+                }
+                .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .floating)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Command palette")
+                .accessibilityAddTraits(.isModal)
             }
-            .frame(width: 480)
-            .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .floating)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onAppear { searchFocused = true }
+        .onAppear {
+#if HOUSEKEEPER_DEV
+            if model.roots.isOverridden,
+               ProcessInfo.processInfo.environment["HK_AUTOPILOT"] == "home:palette",
+               let initial = ProcessInfo.processInfo.environment["HK_PALETTE_QUERY"] {
+                query = initial
+            }
+#endif
+            searchFocused = true
+            searchAccessibilityFocused = true
+        }
+        .task {
+            // Wait until the background has been disabled and the overlay is in the window.
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+            searchFocused = true
+        }
+        .onChange(of: query) {
+            highlighted = filtered.first?.id
+            if filtered.isEmpty {
+                Announce.post("No workspaces found")
+            }
+        }
+    }
+
+    private func row(_ item: WorkspaceItem) -> some View {
+        let active = selected?.id == item.id
+        let isCurrent = current == item.destination
+        let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
+        return Button { select(item) } label: {
+            HStack(spacing: Metrics.control) {
+                Image(systemName: item.symbol)
+                    .font(TypeScale.bodyEmphasis)
+                    .foregroundStyle(active ? Palette.freeAction : Palette.textSecondary)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.pair) {
+                    Text(item.title)
+                        .font(active ? TypeScale.bodyStrong : TypeScale.bodyEmphasis)
+                        .foregroundStyle(Palette.textPrimary)
+                    Text(item.detail)
+                        .font(TypeScale.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: Metrics.compact)
+                if isCurrent {
+                    Text("Current")
+                        .font(TypeScale.captionStrong)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                if let shortcut = item.shortcut {
+                    Text(shortcut)
+                        .font(TypeScale.caption.monospaced())
+                        .foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .padding(.horizontal, Metrics.control)
+            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+            .background {
+                shape.fill(active ? Palette.freeAction.opacity(0.14) : .clear)
+            }
+            .overlay {
+                if active {
+                    shape.strokeBorder(rendering == .highContrast ? Palette.cream : Palette.freeAction.opacity(0.45),
+                                       lineWidth: rendering == .highContrast ? 1.5 : 1)
+                        .allowsHitTesting(false)
+                }
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { highlighted = item.id }
+        }
+        .accessibilityLabel(item.title)
+        .accessibilityValue(isCurrent ? "Current workspace" : "")
+        .accessibilityHint(item.detail)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func move(_ offset: Int) {
+        let items = filtered
+        guard !items.isEmpty else { return }
+        let index = selected.flatMap { value in items.firstIndex(where: { $0.id == value.id }) } ?? 0
+        let next = (index + offset + items.count) % items.count
+        highlighted = items[next].id
+        Announce.post(items[next].title)
     }
 
     private func select(_ item: WorkspaceItem) {
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            item.action(model)
+        Motion.withoutAnimation {
+            if case .module(let module) = item.destination { model.seenModules.insert(module) }
+            model.navigate(to: item.destination)
             isPresented = false
         }
     }
