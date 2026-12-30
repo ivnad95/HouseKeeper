@@ -1,6 +1,6 @@
 # Premium transformation — implementation report
 
-Branch: `cursor/premium-transformation-6321`  
+Branch: `integrate/premium-final`, based on `cursor/premium-transformation-6321` with pull requests 32, 36, 37 and 38 merged  
 Scope: **Housekeeper Free** (Pro handoff UX only; no Pro app source)
 
 ## Summary
@@ -20,39 +20,47 @@ This pass establishes a **four-tier cleaning classification** in core and UI, un
 
 ## Tests
 
-- **959** tests, **152** suites — all passing (`swift test`).
-- New: `ClassificationTierTests`, `PremiumProtectionFixtureTests`, `PartialScanCancellationTests`.
+- **1073** tests in **160** suites pass, in parallel and with `--no-parallel`. `main` had 949.
+- New coverage: classification precedence, preselection, symlinks, partial and cancelled scans, protected projects, IDE detection, APFS clones, and each removal failure mode.
+- Optional live-Mac and network suites were not run.
 
-## Verification
+## Performance
 
-| Check | Status |
-| --- | --- |
-| `swift build` | Pass |
-| `scripts/bundle-dev.sh` | Pass (build 205) |
-| Protected project fixture | Pass (no preselection under active workplace) |
-| Symlink escape | Pass (`PathGuard.allows` false) |
+Release configuration, fixtures, median of three runs on a busy Mac.
 
-## QA scores (evidence-based)
+| Benchmark | `main` | Now |
+| --- | ---: | ---: |
+| Cleanup scan, 20,000 files | 152 ms | 156 ms |
+| Smart Care total | 166 ms | 193 ms |
+| Classification with active work, 5,000 items | 262 ms | 108 ms |
+| Fold selection, 5,000 items | 373 ms | 7.3 ms |
+| Clutter cancel, 40,000 files | 45 ms | 9.2 ms |
+| Storage Atlas cancel, 40,000 files | 40 ms | 1.3 ms |
 
-| Dimension | Score | Notes |
-| --- | --- | --- |
-| Visual design | 7 | Tokens/chips/Optical scan aligned; full per-screen polish not exhaustive in one pass |
-| Usability | 8 | Tier legend + confirm breakdown improve trust |
-| Motion | 8 | Shared `Motion` / Optical wave on Reclaim scan |
-| Performance | 8 | No regressions in test suite; bench optional via `HK_BENCH=1` |
-| Functionality | 8 | Existing features preserved; classification additive |
-| Reliability | 9 | Strong test harness + new safety tests |
-| Cleaning intelligence | 8 | Tiers + broader editor detection |
-| Project protection | 8 | JetBrains/Android Studio workplaces |
-| Product coherence | 8 | Pills and chips consistent across modules |
-| Pro handoff | 8 | Unchanged flow; Free visual tone preserved on `HomeProCard` |
+Smart Care is 16% slower. The first System Overview switch (370 ms) and the return to Reclaim (164 ms) are over budget: tracker item P6-B4.
+
+## QA scores
+
+Scored from tests, code review and in-app renders. The renders cannot draw Liquid Glass.
+
+| Dimension | Score | Evidence and gaps |
+| --- | ---: | --- |
+| Visual design | 7 | Shared components across modules; the normal glass appearance and light mode were not checked |
+| Usability | 8 | Same classification in every module; layout defects P5-B1 and P5-B3 fixed |
+| Accessibility | 7 | Tiers and counts are in VoiceOver values; VoiceOver and keyboard use were not tested live |
+| Motion | 7 | Shared helpers respect Reduce Motion in code; not observed live |
+| Performance | 7 | Scans match `main` and cancelling is much faster; Smart Care and two switches are slower than wanted |
+| Reliability | 8 | 1073 tests pass; the Finder refusal crash is fixed |
+| Cleaning safety | 9 | Advanced and protected items cannot be preselected; protected fixtures stay byte-identical |
+| Pro handoff | 8 | One factual line and a comparison sheet; no price, link or licence change |
 
 ## Remaining limitations
 
-- **Pro app** screens (Studio, Timeline, licence) not in repo — handoff only.
-- **Screenshot baseline** under `docs/screens/baseline/` not fully automated in CI (use `scripts/shoot.sh` locally with `HK_ROOT` fixture).
-- **Per-screen visual redesign** of every surface listed in the plan should continue module-by-module using the new design system.
+- The in-app update check does not find current releases (P7-B1).
+- Real premium screenshots, light appearance and macOS 14–15 are unchecked (P8-B1).
+- Performance items in P6-B4.
+- "Estimated movable" can be higher than the confirmation sheet: only the sheet checks open files and active projects.
 
 ## Release readiness
 
-Suitable for **preview/dev** builds and further UI iteration. Do not ship a production DMG without user sign-off and release gate (`scripts/check-release.sh`).
+**Not ready for a public release**: visual design, accessibility, motion and performance score below 8, and P7-B1 and P8-B1 are open. Suitable for local use and preview builds. A public release needs owner approval and notarisation.
