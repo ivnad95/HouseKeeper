@@ -69,7 +69,7 @@ enum Autopilot {
                 smart.startScan()
                 _ = await waitUntil({ smart.phase == .results })
             } else {
-                model.sidebarCollapsedByUser = true
+                model.settings.navigationMode = .compact // in memory only
             }
         case "scanning":
             model.showModule(.cleanup)

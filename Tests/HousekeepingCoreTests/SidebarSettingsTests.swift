@@ -51,16 +51,13 @@ struct SidebarSettingsTests {
         #expect(store.settings == AppSettings())
     }
 
-    /// keep expanded × review screen × collapsed by the user → icons only?
-    @Test(arguments: [
-        (false, false, false, false), (false, true, false, true),
-        (true, false, false, false), (true, true, false, false),
-        (false, false, true, true), (false, true, true, true),
-        (true, false, true, true), (true, true, true, true),
-    ])
-    func collapseDecision(keep: Bool, screenWantsRoom: Bool, collapsedByUser: Bool, collapsed: Bool) {
-        var settings = AppSettings()
-        settings.keepSidebarExpanded = keep
-        #expect(settings.isSidebarCollapsed(screenWantsRoom: screenWantsRoom, collapsedByUser: collapsedByUser) == collapsed)
+    @Test(arguments: NavigationMode.allCases)
+    func choosingAModeKeepsTheOlderSwitchInStep(mode: NavigationMode) throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let store = SettingsStore(roots: fx.roots)
+        store.update { $0.chooseNavigation(mode) }
+        let reloaded = SettingsStore(roots: fx.roots).settings // the choice survives a relaunch
+        #expect(reloaded.navigationMode == mode)
+        #expect(reloaded.keepSidebarExpanded == (mode == .expanded))
     }
 }
