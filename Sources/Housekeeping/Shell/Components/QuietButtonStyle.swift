@@ -22,13 +22,11 @@ struct LensQuietButtonStyle: ButtonStyle {
             let neutral = tint == Palette.cream
             configuration.label
                 .font(TypeScale.label)
-                .foregroundStyle(neutral ? Palette.cream.opacity(hovering ? 1 : 0.85) : tint)
+                .foregroundStyle(!isEnabled ? Palette.disabledInk : neutral ? Palette.cream.opacity(hovering ? 1 : 0.85) : tint)
                 .padding(.horizontal, Metrics.control)
                 .padding(.vertical, Metrics.tight)
-                .background(Capsule().fill(tint.opacity(configuration.isPressed ? 0.24 : hovering ? 0.18 : neutral ? 0.08 : 0.12)))
-                .contentShape(Capsule())
-                .opacity(isEnabled ? 1 : 0.55)
-                .onHover { hovering = $0 }
+                .background(Capsule().fill(neutral || !isEnabled ? Palette.panel : tint.opacity(0.12)))
+                .pressable(pressed: configuration.isPressed, lift: false, onHover: { hovering = $0 })
         }
     }
 }

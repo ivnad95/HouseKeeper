@@ -105,7 +105,7 @@ struct CompanionSurface: ViewModifier {
                             shape.fill(RadialGradient(colors: [glow.opacity(0.16), glow.opacity(0)], center: .topLeading,
                                                       startRadius: 0, endRadius: 260))
                         }
-                        shape.fill(LinearGradient(colors: [.white.opacity(0.045), .clear], startPoint: .top, endPoint: .center))
+                        shape.fill(LinearGradient(colors: [Palette.gloss.opacity(0.045), .clear], startPoint: .top, endPoint: .center))
                     }
                 }
             }
@@ -116,8 +116,8 @@ struct CompanionSurface: ViewModifier {
                                        lineWidth: rendering == .highContrast ? 1.5 : 1)
                         .allowsHitTesting(false)
                 } else {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(rim), .white.opacity(0.05),
-                                                               .white.opacity(lit ? 0.08 : 0.025)],
+                    shape.strokeBorder(LinearGradient(colors: [Palette.gloss.opacity(rim), Palette.gloss.opacity(0.05),
+                                                               Palette.gloss.opacity(lit ? 0.08 : 0.025)],
                                                       startPoint: .top, endPoint: .bottom), lineWidth: 1)
                         .allowsHitTesting(false)
                 }

@@ -1,10 +1,12 @@
 import AppKit
+import HousekeepingCore
 import SwiftUI
 
 /// Housekeeper's material system: Liquid Glass on macOS 26 and later, a frosted-material fallback on macOS 14–25.
 /// Rules: glass for containers (sidebar, cards, panels, bars, buttons), quiet fills for rows inside them.
-/// Never stack glass on glass. Every container takes the same gloss (`GlassGloss`) on top, so the whole window is
-/// lit from one direction instead of looking like a stack of frosted stickers.
+/// Glass never sits on glass: a surface inside another one (a button on a card) draws a quiet fill by itself, through
+/// `\.onGlass`. Every container takes the same gloss (`GlassGloss`) on top, so the whole window is lit from one
+/// direction instead of looking like a stack of frosted stickers.
 enum GlassSupport {
 #if HOUSEKEEPER_DEV
     /// Development builds: `HK_GLASS_FALLBACK=1` forces the macOS 14–25 look (to check it on a newer Mac).
@@ -36,6 +38,11 @@ enum GlassSupport {
         if reduceTransparency || forceOpaque { return .opaque }
         return isLiquid ? .liquid : .fallback
     }
+}
+
+extension EnvironmentValues {
+    /// True inside a glass surface, where another one becomes a quiet fill.
+    @Entry var onGlass = false
 }
 
 /// Reads the accessibility settings for every shared material.
@@ -92,6 +99,8 @@ private struct SheetChrome: ViewModifier {
                 .allowsHitTesting(false)
             }
             .foregroundStyle(Palette.cream)
+            // A sheet is its own window, even when a control on a card presents it.
+            .environment(\.onGlass, false)
     }
 }
 
@@ -145,11 +154,11 @@ private struct InsetSurface: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
             .background {
-                shape.fill(rendering.isSolid ? Palette.backgroundInk : Palette.backgroundInk.opacity(0.45))
+                shape.fill(rendering.isSolid ? Palette.backgroundInk : Palette.backgroundInk.opacity(PaletteTokens.wellAlpha))
                 if let tint { shape.fill(tint) }
             }
             .overlay {
-                shape.strokeBorder(rendering == .highContrast ? Palette.cream.opacity(0.65) : Palette.cream.opacity(0.10),
+                shape.strokeBorder(rendering == .highContrast ? Palette.cream.opacity(0.65) : Palette.hairline.opacity(0.6),
                                    lineWidth: rendering == .highContrast ? 1.5 : 0.75)
                     .allowsHitTesting(false)
             }
@@ -171,40 +180,54 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     /// `nil`: no shadow (capsules, circles, chips inside a card).
     let elevation: Elevation?
 
+    @Environment(\.onGlass) private var onGlass
+    @Environment(\.colorScheme) private var scheme
+
+    /// A wash that glows on a dark card greys a white one, so the light appearance takes half of it.
+    private var wash: Color? { scheme == .light ? tint?.opacity(0.5) : tint }
+
+    /// Shapes without depth are clear glass, except a tinted one in the light, which needs the body under its half wash.
+    private var hasBody: Bool { elevation != nil || (scheme == .light && tint != nil) }
+
     func body(content: Content) -> some View {
-        let isHighContrast = rendering == .highContrast
         if rendering.isSolid {
-            content.background {
-                shape.fill(Palette.backgroundBottom)
-                if let tint { shape.fill(tint) }
-            }
-            .overlay(shape.strokeBorder(isHighContrast ? Palette.cream.opacity(0.65) : Palette.stroke,
-                                        lineWidth: isHighContrast ? 1.5 : 1).allowsHitTesting(false))
-        } else if GlassSupport.isLiquid, #available(macOS 26.0, *) {
-            // Real Liquid Glass underneath (true refraction on 26); the gloss adds the thickness the material
-            // can't show on a dark backdrop, plus the grain that dithers our gradients.
-            content
-                .background(shape.fill(Palette.backgroundInk.opacity(elevation == nil ? 0 : 0.76)))
-                .glassEffect(glass, in: shape)
-                .overlay {
-                    if isHighContrast {
-                        shape.strokeBorder(Palette.cream.opacity(0.72), lineWidth: 1.5)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .glassGloss(shape, tint: tint, intensity: 0.55, glow: elevation != nil)
-                .elevated(elevation ?? .rest, visible: elevation != nil)
-        } else {
+            let isHighContrast = rendering == .highContrast
             content
                 .background {
+                    shape.fill(onGlass ? Palette.backgroundInk : Palette.backgroundBottom)
+                    if let tint { shape.fill(tint) }
+                }
+                .overlay(shape.strokeBorder(isHighContrast ? Palette.cream.opacity(0.65) : Palette.stroke,
+                                            lineWidth: isHighContrast ? 1.5 : 1).allowsHitTesting(false))
+        } else if onGlass {
+            // On another surface: a raised quiet fill, no second material, gloss or shadow.
+            content
+                .background {
+                    shape.fill(Palette.panel)
+                    if let wash { shape.fill(wash) }
+                }
+                .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 0.75).allowsHitTesting(false))
+        } else if GlassSupport.isLiquid, #available(macOS 26.0, *) {
+            // Real Liquid Glass underneath (true refraction on 26) with a body that keeps text readable; the gloss
+            // adds the thickness the material can't show on an even backdrop, plus the grain that dithers gradients.
+            content
+                .environment(\.onGlass, true)
+                .background(shape.fill(Palette.surface).opacity(hasBody ? 1 : 0))
+                .glassEffect(glass, in: shape)
+                .glassGloss(shape, tint: tint, intensity: 0.55)
+                .elevated(elevation ?? .rest, visible: elevation != nil)
+        } else {
+            // macOS 14–25: a real frosted material carries the blur, the same body colour carries the text.
+            content
+                .environment(\.onGlass, true)
+                .background {
                     ZStack {
-                        // Clean translucent dark-teal glass instead of muddy grey .ultraThinMaterial
-                        shape.fill(Palette.backgroundInk.opacity(0.64))
-                        if let tint { shape.fill(tint.opacity(0.85)) }
+                        shape.fill(.ultraThinMaterial)
+                        shape.fill(Palette.surface)
+                        if let wash { shape.fill(wash.opacity(0.85)) }
                     }
                 }
-                .glassGloss(shape, tint: tint, intensity: 0.55, glow: elevation != nil)
+                .glassGloss(shape, tint: tint, intensity: 0.55)
                 .elevated(elevation ?? .rest, visible: elevation != nil)
         }
     }
@@ -212,7 +235,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     @available(macOS 26.0, *)
     private var glass: Glass {
         var glass = Glass.regular
-        if let tint { glass = glass.tint(tint) }
+        if let wash { glass = glass.tint(wash) }
         if interactive && !reduceMotion { glass = glass.interactive() }
         return glass
     }
@@ -314,16 +337,18 @@ extension View {
 
 /// The window's light. See `AuroraBackdrop`; kept under this name because every screen already asks for it.
 struct GlassBackdrop: View {
+    /// The section's accent. Not drawn: an accent is as bright as text, and the lights behind text are measured with
+    /// the atmosphere's own colours only.
     let accent: Color
     var atmosphere: WorkspaceAtmosphere? = nil
 
     var body: some View {
-        AuroraBackdrop(accent: accent, atmosphere: atmosphere)
+        AuroraBackdrop(atmosphere: atmosphere ?? .home)
     }
 }
 
-/// One press and hover grammar (M26 D3): a `Palette.hover` wash under the pointer with a 1.015 lift, 0.97 while
-/// pressed, on `Motion.snappy`. With Reduce Motion the wash still appears and a press dims instead of moving.
+/// One press and hover grammar (M26 D3): a `Palette.hover` wash under the pointer with a slight lift, a slight sink
+/// while pressed, on `Motion.hover` and `Motion.press`. With Reduce Motion the wash still appears and a press dims instead of moving.
 struct Pressable<S: Shape>: ViewModifier {
     let pressed: Bool
     let shape: S
@@ -341,8 +366,9 @@ struct Pressable<S: Shape>: ViewModifier {
             .scaleEffect(scale(hot: hot))
             .opacity(pressed && reduceMotion ? 0.8 : 1)
             .contentShape(shape)
-            .motionAnimation(Motion.snappy, value: pressed)
-            .motionAnimation(Motion.snappy, value: hot)
+            .contentShape(.focusEffect, shape) // the keyboard focus ring follows the control's own outline
+            .motionAnimation(Motion.press, value: pressed)
+            .motionAnimation(Motion.hover, value: hot)
             .onHover { inside in
                 hovering = inside
                 onHover?(inside && isEnabled)
@@ -412,8 +438,8 @@ extension View {
     }
 }
 
-/// Primary action: the one teal control. Dark ink on teal passes AA at this size; cream on teal does not, which
-/// is why the label stays dark. Disabled, it drops the accent and matches a disabled secondary button, so the
+/// Primary action: the one teal control. `onAccent` is dark ink on the bright teal of the dark appearance and white
+/// on the deep teal of the light one; both pass AA at this size. Disabled, it drops the accent and matches a disabled secondary button, so the
 /// accent fill only ever marks something you can press.
 struct PrimaryButtonStyle: ButtonStyle {
     /// `large` and `hero` are the scan controls: the one action of a footer, and of a whole landing page.
@@ -436,10 +462,9 @@ struct PrimaryButtonStyle: ButtonStyle {
                                : LinearGradient(colors: [Palette.panelStrong, Palette.panelStrong], startPoint: .top, endPoint: .bottom))
             }
             .overlay {
-                Capsule().strokeBorder(LinearGradient(colors: [
-                    Palette.cream.opacity(hovering && isEnabled ? 0.72 : 0.28),
-                    Palette.cream.opacity(0.08)
-                ], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                Capsule().strokeBorder(LinearGradient(colors: isEnabled
+                    ? [Palette.gloss.opacity(hovering ? 0.72 : 0.36), Palette.gloss.opacity(0.08)]
+                    : [Palette.hairline, Palette.hairline], startPoint: .top, endPoint: .bottom), lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .elevated(.rest, visible: isEnabled)
@@ -468,7 +493,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? Palette.cream : Palette.disabledInk)
             .glassCapsule(interactive: isEnabled)
             .overlay {
-                Capsule().strokeBorder(Palette.cream.opacity(isEnabled ? 0.16 : 0.06), lineWidth: 0.8)
+                Capsule().strokeBorder(Palette.hairline.opacity(isEnabled ? 1 : 0.4), lineWidth: 0.8)
                     .allowsHitTesting(false)
             }
             .pressable(pressed: configuration.isPressed)
@@ -502,22 +527,22 @@ struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(TypeScale.note.weight(.semibold))
-            .foregroundStyle(prominent ? Palette.onAccent : tint)
+            .foregroundStyle(!isEnabled ? Palette.disabledInk : prominent ? Palette.onAccent : tint)
             .padding(.horizontal, Metrics.inner)
             .padding(.vertical, Metrics.inset)
             .background {
-                Capsule().fill(LinearGradient(colors: prominent ? [tint.opacity(0.95), tint.opacity(0.78)]
-                                                                : [tint.opacity(0.10), tint.opacity(0.10)],
+                Capsule().fill(LinearGradient(colors: !isEnabled ? [Palette.disabledFill, Palette.disabledFill]
+                                              : prominent ? [tint, tint.opacity(0.92)]
+                                              : [tint.opacity(0.10), tint.opacity(0.10)],
                                               startPoint: .top, endPoint: .bottom))
             }
             .overlay {
-                Capsule().strokeBorder(prominent
-                    ? LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center)
+                Capsule().strokeBorder(prominent && isEnabled
+                    ? LinearGradient(colors: [Palette.gloss.opacity(0.5), Palette.gloss.opacity(0)], startPoint: .top, endPoint: .center)
                     : LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.10)], startPoint: .top, endPoint: .bottom),
                     lineWidth: 0.75)
                     .allowsHitTesting(false)
             }
-            .opacity(isEnabled ? 1 : 0.5)
             .pressable(pressed: configuration.isPressed, lift: false)
     }
 }
@@ -532,7 +557,7 @@ struct PressScaleStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .opacity(configuration.isPressed && reduceMotion ? 0.8 : 1)
-            .motionAnimation(Motion.snappy, value: configuration.isPressed)
+            .motionAnimation(Motion.press, value: configuration.isPressed)
     }
 }
 

@@ -52,7 +52,7 @@ struct CompanionPopoverView: View {
     static let width: CGFloat = 360
     static let gap: CGFloat = 14
     static let fade: CGFloat = 22
-    static let fadeColor = Color(hex: 0x081A1C)
+    static let fadeColor = Palette.backgroundBottom
 
     private var overflows: Bool { contentHeight > maxHeight }
 

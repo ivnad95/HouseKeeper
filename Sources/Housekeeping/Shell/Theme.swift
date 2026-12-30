@@ -2,71 +2,83 @@ import HousekeepingCore
 import os
 import SwiftUI
 
-/// HouseKeeper Optical Glass 2.0 palette: landing-page smoked slate-teal gradient with vibrant teal, cyan,
-/// and mint accents. Zero purple, zero orange, zero gold.
+/// The interface's colours. Every one adapts to the light or dark appearance of the view it is drawn in; the values
+/// are in `PaletteTokens`, where a test measures their contrast. Zero purple, zero orange, zero gold: each module
+/// takes a different cool tone (bright cyan, green-teal, pale ice) instead.
 ///
-/// The module accents below stay inside that band: a warm tan or peach accent read as gold next to the teal, so
-/// each module takes a different cool tone (bright cyan, green-teal, pale ice) instead.
+/// The names come from the original dark design. `cream` is the primary ink: white in the dark, dark teal in the light.
 enum Palette {
-    static let backgroundTop = Color(hex: 0x112829)
-    static let backgroundBottom = Color(hex: 0x091B1D)
+    static let backgroundTop = Color(PaletteTokens.backgroundTop)
+    static let backgroundBottom = Color(PaletteTokens.backgroundBottom)
     /// The window gradient's far corner and the menu-bar backdrop's middle.
-    static let backgroundDeep = Color(hex: 0x0F1C1E)
-    /// The darkest slate-teal: menu-bar backdrop foot and dense ink anchors.
-    static let backgroundInk = Color(hex: 0x0A1415)
+    static let backgroundDeep = Color(PaletteTokens.backgroundDeep)
+    /// Wells, tracks and insets; the menu-bar backdrop's foot.
+    static let backgroundInk = Color(PaletteTokens.backgroundInk)
+    /// The translucent body of a card or bar, under its glass.
+    static let surface = Color(PaletteTokens.surface)
     /// Landing-page vibrant teal for highlights and companion surfaces.
-    static let pool = Color(hex: 0x53E9D3)
+    static let pool = Color(PaletteTokens.pool)
     /// Primary action colour on controls: clean, rich teal.
-    static let freeAction = Color(hex: 0x48E2CA)
-    /// Sea-glass turquoise for contrast accents and App Manager highlights.
-    static let vermilion = Color(hex: 0x38C9C0)
-    static let scanHighlight = Color(hex: 0xE0FBF8)
+    static let freeAction = Color(PaletteTokens.freeAction)
+    /// Legacy name for `turquoise`.
+    static let vermilion = turquoise
+    static let scanHighlight = Color(PaletteTokens.scanHighlight)
     /// The cyan attention tone: selection, progress and working states.
-    static let accentCyan = Color(hex: 0x5FC3D6)
+    static let accentCyan = Color(PaletteTokens.accentCyan)
     /// Legacy name for `accentCyan` (it was amber before the palette turned cyan). Use `accentCyan` in new code.
     static let amber = accentCyan
-    static let peach = Color(hex: 0x7CE7FF)
-    static let turquoise = Color(hex: 0x38C9C0)
+    static let peach = Color(PaletteTokens.peach)
+    static let turquoise = Color(PaletteTokens.turquoise)
+    /// The warm key light on sculpted icons. A light source, so it is the same in both appearances; never text.
     static let champagne = Color(hex: 0xF4EFE6)
-    static let sunset = Color(hex: 0x4FD1A5)
+    static let sunset = Color(PaletteTokens.sunset)
 
-    static let mint = Color(hex: 0x6CC4A1)
-    static let cream = Color.white
+    static let mint = Color(PaletteTokens.mint)
+    static let cream = Color(PaletteTokens.cream)
 
     // Restrained per-workspace accents. They are edition-safe (no Pro prefix) so Free and Pro
     // share the same visual vocabulary: turquoise/mint for Home and Reclaim, lagoon blue for the
     // storage map, blue-violet for developer tools, glacier cyan for the timeline, and a
     // violet-teal blend for automation.
-    static let lagoon = Color(hex: 0x3E9CC7)
-    static let developer = Color(hex: 0x8C8EE6)
-    static let glacier = Color(hex: 0x7CE7E8)
-    static let automation = Color(hex: 0x7E8FE0)
+    static let lagoon = Color(PaletteTokens.lagoon)
+    static let developer = Color(PaletteTokens.developer)
+    static let glacier = Color(PaletteTokens.glacier)
+    static let automation = Color(PaletteTokens.automation)
 
-    // Subtle smoked-teal aurora light matching the landing page app screenshots.
+    // Mid teals for decoration (icon tiles, washes). They sit between both appearances and are never text.
     static let auroraCoral = Color(hex: 0x2A7B78)
     static let auroraTeal = Color(hex: 0x206E6C)
     static let auroraWarm = Color(hex: 0x3A8D88)
     /// Opaque text colours keep nested panels from compounding label transparency.
-    static let secondary = Color(hex: 0xE1EFEE)
-    static let tertiary = Color(hex: 0xBCD3D2)
-    static let panel = cream.opacity(0.078)
-    static let panelStrong = cream.opacity(0.13)
-    static let stroke = cream.opacity(0.32)
-    static let hairline = cream.opacity(0.20)
-    static let hover = cream.opacity(0.10)
-    static let hoverStrong = cream.opacity(0.18)
-    static var sheet: Color { backgroundBottom.opacity(GlassSupport.isLiquid ? 0.58 : 1) }
-    static let warning = Color(hex: 0xF5B55D)
-    static let critical = Color(hex: 0xF06B55)
+    static let secondary = Color(PaletteTokens.secondary)
+    static let tertiary = Color(PaletteTokens.tertiary)
+    static let panel = Color(PaletteTokens.panel)
+    static let panelStrong = Color(PaletteTokens.panelStrong)
+    static let stroke = Color(PaletteTokens.stroke)
+    static let hairline = Color(PaletteTokens.hairline)
+    static let hover = Color(PaletteTokens.hover)
+    static let hoverStrong = Color(PaletteTokens.hoverStrong)
+    static let sheet = Color(ColourToken(
+        PaletteTokens.backgroundBottom.dark, light: PaletteTokens.backgroundBottom.light,
+        alpha: GlassSupport.isLiquid ? PaletteTokens.sheetAlpha.dark : 1,
+        lightAlpha: GlassSupport.isLiquid ? PaletteTokens.sheetAlpha.light : 1))
+    static let warning = Color(PaletteTokens.warning)
+    static let critical = Color(PaletteTokens.critical)
     /// Live figures: consistent per-metric hues across Home, Resource Monitor, and Menu Bar.
-    static let cpu = Color(hex: 0x5FC3D6)
-    static let gpu = Color(hex: 0x53E9D3)
-    static let battery = Color(hex: 0x6CC4A1)
-    static let download = Color(hex: 0x53E9D3)
-    static let upload = Color(hex: 0x7CE7FF)
-    static let trash = Color(hex: 0x6CC4A1)
-    /// Dark ink on vibrant teal fills (measured >= 6:1 AA).
-    static let onAccent = Color(hex: 0x081515)
+    static let cpu = accentCyan
+    static let gpu = pool
+    static let battery = mint
+    static let download = pool
+    static let upload = peach
+    static let trash = mint
+    /// Ink on a solid accent fill: near-black on the vivid dark accents, white on the deep light ones.
+    static let onAccent = Color(PaletteTokens.onAccent)
+
+    // Light and depth on glass and sculpted objects.
+    static let gloss = Color(PaletteTokens.gloss)
+    static let glossShade = Color(PaletteTokens.glossShade)
+    static let shadow = Color(PaletteTokens.shadow)
+    static let sculptureShade = Color(PaletteTokens.sculptureShade)
 
     // Semantic colours for shared components. Each classification also has its own symbol and text.
     static let textPrimary = cream
@@ -78,48 +90,64 @@ enum Palette {
     static let classificationAdvanced = pool
     static let classificationProtected = tertiary
     /// Disabled control labels. Kept readable enough to show which action is unavailable.
-    static let disabledInk = cream.opacity(0.55)
+    static let disabledInk = Color(PaletteTokens.disabledInk)
     static let disabledFill = panelStrong
 
     /// The window backdrop's upper and middle colours.
-    static let backdropTop = Color(hex: 0x101F25)
-    static let backdropMiddle = Color(hex: 0x0B171E)
+    static let backdropTop = Color(PaletteTokens.backdropTop)
+    static let backdropMiddle = Color(PaletteTokens.backdropMiddle)
 
     static var background: LinearGradient {
         LinearGradient(colors: [backgroundTop, backgroundBottom], startPoint: .top, endPoint: .bottom)
     }
 }
 
-/// Per-workspace optical atmosphere: primary transmitted glow, secondary caustic bounce, and edge tint.
-struct WorkspaceAtmosphere {
+/// A section's light: the colours of the three lights that drift behind it (`AuroraBackdrop`).
+struct WorkspaceAtmosphere: Equatable {
     let primary: Color
     let secondary: Color
     let edge: Color
 
-    static let home = WorkspaceAtmosphere(primary: Palette.auroraCoral, secondary: Palette.auroraTeal, edge: Palette.peach)
-    static let utilities = WorkspaceAtmosphere(primary: Palette.freeAction, secondary: Palette.turquoise, edge: Palette.champagne)
-    static let history = WorkspaceAtmosphere(primary: Palette.mint, secondary: Palette.pool, edge: Palette.champagne)
-    static let settings = WorkspaceAtmosphere(primary: Palette.turquoise, secondary: Palette.auroraTeal, edge: Palette.champagne)
+    init(_ tokens: AtmosphereTokens) {
+        primary = Color(tokens.primary)
+        secondary = Color(tokens.secondary)
+        edge = Color(tokens.edge)
+    }
 
-    static let lagoon = WorkspaceAtmosphere(primary: Palette.lagoon, secondary: Palette.turquoise, edge: Palette.glacier)
-    static let developer = WorkspaceAtmosphere(primary: Palette.developer, secondary: Palette.turquoise, edge: Palette.glacier)
-    static let timeline = WorkspaceAtmosphere(primary: Palette.glacier, secondary: Palette.lagoon, edge: Palette.cream)
-    static let automation = WorkspaceAtmosphere(primary: Palette.automation, secondary: Palette.turquoise, edge: Palette.mint)
+    static let home = WorkspaceAtmosphere(.home)
+    static let utilities = WorkspaceAtmosphere(.utilities)
+    static let history = WorkspaceAtmosphere(.history)
+    static let settings = WorkspaceAtmosphere(.settings)
 
-    static func of(_ module: ModuleID) -> WorkspaceAtmosphere {
-        switch module {
-        case .smartCare: WorkspaceAtmosphere(primary: Palette.peach, secondary: Palette.turquoise, edge: Palette.freeAction)
-        case .spaceLens: WorkspaceAtmosphere(primary: Palette.lagoon, secondary: Palette.turquoise, edge: Palette.glacier)
-        case .cleanup: WorkspaceAtmosphere(primary: Palette.mint, secondary: Palette.turquoise, edge: Palette.freeAction)
-        case .myClutter: WorkspaceAtmosphere(primary: Palette.peach, secondary: Palette.sunset, edge: Palette.champagne)
-        case .performance: WorkspaceAtmosphere(primary: Palette.turquoise, secondary: Palette.freeAction, edge: Palette.peach)
-        case .applications: WorkspaceAtmosphere(primary: Palette.vermilion, secondary: Palette.peach, edge: Palette.champagne)
-        case .protection: WorkspaceAtmosphere(primary: Palette.mint, secondary: Palette.auroraTeal, edge: Palette.pool)
-        }
+    static let lagoon = WorkspaceAtmosphere(.lagoon)
+    static let developer = WorkspaceAtmosphere(.developer)
+    static let timeline = WorkspaceAtmosphere(.timeline)
+    static let automation = WorkspaceAtmosphere(.automation)
+
+    private static let modules = Dictionary(uniqueKeysWithValues: ModuleID.allCases.map { ($0, WorkspaceAtmosphere(.of($0))) })
+
+    static func of(_ module: ModuleID) -> WorkspaceAtmosphere { modules[module] ?? .home }
+}
+
+extension Color {
+    /// A colour that follows the appearance it is drawn in, in SwiftUI and (through `NSColor(_:)`) in AppKit.
+    init(_ token: ColourToken) {
+        let dark = NSColor(hex: token.dark, alpha: token.darkAlpha), light = NSColor(hex: token.light, alpha: token.lightAlpha)
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        })
+    }
+}
+
+extension NSColor {
+    fileprivate convenience init(hex: UInt32, alpha: Double) {
+        self.init(srgbRed: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 
 extension Color {
+    /// A fixed colour, the same in both appearances. Only for artwork; the interface uses `Palette`.
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255)
@@ -144,7 +172,7 @@ struct ModuleStyle {
                                    ("checkmark.shield", "Preselects only what's safe")],
                         isAvailable: true)
         case .cleanup:
-            ModuleStyle(title: "Reclaim", symbol: "leaf", accent: Color(hex: 0x91C9B0),
+            ModuleStyle(title: "Reclaim", symbol: "leaf", accent: Color(PaletteTokens.reclaim),
                         claim: "Free space from junk that's safe to remove.",
                         features: [("archivebox", "Caches and logs that apps rebuild on their own"),
                                    ("paperclip", "Mail downloads and device backups to review"),
@@ -153,7 +181,7 @@ struct ModuleStyle {
                                    ("arrow.uturn.backward.circle", "Everything goes to the \(TrashWording.name), with Undo")],
                         isAvailable: true)
         case .protection:
-            ModuleStyle(title: "Privacy & Integrity", symbol: "shield.lefthalf.filled", accent: Color(hex: 0x8EB7AB),
+            ModuleStyle(title: "Privacy & Integrity", symbol: "shield.lefthalf.filled", accent: Color(PaletteTokens.privacy),
                         claim: "Clear privacy traces and check which apps hold sensitive permissions.",
                         features: [("safari", "Browser history, cookies and recent items"),
                                    ("wifi", "Saved Wi-Fi networks, open and secure"),
@@ -183,7 +211,7 @@ struct ModuleStyle {
                                    ("arrow.down.circle", "Downloads, by the site or app they came from")],
                         isAvailable: true)
         case .spaceLens:
-            ModuleStyle(title: "Storage Atlas", symbol: "square.stack.3d.up", accent: Color(hex: 0x8ABDB3),
+            ModuleStyle(title: "Storage Atlas", symbol: "square.stack.3d.up", accent: Color(PaletteTokens.atlas),
                         claim: "See what's taking space, folder by folder.",
                         features: [("map", "A map of any disk or folder"),
                                    ("list.bullet.indent", "Sorted list with sizes"),

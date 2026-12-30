@@ -24,13 +24,15 @@ private struct CardHover: ViewModifier {
         content
             .overlay {
                 // Drawn above the card, never intercepting clicks. One rim and one wash: no blur per frame.
-                shape.strokeBorder(accent.opacity(hovering ? 0.42 : 0), lineWidth: 1)
+                shape.strokeBorder(LinearGradient(colors: [accent.opacity(0.62), accent.opacity(0.26)],
+                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                    .opacity(hovering ? 1 : 0)
                     .background(shape.fill(accent.opacity(hovering ? 0.05 : 0)))
                     .allowsHitTesting(false)
             }
             .scaleEffect(hovering && !reduceMotion ? 1.006 : 1)
             .onHover { inside in
-                Motion.perform(reduceMotion, Motion.quick) { hovering = inside }
+                Motion.perform(reduceMotion, Motion.hover) { hovering = inside }
             }
     }
 }

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Shared motion vocabulary. Every effect checks `reduceMotionEffective` (system setting or the
-/// app's own) and falls back to a static state; nothing animates while idle (M25: the working
-/// states live in ActivityMotion.swift).
+/// app's own) and falls back to a static state. Decorative motion that keeps running (the backdrop, the beams) lives in
+/// Core Animation layers and follows `\.ambientMotionAllowed`; working states live in ActivityMotion.swift.
 enum Motion {
     /// General state changes: selection, layout shifts, entrance springs. No overshoot on byte counts.
     static let spring = Animation.spring(response: 0.30, dampingFraction: 0.92)
@@ -14,7 +14,7 @@ enum Motion {
     static let portalZoom = Animation.timingCurve(0.18, 0.82, 0.24, 1.0, duration: 0.34)
     /// Optical lens entry/exit and dock indicator gliding: crisp responsive spring.
     static let dockLens = Animation.spring(Spring(duration: 0.22, bounce: 0.14))
-    /// Hover lift and press scale (`pressable()`, `hoverLift`): quick custom ease-out.
+    /// Small immediate changes (a toggle, a rolling digit): quick custom ease-out.
     static let snappy = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.14)
     /// Continuous pointer follow in the dock; short enough not to lag the cursor.
     static let dockFollow = Animation.interactiveSpring(response: 0.10, dampingFraction: 0.90)
@@ -24,6 +24,16 @@ enum Motion {
     static let module = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.20)
     /// Screen switch's exit: shorter than its entrance, so the old screen is gone before the new one settles.
     static let switchOut = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.14)
+    // One set for every control. Each reaches the screen through `motionAnimation`, `Motion.perform` or
+    // `Motion.animation(_:reduced:)`, which drop it under Reduce Motion.
+    /// A control going down and coming back: over before the finger lifts.
+    static let press = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.12)
+    /// The pointer arriving on or leaving a control, row or card.
+    static let hover = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.16)
+    /// A row or card leaving after its item was removed. Quicker than `reveal`: what is gone doesn't linger.
+    static let removal = Animation.timingCurve(0.40, 0, 0.60, 1, duration: 0.20)
+    /// A finished job's mark: one soft overshoot.
+    static let success = Animation.spring(response: 0.40, dampingFraction: 0.72)
     /// Hover, press and focus tints, thumbnails fading in: quick fades that never lag the pointer.
     static let quick = Animation.easeOut(duration: 0.14)
     /// Scan control feedback: one pass on hover and a short press.
@@ -57,8 +67,6 @@ enum Motion {
 
     /// Section and tab changes that fade between neighbouring contents.
     static let section = Animation.easeInOut(duration: 0.18)
-    /// The window backdrop settling once when the window first appears.
-    static let backdrop = Animation.easeOut(duration: 0.9)
 
     /// The animation to use for the current accessibility setting.
     static func animation(_ animation: Animation?, reduced: Bool) -> Animation? {
@@ -107,6 +115,11 @@ extension View {
 
 
 extension AnyTransition {
+    /// A removed row or card: it fades and sinks a little while its neighbours close up. Use with `Motion.removal`.
+    static var removed: AnyTransition {
+        .asymmetric(insertion: .opacity, removal: .opacity.combined(with: .scale(scale: 0.98)))
+    }
+
     /// Phase changes inherit the caller’s timing and keep text sharp throughout.
     static var blurFade: AnyTransition {
         .asymmetric(insertion: .opacity.combined(with: .offset(y: 4)), removal: .opacity)
@@ -182,8 +195,8 @@ private struct HoverLift: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(hovering && !reduceMotion ? scale : 1)
-            .shadow(color: .black.opacity(hovering ? 0.30 : 0), radius: 26, y: 14)
-            .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }
+            .shadow(color: Palette.shadow.opacity(hovering ? 0.30 : 0), radius: 26, y: 14)
+            .onHover { inside in Motion.perform(reduceMotion, Motion.hover) { hovering = inside } }
             .onDisappear { Motion.withoutAnimation { hovering = false } }
     }
 }
