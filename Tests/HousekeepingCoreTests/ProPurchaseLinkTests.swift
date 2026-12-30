@@ -79,29 +79,31 @@ struct ProPurchaseLinkTests {
     }
 
     @Test @MainActor func failureOffersRetryAndCopyWithoutLeavingFree() {
-        var opened = 0
-        var accept = false
+        final class Opener {
+            var opened = 0
+            var accept = false
+        }
+        let opener = Opener()
         let start = Date(timeIntervalSince1970: 2_000)
         let coordinator = ProPurchaseCoordinator(throttle: 1, clock: { start }, open: { _ in
-            opened += 1
-            if accept { return true }
-            return false
+            opener.opened += 1
+            return opener.accept
         })
         let url = URL(string: "https://housekeeper-mac.pages.dev/?src=free&v=0.3.1#pro")!
         #expect(coordinator.open(url, now: start) == false)
         #expect(coordinator.attempt == .failed(url))
         #expect(ProPurchaseCoordinator.copyText(for: url) == url.absoluteString)
-        accept = true
+        opener.accept = true
         #expect(coordinator.retry(now: start.addingTimeInterval(0.1)))
         #expect(coordinator.attempt == .idle)
-        #expect(opened == 2)
+        #expect(opener.opened == 2)
         #expect(coordinator.retry(now: start.addingTimeInterval(0.2)) == false)
-        #expect(opened == 2)
-        accept = false
+        #expect(opener.opened == 2)
+        opener.accept = false
         #expect(coordinator.open(url, now: start.addingTimeInterval(2)) == false)
-        accept = true
+        opener.accept = true
         #expect(coordinator.retry(now: start.addingTimeInterval(2.05)))
-        #expect(opened == 4)
+        #expect(opener.opened == 4)
     }
 
     @Test @MainActor func untrustedOrMissingLinksNeverReachTheOpener() {

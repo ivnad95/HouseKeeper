@@ -91,10 +91,10 @@ struct ApplicationsIdentityTests {
         let fx = try Fixture(); defer { fx.remove() }
         try fx.dir("~/Library/Safari") // a Full Disk Access probe place: granted
         try fx.appBundle("/Applications/Notes.app", bundleID: "com.example.notes")
-        try fx.plist("~/Library/Containers/\(Self.containerUUID)/\(Self.metadataFile)", ["MCMMetadataIdentifier": "com.example.notes"])
+        _ = try fx.plist("~/Library/Containers/\(Self.containerUUID)/\(Self.metadataFile)", ["MCMMetadataIdentifier": "com.example.notes"])
         try fx.file("~/Library/Containers/\(Self.containerUUID)/Data/x", bytes: 10)
         let orphan = "11111111-2222-3333-4444-555555555555"
-        try fx.plist("~/Library/Containers/\(orphan)/\(Self.metadataFile)", ["MCMMetadataIdentifier": "com.gone.app"])
+        _ = try fx.plist("~/Library/Containers/\(orphan)/\(Self.metadataFile)", ["MCMMetadataIdentifier": "com.gone.app"])
         let unknown = "99999999-8888-7777-6666-555555555555"
         try fx.file("~/Library/Containers/\(unknown)/Data/y", bytes: 10) // no metadata at all
 
@@ -115,7 +115,7 @@ struct ApplicationsIdentityTests {
     @Test func containerMetadataIsNotReadWithoutFullDiskAccess() async throws {
         let fx = try Fixture(); defer { fx.remove() }
         try fx.appBundle("/Applications/Notes.app", bundleID: "com.example.notes")
-        try fx.plist("~/Library/Containers/\(Self.containerUUID)/\(Self.metadataFile)", ["MCMMetadataIdentifier": "com.example.notes"])
+        _ = try fx.plist("~/Library/Containers/\(Self.containerUUID)/\(Self.metadataFile)", ["MCMMetadataIdentifier": "com.example.notes"])
         let found = await Self.finder(fx).components(for: fx.appRecord("/Applications/Notes.app"))
         #expect(!found.contains { $0.title == Self.containerUUID })
     }
