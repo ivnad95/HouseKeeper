@@ -98,7 +98,6 @@ struct WhatsNewSheet: View {
         }
         .frame(width: Metrics.sheetWidthWide)
         .background { SheetBackground() }
-        .preferredColorScheme(.dark)
     }
 
     private var notesLines: [String] {
