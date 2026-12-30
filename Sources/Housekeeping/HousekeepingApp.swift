@@ -18,6 +18,8 @@ struct HousekeepingApp: App {
         // Never materialise iCloud / File Provider placeholders from this process.
         _ = setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS,
                            IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
+        // Before the first window, so it never opens in the wrong appearance.
+        AppAppearance.apply(model.settings.appearance)
         // SwiftPM executables launched outside a bundle need an explicit policy to get a Dock icon and menu bar.
         // M6 companion: no Dock icon when the user turned it off (only while the menu-bar icon is shown).
         NSApplication.shared.setActivationPolicy(CompanionModel.activationPolicy(for: model.settings))
@@ -27,8 +29,9 @@ struct HousekeepingApp: App {
         WindowGroup("HouseKeeper", id: "main") {
             RootView()
                 .environment(model)
+                .ambientActivity(reduceMotion: model.settings.reduceMotion)
+                .appAppearance(model.settings.appearance)
                 .frame(minWidth: 980, minHeight: 640)
-                .preferredColorScheme(.dark)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1120, height: 720)
@@ -37,9 +40,40 @@ struct HousekeepingApp: App {
         Settings {
             SettingsView()
                 .environment(model)
-                .preferredColorScheme(.dark)
+                .ambientActivity(reduceMotion: model.settings.reduceMotion)
+                .appAppearance(model.settings.appearance)
         }
 
         MenuBarScene(model: model) // M6 companion
+    }
+}
+
+/// Settings › Appearance, applied to the whole app at once: windows, sheets, alerts, menus and panels all inherit it.
+/// The menu-bar companion pins its own window dark, which wins over this (`CompanionWindowReader`).
+enum AppAppearance {
+    @MainActor static func apply(_ preference: AppearancePreference) {
+        let name: NSAppearance.Name? = switch override ?? preference {
+        case .system: nil
+        case .light: .aqua
+        case .dark: .darkAqua
+        }
+        guard NSApplication.shared.appearance?.name != name else { return }
+        NSApplication.shared.appearance = name.flatMap(NSAppearance.init(named:))
+    }
+
+    /// Development builds: `HK_APPEARANCE=light` or `dark` for screenshots.
+    private static var override: AppearancePreference? {
+#if HOUSEKEEPER_DEV
+        ProcessInfo.processInfo.environment["HK_APPEARANCE"].flatMap(AppearancePreference.init(rawValue:))
+#else
+        nil
+#endif
+    }
+}
+
+private extension View {
+    /// On both scenes, because either can be the only one open when the setting changes.
+    func appAppearance(_ preference: AppearancePreference) -> some View {
+        onChange(of: preference) { _, preference in AppAppearance.apply(preference) }
     }
 }

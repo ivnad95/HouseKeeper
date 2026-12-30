@@ -138,7 +138,7 @@ enum Elevation {
     }
 
     var shadowOpacity: Double {
-        switch self { case .rest: 0.22; case .raised: 0.26; case .floating: 0.30 }
+        switch self { case .rest: 0.28; case .raised: 0.38; case .floating: 0.46 }
     }
 
     /// Thickness visible below a translucent surface. Kept small so controls still feel like glass, not plastic.
@@ -155,18 +155,18 @@ enum Elevation {
 extension View {
     /// The shadow of a depth step. `visible: false` keeps the pass but fades it (so hover can animate it in);
     /// `tint` colours it (the amber glow under a lit primary button).
-    func elevated(_ level: Elevation, tint: Color = .black, visible: Bool = true) -> some View {
-        self.shadow(color: .black.opacity(visible ? level.shadowOpacity * 0.55 : 0),
+    func elevated(_ level: Elevation, tint: Color = Palette.shadow, visible: Bool = true) -> some View {
+        self.shadow(color: Palette.shadow.opacity(visible ? level.shadowOpacity * 0.55 : 0),
                     radius: level.shadowRadius * 0.16, y: level.shadowY * 0.18)
             .shadow(color: tint.opacity(visible ? level.shadowOpacity * 0.55 : 0),
                     radius: level.shadowRadius, y: level.shadowY)
     }
 
     /// Interactive elevation: lifts to `.floating` while hovered, with premium spring.
-    func elevated(_ level: Elevation, isHovered: Bool, tint: Color = .black) -> some View {
+    func elevated(_ level: Elevation, isHovered: Bool, tint: Color = Palette.shadow) -> some View {
         let target = isHovered ? Elevation.floating : level
         return self
-            .shadow(color: .black.opacity(target.shadowOpacity * 0.55),
+            .shadow(color: Palette.shadow.opacity(target.shadowOpacity * 0.55),
                     radius: target.shadowRadius * 0.16, y: target.shadowY * 0.18)
             .shadow(color: tint.opacity(target.shadowOpacity * 0.55),
                     radius: target.shadowRadius, y: target.shadowY)
@@ -202,7 +202,7 @@ struct PressableScale: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scaleEffect(isPressed && !reduceMotion ? 0.985 : 1)
-            .motionAnimation(Motion.snappy, value: isPressed)
+            .motionAnimation(Motion.press, value: isPressed)
     }
 }
 

@@ -84,8 +84,6 @@ private struct QuietChip<Content: View>: View {
     let active: Bool
     let pressed: Bool
     @ViewBuilder let content: () -> Content
-    @State private var hovering = false
-    @Environment(\.reduceMotionEffective) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     @GlassRendering private var rendering
 
@@ -93,25 +91,21 @@ private struct QuietChip<Content: View>: View {
         let high = rendering == .highContrast
         content()
             .font(TypeScale.body)
-            .foregroundStyle(active ? Palette.cream : Palette.cream.opacity(0.85))
+            .foregroundStyle(!isEnabled ? Palette.disabledInk : active ? Palette.cream : Palette.cream.opacity(0.85))
             .padding(.horizontal, Metrics.inner)
             .padding(.vertical, Metrics.inset)
             .background {
                 if rendering.isSolid { Capsule().fill(Palette.backgroundInk) }
                 Capsule().fill(active ? Palette.accentCyan.opacity(0.14)
-                               : Palette.cream.opacity(hovering && isEnabled ? 0.10 : 0.07))
+                               : Palette.panel)
             }
             .overlay {
                 Capsule().strokeBorder(active ? Palette.accentCyan.opacity(high ? 1 : 0.45)
-                                       : Palette.cream.opacity(high ? 0.65 : 0.10),
+                                       : high ? Palette.cream.opacity(0.65) : Palette.hairline,
                                        lineWidth: high ? 1.5 : 0.5)
                     .allowsHitTesting(false)
             }
-            .scaleEffect(pressed && !reduceMotion ? 0.97 : 1)
-            .opacity(isEnabled ? 1 : 0.55)
-            .contentShape(Capsule())
-            .onHover { inside in Motion.perform(reduceMotion, Motion.quick) { hovering = inside } }
-            .motionAnimation(Motion.quick, value: pressed)
+            .pressable(pressed: pressed, lift: false)
     }
 }
 

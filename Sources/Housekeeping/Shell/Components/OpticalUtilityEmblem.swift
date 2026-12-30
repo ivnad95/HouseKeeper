@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Bespoke layered optical glass emblems for each HouseKeeper workspace utility.
 /// Uses layered translucent vector geometry, directional specular rims, and internal caustics.
+/// The whites are light on a dark-footed coloured object, so they are the same in both appearances.
 struct OpticalUtilityEmblem: View {
     enum Kind {
         case cleanup, clutter, performance, protection, applications, atlas, studio, recovery
@@ -44,7 +45,7 @@ struct OpticalUtilityEmblem: View {
             Image(systemName: symbolName)
                 .font(.system(size: size * 0.33, weight: .semibold))
                 .foregroundStyle(LinearGradient(colors: [.white, Palette.champagne.opacity(0.90)], startPoint: .top, endPoint: .bottom))
-                .shadow(color: .black.opacity(0.35), radius: 1.5, y: 1)
+                .shadow(color: Palette.shadow.opacity(0.35), radius: 1.5, y: 1)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -86,7 +87,7 @@ struct OpticalUtilityEmblem: View {
             layer.rotate(by: .degrees(degrees))
             layer.translateBy(x: -center.x, y: -center.y)
             layer.fill(path, with: .linearGradient(
-                Gradient(colors: [accent.opacity(0.38 + frac * 0.44), Palette.backgroundInk.opacity(baseOpacity)]),
+                Gradient(colors: [accent.opacity(0.38 + frac * 0.44), Palette.sculptureShade.opacity(baseOpacity)]),
                 startPoint: layerRect.origin, endPoint: CGPoint(x: layerRect.maxX, y: layerRect.maxY)
             ))
             layer.stroke(path, with: specularRim(in: layerRect), lineWidth: index == 2 ? 1.25 : 0.9)
@@ -102,7 +103,7 @@ struct OpticalUtilityEmblem: View {
                                  height: rect.height * 0.40)
             let p = Path(ellipseIn: platter)
             context.fill(p, with: .linearGradient(
-                Gradient(colors: [accent.opacity(0.84 - Double(idx) * 0.16), Palette.backgroundInk.opacity(baseOpacity)]),
+                Gradient(colors: [accent.opacity(0.84 - Double(idx) * 0.16), Palette.sculptureShade.opacity(baseOpacity)]),
                 startPoint: platter.origin, endPoint: CGPoint(x: platter.maxX, y: platter.maxY)
             ))
             context.stroke(p, with: specularRim(in: platter), lineWidth: 1.05)
@@ -115,7 +116,7 @@ struct OpticalUtilityEmblem: View {
     private func drawTurbineArcs(context: GraphicsContext, rect: CGRect) {
         let outer = Path(ellipseIn: rect)
         context.fill(outer, with: .linearGradient(
-            Gradient(colors: [accent.opacity(0.68), Palette.backgroundInk.opacity(baseOpacity)]),
+            Gradient(colors: [accent.opacity(0.68), Palette.sculptureShade.opacity(baseOpacity)]),
             startPoint: rect.origin, endPoint: CGPoint(x: rect.maxX, y: rect.maxY)
         ))
 
@@ -142,7 +143,7 @@ struct OpticalUtilityEmblem: View {
     private func drawFacetedShield(context: GraphicsContext, rect: CGRect) {
         let shield = shieldPath(in: rect)
         context.fill(shield, with: .linearGradient(
-            Gradient(colors: [accent.opacity(0.86), Palette.backgroundInk.opacity(baseOpacity)]),
+            Gradient(colors: [accent.opacity(0.86), Palette.sculptureShade.opacity(baseOpacity)]),
             startPoint: rect.origin, endPoint: CGPoint(x: rect.maxX, y: rect.maxY)
         ))
 
@@ -184,7 +185,7 @@ struct OpticalUtilityEmblem: View {
         let frontRect = rect.insetBy(dx: 2, dy: 2).offsetBy(dx: -1.5, dy: 1.5)
         let front = RoundedRectangle(cornerRadius: rect.width * 0.24, style: .continuous).path(in: frontRect)
         context.fill(front, with: .linearGradient(
-            Gradient(colors: [accent.opacity(0.88), Palette.backgroundInk.opacity(baseOpacity)]),
+            Gradient(colors: [accent.opacity(0.88), Palette.sculptureShade.opacity(baseOpacity)]),
             startPoint: frontRect.origin, endPoint: CGPoint(x: frontRect.maxX, y: frontRect.maxY)
         ))
 
@@ -209,7 +210,7 @@ struct OpticalUtilityEmblem: View {
                 .offsetBy(dx: offsets[step].dx, dy: offsets[step].dy)
             let p = Path(ellipseIn: r)
             context.fill(p, with: .linearGradient(
-                Gradient(colors: [accent.opacity(0.30 + Double(step) * 0.22), Palette.backgroundInk.opacity(baseOpacity - 0.12)]),
+                Gradient(colors: [accent.opacity(0.30 + Double(step) * 0.22), Palette.sculptureShade.opacity(baseOpacity - 0.12)]),
                 startPoint: r.origin, endPoint: CGPoint(x: r.maxX, y: r.maxY)
             ))
             context.stroke(p, with: step == 0 ? specularRim(in: r) : .color(.white.opacity(0.38 + Double(step) * 0.16)),
@@ -232,7 +233,7 @@ struct OpticalUtilityEmblem: View {
             diamond.closeSubpath()
 
             context.fill(diamond, with: .linearGradient(
-                Gradient(colors: [accent.opacity(0.34 + Double(tier) * 0.24), Palette.backgroundInk.opacity(baseOpacity)]),
+                Gradient(colors: [accent.opacity(0.34 + Double(tier) * 0.24), Palette.sculptureShade.opacity(baseOpacity)]),
                 startPoint: plateRect.origin, endPoint: CGPoint(x: plateRect.maxX, y: plateRect.maxY)
             ))
             context.stroke(diamond, with: specularRim(in: plateRect), lineWidth: tier == 2 ? 1.25 : 0.9)
@@ -243,7 +244,7 @@ struct OpticalUtilityEmblem: View {
         let coreRect = rect.insetBy(dx: rect.width * 0.16, dy: rect.height * 0.16)
         let core = Path(ellipseIn: coreRect)
         context.fill(core, with: .linearGradient(
-            Gradient(colors: [accent.opacity(0.42), Palette.backgroundInk.opacity(baseOpacity)]),
+            Gradient(colors: [accent.opacity(0.42), Palette.sculptureShade.opacity(baseOpacity)]),
             startPoint: coreRect.origin, endPoint: CGPoint(x: coreRect.maxX, y: coreRect.maxY)
         ))
         context.stroke(core, with: specularRim(in: coreRect), lineWidth: 1.0)
