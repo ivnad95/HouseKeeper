@@ -37,49 +37,48 @@ enum GlassNoise {
 /// overlay by `GlassSurface`, so the content underneath is untouched.
 ///
 /// Order, all clipped to the shape: inner shade on the shadow side → diagonal sheen across the lit half → fine
-/// grain → solid bevel (bright arc upper-left, dark exit line lower-right) → an inset hairline at the edge, the
-/// visible cross-section. Nothing here animates or blurs per frame, so it costs one composite per surface.
+/// grain → solid bevel (bright arc upper-left, exit line lower-right) → a thin second line inside it, the visible
+/// cross-section. In the light appearance white can't draw an edge on a white slab, so the exit line and a faint teal
+/// outline do that work. Nothing here animates or blurs per frame, so it costs one composite per surface.
 struct GlassGloss<S: InsettableShape>: ViewModifier {
     let shape: S
     var tint: Color? = nil
     /// 0.85 quiet, 1 regular, 1.15 prominent (hero, sheets).
     var intensity: Double = 1
-    /// A soft bloom under a floating surface.
+    /// A soft bloom under a floating surface that has no `Elevation` of its own.
     var glow = false
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorSchemeContrast) private var contrast
+    @GlassRendering private var rendering
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let isOpaque = opaque || GlassSupport.forceOpaque
-        let isHighContrast = contrast == .increased || GlassSupport.forceHighContrast
-        if isOpaque || isHighContrast {
+        if rendering.isSolid {
+            let high = rendering == .highContrast
             content.overlay {
-                shape.strokeBorder(isHighContrast ? Palette.cream.opacity(0.65) : Palette.stroke,
-                                   lineWidth: isHighContrast ? 1.5 : 1).allowsHitTesting(false)
+                shape.strokeBorder(high ? Palette.cream.opacity(0.65) : Palette.stroke, lineWidth: high ? 1.5 : 1)
+                    .allowsHitTesting(false)
             }
         } else {
             content
                 .overlay {
                     ZStack {
-                        shape.fill(LinearGradient(colors: [.clear, .black.opacity(0.14 * intensity)],
+                        shape.fill(LinearGradient(colors: [.clear, Palette.glossShade.opacity(0.14 * intensity)],
                                                   startPoint: .topLeading, endPoint: .bottomTrailing))
                         shape.fill(LinearGradient(stops: [
                             .init(color: (tint ?? Palette.pool).opacity(0.09 * intensity), location: 0),
                             .init(color: .clear, location: 0.55),
                         ], startPoint: .topLeading, endPoint: .bottomTrailing))
                         GlassNoise.fill(shape, opacity: 0.020)
-                        if isHighContrast {
-                            shape.strokeBorder(Palette.cream.opacity(0.65), lineWidth: 1.5)
-                        } else {
-                            bevel
-                        }
+                        if scheme == .light { shape.strokeBorder(Palette.hairline, lineWidth: 0.75) }
+                        bevel
+                        shape.inset(by: 1.4).strokeBorder(
+                            LinearGradient(colors: [Palette.gloss.opacity((scheme == .light ? 0.9 : 0.12) * intensity), .clear],
+                                           startPoint: .topLeading, endPoint: .center), lineWidth: 0.7)
                     }
-                    .opticalFresnelOverlay(tint: tint ?? Palette.pool, intensity: intensity, active: intensity >= 0.95)
                     .clipShape(shape)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
-                .shadow(color: Color.black.opacity(glow ? 0.22 : 0),
-                        radius: glow ? 18 : 0, y: glow ? 8 : 0)
+                .shadow(color: Palette.shadow.opacity(glow ? 0.22 : 0), radius: glow ? 18 : 0, y: glow ? 8 : 0)
         }
     }
 
@@ -88,13 +87,13 @@ struct GlassGloss<S: InsettableShape>: ViewModifier {
     private var bevel: some View {
         shape.strokeBorder(
             AngularGradient(stops: [
-                .init(color: .white.opacity(0.05), location: 0.00),
-                .init(color: .white.opacity(0.28 * intensity), location: 0.07),
+                .init(color: Palette.gloss.opacity(0.05), location: 0.00),
+                .init(color: Palette.gloss.opacity(0.36 * intensity), location: 0.07),
                 .init(color: (tint ?? Palette.pool).opacity(0.24 * intensity), location: 0.20),
-                .init(color: .white.opacity(0.05), location: 0.38),
-                .init(color: .black.opacity(0.22), location: 0.55),
-                .init(color: .white.opacity(0.04), location: 0.74),
-                .init(color: .white.opacity(0.05), location: 1.00),
+                .init(color: Palette.gloss.opacity(0.05), location: 0.38),
+                .init(color: Palette.glossShade.opacity(0.22), location: 0.55),
+                .init(color: Palette.gloss.opacity(0.04), location: 0.74),
+                .init(color: Palette.gloss.opacity(0.05), location: 1.00),
             ], center: .center, startAngle: .degrees(198), endAngle: .degrees(558)),
             lineWidth: 1.1
         )

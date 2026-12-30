@@ -21,13 +21,14 @@ struct IconTile: View {
 
     /// The inner rim: bright at the top, fading out at the bottom. Shared with `BrandMark`'s disc.
     static func rim<S: InsettableShape>(_ shape: S, accent: Color, size: CGFloat) -> some View {
-        shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.34), accent.opacity(0.18), .white.opacity(0.04)],
+        shape.strokeBorder(LinearGradient(colors: [Palette.gloss.opacity(0.34), accent.opacity(0.18), Palette.gloss.opacity(0.04)],
                                           startPoint: .top, endPoint: .bottom), lineWidth: max(0.75, size / 48))
     }
 }
 
 
 /// Shared sculpted glass finish for icons, storage islands and workflow nodes.
+/// Its whites and black are light on a coloured object, the same in both appearances.
 /// Keeps the original shape, hit area and data mapping; no animation timer or raster assets.
 struct OpticalLandform<S: Shape>: View {
     let shape: S
@@ -40,7 +41,7 @@ struct OpticalLandform<S: Shape>: View {
         ZStack {
             if !opaque {
                 // The visible side wall: the surface has thickness, and the light does not reach the foot.
-                shape.fill(Palette.backgroundInk.opacity(0.85)).offset(y: depth)
+                shape.fill(Palette.sculptureShade.opacity(0.85)).offset(y: depth)
                 shape.fill(tint.opacity(highlighted ? 0.85 : 0.68)).offset(y: depth * 0.72)
             }
             // The top face: saturated and lit from the upper left, denser at the crown than at the foot.
@@ -168,7 +169,7 @@ struct OpticalResultSummary: View {
                         ))
                         .frame(width: max(ratio > 0 ? 12 : 0, geo.size.width * ratio))
                 }
-                .overlay(Capsule().strokeBorder(.white.opacity(0.26), lineWidth: 0.8))
+                .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 0.8))
             }
             .frame(height: 12)
             .accessibilityHidden(true)

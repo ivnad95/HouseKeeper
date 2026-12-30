@@ -4,6 +4,9 @@ import SwiftUI
 /// corner, a caustic glow along the bottom inside edge and a solid rim — the language the Storage Atlas islands and
 /// the reference artwork share. The glyph stays an SF Symbol, so it is crisp at every scale and needs no assets.
 ///
+/// The whites and blacks are light and glyph on a coloured object, so they are the same in both appearances; the
+/// tint and the shade under it adapt.
+///
 /// Everything is a gradient or a stroke on a static layer: no blur, no timer, nothing that redraws per frame.
 struct GlossyIcon: View {
     let symbol: String
@@ -23,6 +26,8 @@ struct GlossyIcon: View {
                     if opaque {
                         shape.fill(accent.opacity(0.92))
                     } else {
+                        // The foot, so a white glyph keeps its contrast where the tint thins out, on any page.
+                        shape.fill(Palette.sculptureShade)
                         // Body: dense at the crown, thinner through the middle, a bounce of colour at the foot.
                         shape.fill(LinearGradient(stops: [
                             .init(color: accent.opacity(prominent ? 0.98 : 0.92), location: 0),
@@ -58,7 +63,7 @@ struct GlossyIcon: View {
                 shape.inset(by: max(1.2, size * 0.07))
                     .strokeBorder(.white.opacity(opaque ? 0 : 0.18), lineWidth: 0.6)
             }
-            .shadow(color: .black.opacity(opaque ? 0 : (prominent ? 0.38 : 0.24)),
+            .shadow(color: Palette.shadow.opacity(opaque ? 0 : (prominent ? 0.38 : 0.24)),
                     radius: size * 0.17, y: size * 0.10)
             .accessibilityHidden(true)
     }
