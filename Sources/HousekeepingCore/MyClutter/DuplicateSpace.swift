@@ -16,6 +16,35 @@ enum DuplicateSpace {
         var blocked = false
     }
 
+    /// What APFS reports about a file's storage; nil where the volume doesn't provide it.
+    struct Sharing: Equatable {
+        let privateSize: Int64
+        let clone: UInt64
+        let flags: UInt64
+        let references: UInt32
+    }
+
+    /// The reply is a 4-byte length, then each requested attribute in bit order, packed to 4 bytes. An
+    /// `attribute_set_t` would come first only if `ATTR_CMN_RETURNED_ATTRS` were requested, and it isn't.
+    static func sharing(of path: String) -> Sharing? {
+        var list = attrlist()
+        list.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        list.forkattr = attrgroup_t(ATTR_CMNEXT_PRIVATESIZE | ATTR_CMNEXT_CLONEID
+                                    | ATTR_CMNEXT_EXT_FLAGS | ATTR_CMNEXT_CLONE_REFCNT)
+        var buffer = [UInt8](repeating: 0, count: 64)
+        let status = buffer.withUnsafeMutableBytes { raw in
+            getattrlist(path, &list, raw.baseAddress, raw.count,
+                        UInt32(FSOPT_ATTR_CMN_EXTENDED | FSOPT_NOFOLLOW))
+        }
+        return buffer.withUnsafeBytes { raw in
+            guard status == 0, raw.loadUnaligned(as: UInt32.self) >= 32 else { return nil }
+            return Sharing(privateSize: raw.loadUnaligned(fromByteOffset: 4, as: Int64.self),
+                           clone: raw.loadUnaligned(fromByteOffset: 12, as: UInt64.self),
+                           flags: raw.loadUnaligned(fromByteOffset: 20, as: UInt64.self),
+                           references: raw.loadUnaligned(fromByteOffset: 28, as: UInt32.self))
+        }
+    }
+
     static func reclaimable(_ ordered: [ClutterFile], progress: ScanProgress? = nil) -> Int64 {
         var total: Int64 = 0
         var families: [CloneKey: Family] = [:]
@@ -26,26 +55,8 @@ enum DuplicateSpace {
             guard lstat(file.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
                   info.st_dev == file.device, info.st_ino == file.inode else { continue }
 
-            var list = attrlist()
-            list.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
-            list.forkattr = attrgroup_t(ATTR_CMNEXT_PRIVATESIZE | ATTR_CMNEXT_CLONEID
-                                        | ATTR_CMNEXT_EXT_FLAGS | ATTR_CMNEXT_CLONE_REFCNT)
-            var buffer = [UInt8](repeating: 0, count: 64)
-            let status = buffer.withUnsafeMutableBytes { raw in
-                getattrlist(file.path, &list, raw.baseAddress, raw.count,
-                            UInt32(FSOPT_ATTR_CMN_EXTENDED | FSOPT_NOFOLLOW))
-            }
-            let metadata: (privateSize: Int64, clone: UInt64, flags: UInt64, references: UInt32)? =
-                buffer.withUnsafeBytes { raw in
-                    guard status == 0, raw.loadUnaligned(as: UInt32.self) >= 32 else { return nil }
-                    return (raw.loadUnaligned(fromByteOffset: 4, as: Int64.self),
-                            raw.loadUnaligned(fromByteOffset: 12, as: UInt64.self),
-                            raw.loadUnaligned(fromByteOffset: 20, as: UInt64.self),
-                            raw.loadUnaligned(fromByteOffset: 28, as: UInt32.self))
-                }
-
             let allocated = max(0, file.allocatedSize)
-            guard let metadata else {
+            guard let metadata = sharing(of: file.path) else {
                 // Volumes without APFS sharing metadata: only hard links are known to share storage.
                 if info.st_nlink <= 1 { total += allocated }
                 continue
