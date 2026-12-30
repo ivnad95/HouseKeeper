@@ -126,7 +126,7 @@ final class IntegrationRouter {
         case .map, .summary:
             guard await IntegrationPrompt.confirm(
                 title: "Replace the current map with \(name)?",
-                message: "Storage Atlas closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from History.",
+                message: "Storage Atlas closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from Recovery Centre.",
                 action: "Map \(name)") else { return Self.kept("Storage Atlas") }
         case .landing:
             break
@@ -158,7 +158,7 @@ final class IntegrationRouter {
         case .results, .review, .summary:
             guard await IntegrationPrompt.confirm(
                 title: "Replace the current results with \(name)?",
-                message: "File Explorer closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from History.",
+                message: "File Explorer closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from Recovery Centre.",
                 action: "Look in \(name)") else { return Self.kept("File Explorer") }
         case .landing:
             break

@@ -145,13 +145,7 @@ struct SpaceMapScreen: View {
         let targetID = model.selection.ids.count == 1 ? (model.selection.ids.first ?? model.current) : model.current
         let target = tree[targetID]
         return HStack(spacing: Metrics.compact) {
-            Button("Review & Clean") {
-                model.review()
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(model.selectedNodes.isEmpty)
-
-            Button(model.selection.ids.count > 1 ? "Show Current Folder" : "Show Contents") {
+            Button(target.isDirectory && target.id != model.current ? "Open Folder" : "Show in Finder") {
                 if target.isDirectory && target.id != model.current {
                     model.open(target.id)
                 } else {

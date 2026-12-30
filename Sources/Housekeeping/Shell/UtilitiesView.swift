@@ -220,35 +220,38 @@ struct UtilitiesView: View {
 
 private struct UtilityTool {
     let destination: ShellDestination
-    let title: String
+    /// Everyday words for the same tool, so a search finds it by either.
+    let keywords: String
     let emblem: OpticalUtilityEmblem.Kind
     let tint: Color
     let summary: String
 
+    var title: String { destination.title }
+
     func matches(_ query: String) -> Bool {
-        [title, destination.title, summary, destination.utilityDescription].contains {
+        [title, keywords, summary, destination.utilityDescription].contains {
             $0.localizedStandardContains(query)
         }
     }
 
     static let featured: [Self] = [
-        .init(destination: .module(.cleanup), title: "Clean up", emblem: .cleanup, tint: Palette.freeAction,
+        .init(destination: .module(.cleanup), keywords: "clean up cleanup", emblem: .cleanup, tint: Palette.freeAction,
               summary: "Review caches, logs and other rebuildable files."),
-        .init(destination: .module(.myClutter), title: "Find files", emblem: .clutter, tint: Palette.pool,
+        .init(destination: .module(.myClutter), keywords: "find files", emblem: .clutter, tint: Palette.pool,
               summary: "Find large, old and duplicate files."),
-        .init(destination: .module(.performance), title: "Performance", emblem: .performance, tint: Palette.turquoise,
+        .init(destination: .module(.performance), keywords: "performance speed", emblem: .performance, tint: Palette.turquoise,
               summary: "Review startup items and maintenance tools."),
-        .init(destination: .module(.protection), title: "Privacy & access", emblem: .protection, tint: Palette.mint,
+        .init(destination: .module(.protection), keywords: "privacy access protection", emblem: .protection, tint: Palette.mint,
               summary: "Inspect privacy traces and app permissions."),
-        .init(destination: .module(.applications), title: "Manage apps", emblem: .applications, tint: Palette.amber,
+        .init(destination: .module(.applications), keywords: "manage apps uninstall", emblem: .applications, tint: Palette.amber,
               summary: "Update or uninstall apps and review leftovers."),
-        .init(destination: .module(.spaceLens), title: "Storage map", emblem: .atlas, tint: Palette.sunset,
+        .init(destination: .module(.spaceLens), keywords: "storage map space", emblem: .atlas, tint: Palette.sunset,
               summary: "See what takes up space on your disk.")
     ]
     static let additional: [Self] = UtilitiesCatalogue.free
         .filter { destination in !featured.contains { $0.destination == destination } }
         .map { destination in
-            Self(destination: destination, title: destination.title, emblem: destination.utilityEmblem,
+            Self(destination: destination, keywords: "", emblem: destination.utilityEmblem,
                  tint: destination.backdropAccent, summary: destination.utilityDescription)
         }
     static let all = featured + additional

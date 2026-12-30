@@ -59,7 +59,6 @@ private struct ProtectionResultsView: View {
         } content: {
             if needsFDA { PermissionBanner() }
             ProtectionMessageBanner(model: model)
-            reviewSummary(count: count)
             BrowserPrivacyCard(model: model).staggeredAppear(0)
             RecentItemsCard(model: model).staggeredAppear(1)
             WiFiCard(model: model).staggeredAppear(2)
@@ -72,34 +71,8 @@ private struct ProtectionResultsView: View {
         }
     }
 
-    private func reviewSummary(count: Int) -> some View {
-        HStack(alignment: .center, spacing: Metrics.inner) {
-            IconTile(symbol: "lock.shield", accent: Palette.mint, size: 48, prominent: true)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Metrics.pair) {
-                Text("Privacy review").font(TypeScale.headline).accessibilityAddTraits(.isHeader)
-                Text(count == 0 ? "Choose items to review before taking action." : "Review your selection before moving anything.")
-                    .font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Removal is reversible where the \(TrashWording.name) supports it.")
-                    .font(TypeScale.caption).foregroundStyle(Palette.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: Metrics.inset)
-            VStack(alignment: .trailing, spacing: Metrics.pair) {
-                Text(Format.bytes(model.selectionBytes)).font(TypeScale.headline).monospacedDigit()
-                Text(Format.items(count) + " selected").font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        .padding(Metrics.inner)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .insetSurface(cornerRadius: Metrics.cardRadius, tint: Palette.mint.opacity(0.10))
-    }
-
     private func subtitle(_ count: Int) -> String {
-        count == 0 ? "Nothing selected · goes to the \(TrashWording.name), with Undo"
+        count == 0 ? "Choose the traces to move to the \(TrashWording.name). Nothing is selected yet."
                    : "\(Format.items(count)) selected · \(Format.bytes(model.selectionBytes)) · goes to the \(TrashWording.name), with Undo"
     }
 }

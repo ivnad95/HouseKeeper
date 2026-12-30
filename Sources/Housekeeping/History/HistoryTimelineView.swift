@@ -12,9 +12,6 @@ struct HistoryTimelineView: View {
         let visibleCount = days.reduce(0) { $0 + $1.entries.count }
         VStack(spacing: 0) {
             toolbar(count: visibleCount)
-            activitySummary(count: visibleCount, days: days.count, bytes: days.reduce(Int64(0)) { $0 + $1.bytesMoved })
-                .padding(.horizontal, Metrics.control)
-                .padding(.bottom, Metrics.control)
             Rectangle().fill(Palette.cream.opacity(0.08)).frame(height: 0.5)
             if let report = model.report {
                 PutBackBanner(report: report) { Motion.perform(reduceMotion) { model.report = nil } }
@@ -32,39 +29,6 @@ struct HistoryTimelineView: View {
         .motionAnimation(Motion.spring, value: model.report?.id)
         .motionAnimation(Motion.spring, value: visibleCount)
         .motionAnimation(Motion.spring, value: model.entries.last?.id)
-    }
-
-    // These values describe the currently filtered history, not an estimate of freed disk space.
-    private func activitySummary(count: Int, days: Int, bytes: Int64) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Metrics.block) {
-                summaryMetric("Actions", value: String(count), symbol: "clock.arrow.circlepath")
-                summaryMetric("Days shown", value: String(days), symbol: "calendar")
-                summaryMetric("Moved to \(TrashWording.name)", value: Format.bytes(bytes), symbol: "trash")
-            }
-            VStack(alignment: .leading, spacing: Metrics.control) {
-                summaryMetric("Actions", value: String(count), symbol: "clock.arrow.circlepath")
-                summaryMetric("Days shown", value: String(days), symbol: "calendar")
-                summaryMetric("Moved to \(TrashWording.name)", value: Format.bytes(bytes), symbol: "trash")
-            }
-        }
-        .padding(Metrics.inner)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .insetSurface(tint: Palette.mint.opacity(0.10))
-    }
-
-    private func summaryMetric(_ label: String, value: String, symbol: String) -> some View {
-        HStack(spacing: Metrics.control) {
-            IconTile(symbol: symbol, accent: Palette.mint, size: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Metrics.pair) {
-                Text(label).font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                Text(value).font(TypeScale.headline).monospacedDigit()
-            }
-            .fixedSize(horizontal: true, vertical: false)
-        }
-        .accessibilityElement(children: .combine)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func toolbar(count: Int) -> some View {

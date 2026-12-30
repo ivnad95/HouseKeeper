@@ -151,7 +151,7 @@ struct ResultsView: View {
     private func header(_ result: ModuleResult) -> some View {
         let style = flow.style ?? ModuleStyle.of(flow.module)
         let subtitle = result.allItems.isEmpty ? "No items were found in the completed checks."
-            : "Recommended items are selected; the rest is listed for your review."
+            : "Recommended items are selected. Review the rest."
         return PageHeader(subtitle: subtitle,
                           accent: style.accent, eyebrow: (style.symbol, style.title)) {
             Text(result.wasCancelled ? "Partial scan results" : result.isPartial ? "Scanning for files" :

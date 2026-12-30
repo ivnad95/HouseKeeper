@@ -77,7 +77,7 @@ struct SummaryView: View {
         } else {
             ViewThatFits(in: .vertical) {
                 receiptDetails(outcome)
-                ScrollView { receiptDetails(outcome) }
+                ScrollView { receiptDetails(outcome).padding(.vertical, Metrics.gap) }.m5ScrollFade()
             }
         }
         GlassGroup(spacing: Metrics.control) {

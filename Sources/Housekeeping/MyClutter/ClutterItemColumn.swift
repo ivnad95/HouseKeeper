@@ -7,7 +7,7 @@ struct ClutterItemColumn: View {
     @Environment(AppModel.self) private var appModel
     @Bindable var model: ClutterModel
     let flow: ModuleFlow
-    /// Below 450 pt, keepers show a compact seal instead of "Keep · oldest", so names keep their room.
+    /// Below 520 pt, the classification sits under the name and keepers show a compact seal, so names keep their room.
     @State private var compact = false
 
     static func usesSections(_ category: CategoryResult) -> Bool {
@@ -38,7 +38,7 @@ struct ClutterItemColumn: View {
                     flatList(category, model.visibleItems(category, flow: flow))
                 }
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width < 450 } action: { compact = $0 }
+            .onGeometryChange(for: Bool.self) { $0.size.width < 520 } action: { compact = $0 }
         } else {
             ClutterEmptyState(symbol: "sidebar.left", tint: IconTile.neutral, title: "Choose a category",
                               message: "Its files show up here, with an explanation of what they are.")
@@ -60,7 +60,7 @@ struct ClutterItemColumn: View {
                 }
             }
             Text(category.info.explanation)
-                .font(TypeScale.body)
+                .font(compact ? TypeScale.caption : TypeScale.body)
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if category.needsPermission != nil || !category.info.actionable || category.note != nil {
@@ -110,7 +110,7 @@ struct ClutterItemColumn: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(items) { item in ClutterItemRow(model: model, flow: flow, item: item).padding(.horizontal, Metrics.compact) }
+                    ForEach(items) { item in ClutterItemRow(model: model, flow: flow, item: item, compact: compact).padding(.horizontal, Metrics.compact) }
                 }
                 .padding(.vertical, Metrics.inset)
             }

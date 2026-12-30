@@ -9,6 +9,8 @@ struct ConfirmTrashSheet: View {
     let items: [ScanItem]
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    /// The details' own height: a sheet doesn't grow with a scroll view, so the pre-check's findings would be cut off.
+    @State private var detailHeight: CGFloat = 120
 
     var body: some View {
         // A folder and something inside it are one item here, the way the move folds them, so the count and size
@@ -145,9 +147,10 @@ struct ConfirmTrashSheet: View {
                 .staggeredAppear(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: 360)
+            .frame(height: min(detailHeight, 360))
             HStack(spacing: Metrics.control) {
                 if flow.quittingOwners {
                     WorkingSpinner()

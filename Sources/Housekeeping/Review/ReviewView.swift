@@ -55,6 +55,7 @@ struct ReviewView: View {
                 .padding(.horizontal, Metrics.inner)
                 .padding(.vertical, Metrics.inner)
         }
+        .modifier(PageHeightReader())
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             flow.refreshClassificationPaths()
         }
@@ -92,7 +93,7 @@ struct ReviewView: View {
             .fixedSize()
             .accessibilityLabel("Select items")
         }
-        .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
+        .padding(.horizontal, -Metrics.page + Metrics.section) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
     private var classificationFilter: some View {
@@ -138,7 +139,7 @@ struct ReviewView: View {
         .accessibilityHint("Filters the items shown. Your selection stays as it is.")
     }
 
-    private var tierLegend: some View { CleaningTierLegend() }
+    private var tierLegend: some View { CleaningTierLegend(hiddenWhenShort: true) }
 
     private var bottomBar: some View {
         let count = flow.selection.count

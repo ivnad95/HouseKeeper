@@ -94,7 +94,7 @@ struct ResultFigures<Extra: View>: View {
         ResultFigure(title: "Found", bytes: settlesFrom ?? result.totalSize, detail: Format.items(result.allItems.count))
             .continuesScanFigure()
         ResultFigure(title: "Estimated movable", bytes: ready.movableSize,
-                     detail: "\(Format.items(ready.movableCount)) selected", tint: Palette.freeAction,
+                     detail: Format.items(ready.movableCount), tint: Palette.freeAction,
                      checking: !ready.isKnown)
         if ready.isKnown, ready.heldCount > 0 {
             ResultFigure(title: "Won't move as is", bytes: ready.heldSize,

@@ -88,7 +88,7 @@ private struct ReportView: View {
     private var header: some View {
         let style = ModuleStyle.of(.applications)
         let count = report.updates.count
-        return PageHeader(subtitle: "Checked \(report.checkedAt.formatted(date: .omitted, time: .shortened)) · \(report.upToDate.count) up to date · links open in your browser or the App Store",
+        return PageHeader(subtitle: "Checked \(report.checkedAt.formatted(date: .omitted, time: .shortened)) · \(report.upToDate.count) up to date",
                           accent: style.accent, eyebrow: (style.symbol, style.title)) {
             Text(count == 0 ? "Everything checked is up to date" : "\(count) update\(count == 1 ? "" : "s") available")
                 .font(TypeScale.display)

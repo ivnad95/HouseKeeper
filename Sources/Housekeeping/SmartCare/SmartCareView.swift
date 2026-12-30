@@ -52,6 +52,7 @@ struct SystemOverviewDashboard: View {
                         brandHero.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
                         storageCapacityBand.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: Metrics.gap) {
                         brandHero
                         storageCapacityBand
@@ -121,7 +122,7 @@ struct SystemOverviewDashboard: View {
             }
         }
         .padding(Metrics.card)
-        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 196, maxHeight: .infinity, alignment: .topLeading)
         .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.12), elevation: .raised)
     }
 
@@ -179,7 +180,7 @@ struct SystemOverviewDashboard: View {
                 .buttonStyle(LinkButtonStyle())
         }
         .padding(Metrics.card)
-        .frame(maxWidth: .infinity, minHeight: 196, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 196, maxHeight: .infinity, alignment: .topLeading)
         .glassSurface(cornerRadius: Metrics.cardRadius)
     }
 
@@ -193,7 +194,7 @@ struct SystemOverviewDashboard: View {
                 Button("Change Checks…") { app.showSettings("scanning") }
                     .buttonStyle(LinkButtonStyle())
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: Metrics.compact)],
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Metrics.compact)],
                       alignment: .leading, spacing: Metrics.compact) {
                 ForEach(SmartCarePart.allCases, id: \.self) { part in
                     let enabled = model.enabledParts.contains(part)
@@ -208,13 +209,14 @@ struct SystemOverviewDashboard: View {
                             .font(TypeScale.caption)
                             .foregroundStyle(Palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Label(enabled ? "Included" : "Turned off",
-                              systemImage: enabled ? "checkmark.circle" : "minus.circle")
-                            .font(TypeScale.caption)
-                            .foregroundStyle(enabled ? Palette.mint : Palette.secondary)
+                        if !enabled {
+                            Label("Turned off", systemImage: "minus.circle")
+                                .font(TypeScale.caption)
+                                .foregroundStyle(Palette.secondary)
+                        }
                     }
                     .padding(Metrics.inner)
-                    .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, minHeight: 76, maxHeight: .infinity, alignment: .topLeading)
                     .insetSurface(cornerRadius: Metrics.panelRadius)
                     .accessibilityElement(children: .combine)
                 }

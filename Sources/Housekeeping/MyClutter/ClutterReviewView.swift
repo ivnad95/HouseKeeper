@@ -13,23 +13,28 @@ struct ClutterReviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            HStack(spacing: Metrics.inner) {
-                lensColumn.frame(width: 220).reviewPanel()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Groups")
-                categoryColumn.frame(width: 250).reviewPanel()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Categories")
-                ClutterItemColumn(model: model, flow: flow).frame(maxWidth: .infinity).reviewPanel()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Files")
+            GeometryReader { geometry in
+                // The first two columns give way in a narrow window, so file names stay readable.
+                let narrow = geometry.size.width < 960
+                HStack(spacing: Metrics.inner) {
+                    lensColumn(showsIcons: !narrow).frame(width: narrow ? 186 : 220).reviewPanel()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Groups")
+                    categoryColumn(showsIcons: !narrow).frame(width: narrow ? 214 : 250).reviewPanel()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Categories")
+                    ClutterItemColumn(model: model, flow: flow).frame(maxWidth: .infinity).reviewPanel()
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Files")
+                }
             }
             .padding(.horizontal, Metrics.inner)
-            CleaningTierLegend()
+            CleaningTierLegend(hiddenWhenShort: true)
                 .padding(.horizontal, Metrics.inner)
             ClutterActionBar(model: model, flow: flow)
                 .padding(Metrics.inner)
         }
+        .modifier(PageHeightReader())
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             flow.refreshClassificationPaths()
         }
@@ -80,7 +85,7 @@ struct ClutterReviewView: View {
         .padding(.horizontal, -Metrics.page + Metrics.section) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
-    private var lensColumn: some View {
+    private func lensColumn(showsIcons: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.pair) {
                 ColumnCaption(text: "Groups")
@@ -89,7 +94,7 @@ struct ClutterReviewView: View {
                     ClutterColumnRow(
                         state: flow.state(ofGroup: group), selectable: flow.hasActionable(group),
                         symbol: group.symbol, title: group.title, subtitle: lensSubtitle(group, items),
-                        focused: flow.focusedGroup?.id == group.id, highlight: lensFocus,
+                        focused: flow.focusedGroup?.id == group.id, highlight: lensFocus, showsIcon: showsIcons,
                         onToggle: { toggle(items) },
                         onFocus: {
                             Motion.perform(reduceMotion, Motion.snappy) {
@@ -103,7 +108,7 @@ struct ClutterReviewView: View {
         }
     }
 
-    @ViewBuilder private var categoryColumn: some View {
+    @ViewBuilder private func categoryColumn(showsIcons: Bool) -> some View {
         let categories = flow.focusedGroup.map { flow.result?.categories(in: $0) ?? [] } ?? []
         if flow.focusedGroup == nil {
             ClutterEmptyState(symbol: "sidebar.left", tint: IconTile.neutral, title: "Choose a group",
@@ -112,11 +117,11 @@ struct ClutterReviewView: View {
             ClutterEmptyState(symbol: "checkmark.circle", tint: Palette.mint, title: "Nothing here", count: "0 items",
                               message: "Nothing of this kind turned up in \(model.targetDisplay).")
         } else {
-            categoryList(categories)
+            categoryList(categories, showsIcons: showsIcons)
         }
     }
 
-    private func categoryList(_ categories: [CategoryResult]) -> some View {
+    private func categoryList(_ categories: [CategoryResult], showsIcons: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.pair) {
                 ColumnCaption(text: flow.focusedGroup?.id == ClutterCatalog.downloads.id ? "Sources" : "Categories")
@@ -125,7 +130,7 @@ struct ClutterReviewView: View {
                         state: flow.state(ofCategory: category), selectable: flow.hasActionable(category),
                         symbol: category.info.symbol, title: category.info.title,
                         subtitle: ClutterItemColumn.line(category, report: model.report), focused: flow.focusedCategory?.id == category.id,
-                        highlight: categoryFocus,
+                        highlight: categoryFocus, showsIcon: showsIcons,
                         badge: category.needsPermission == .fullDiskAccess ? "lock.shield" : nil,
                         onToggle: { toggle(category.items) },
                         onFocus: { Motion.perform(reduceMotion, Motion.snappy) { flow.focusedCategoryID = category.id } })
@@ -173,13 +178,15 @@ struct ClutterColumnRow: View {
     let subtitle: String
     let focused: Bool
     let highlight: Namespace.ID
+    /// Off in a narrow window, where the title needs the room.
+    var showsIcon = true
     var badge: String?
     let onToggle: () -> Void
     let onFocus: () -> Void
 
     var body: some View {
         let accent = ModuleStyle.of(.myClutter).accent
-        ListRow(title: title, subtitle: subtitle, icon: .tile(symbol, accent), iconSize: 26, selected: focused,
+        ListRow(title: title, subtitle: subtitle, icon: showsIcon ? .tile(symbol, accent) : nil, iconSize: 26, selected: focused,
                 accent: accent, titleTruncation: .middle, selection: highlight) {
             TriCheckbox(state: state, enabled: selectable, label: title, action: onToggle)
         } trailing: {

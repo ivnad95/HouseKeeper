@@ -122,12 +122,7 @@ struct UninstallerView: View {
 
     private var subtitle: String {
         let total = model.apps.reduce(Int64(0)) { $0 + $1.allocatedSize }
-        var parts = ["\(Format.bytes(total)) in total"]
-        if !model.measuringSizes {
-            let unused = model.count(in: .unused)
-            if unused > 0 { parts.append("\(unused) not opened for 90 days") }
-        }
-        return parts.joined(separator: " · ")
+        return "\(Format.bytes(total)) in total"
     }
 
     // MARK: Apps

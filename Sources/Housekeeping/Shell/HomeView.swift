@@ -437,11 +437,8 @@ struct HomeView: View {
                             .accessibilityHidden(true)
                     }
                     .font(TypeScale.label)
-                    .foregroundStyle(Palette.pool)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LinkButtonStyle(ink: Palette.pool))
                 .fixedSize()
                 .accessibilityHint("Shows which folders and files use disk space")
             }
