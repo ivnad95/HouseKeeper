@@ -5,7 +5,7 @@
 | Audit | Done | Findings in the plan |
 | F0 | Done | `InterfacePreferencesTests` |
 | W1 | Done | 1101 tests passed on `redesign/updates`; the live test found 0.1.0 (172) |
-| W2 | In progress | |
+| W2 | Merged, visual check pending | 1111 tests passed on `redesign/navigation` with W3 merged; live feel and Liquid Glass not seen yet |
 | W3 | Merged, visual check pending | 1088 tests passed on `redesign/colour`; weakest text contrast 6.74:1 dark, 4.85:1 light; CPU of an active window unmeasured |
 | W4 | In progress | |
 | W5 | Not started | |
