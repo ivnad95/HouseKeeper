@@ -33,4 +33,19 @@ struct UpdatesRealNetworkTests {
         }
         #expect(elapsed < .seconds(ReleaseFeedFetcher.resourceTimeout + 1))
     }
+
+    /// The whole live path: GitHub's API, paging, parsing and comparison, as an installed build 1 would run it.
+    @Test func findsTheNewestRealFreeRelease() async throws {
+        let result = await ReleaseChecker(fetcher: ReleaseFeedFetcher(roots: .system))
+            .check(.remote(FreeGitHubReleaseFeed.endpoint), installed: InstalledVersion(version: "0.0.1", build: "1"))
+        guard case .verdict(.available(let release)) = result else {
+            Issue.record("expected an available release, got \(result)")
+            return
+        }
+        print("UPDATES newest Free release: \(release.version) (\(release.build ?? "-")), macOS \(release.minimumSystem ?? "-"), \(release.downloadURL)")
+        #expect(FreeGitHubReleaseFeed.permitsDetailsURL(release.downloadURL))
+        // Build 172 was the newest when this was written; later releases must not be older.
+        #expect(!ReleaseVerdict.isNewer(ReleaseInfo(version: "0.1.0", build: "172", downloadURL: release.downloadURL),
+                                        than: InstalledVersion(version: release.version, build: release.build)))
+    }
 }

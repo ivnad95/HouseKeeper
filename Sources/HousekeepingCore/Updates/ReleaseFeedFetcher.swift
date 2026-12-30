@@ -5,6 +5,8 @@ public enum ReleaseFetchError: Error, Equatable, Sendable, CustomStringConvertib
     case refused(String)
     case insecureRedirect
     case http(Int)
+    /// Too many requests from this network. The date is when the server said to try again, if it did.
+    case rateLimited(until: Date?)
     case tooLarge
     case timedOut
     case offline
@@ -15,7 +17,13 @@ public enum ReleaseFetchError: Error, Equatable, Sendable, CustomStringConvertib
         case .notConfigured: "No update address is set for this build."
         case .refused(let reason): reason
         case .insecureRedirect: "The update server tried to switch to an untrusted address, so the check stopped."
+        case .http(404): "The list of releases wasn't found on the update server (HTTP 404)."
+        case .http(let status) where (500..<600).contains(status):
+            "The update server has a problem at the moment (HTTP \(status)). Try again later."
         case .http(let status): "The update server answered with HTTP status \(status)."
+        case .rateLimited(let until?):
+            "The update server is limiting requests from this network. Try again after \(until.formatted(date: .omitted, time: .shortened))."
+        case .rateLimited(nil): "The update server is limiting requests from this network. Try again later."
         case .tooLarge: "The update feed is unexpectedly large."
         case .timedOut: "The update server didn't answer in time."
         case .offline: "This Mac appears to be offline."
@@ -49,11 +57,31 @@ public struct ReleaseFeedFetcher: Sendable {
         switch location {
         case .notConfigured: throw .notConfigured
         case .invalid(let reason): throw .refused(reason)
-        case .remote(let url): return try await download(url)
+        case .remote(let url): return try await download(url).data
 #if HOUSEKEEPER_DEV
         case .local(let url): return try readLocal(url)
 #endif
         }
+    }
+
+    /// One page of GitHub's release list, from an address built by `FreeGitHubReleaseFeed`. The `Link` header only
+    /// tells whether another page exists; the address in it is never used.
+    func fetchGitHubPage(_ page: Int) async throws(ReleaseFetchError) -> (data: Data, announcesNextPage: Bool) {
+        let (data, http) = try await download(FreeGitHubReleaseFeed.pageURL(page))
+        return (data, http.value(forHTTPHeaderField: "Link")?.contains("rel=\"next\"") == true)
+    }
+
+    /// GitHub answers 429, or 403 with a rate-limit header. Any other 403 is an ordinary refusal.
+    static func rateLimit(_ http: HTTPURLResponse, now: Date = Date()) -> ReleaseFetchError? {
+        let retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+        let isExhausted = http.value(forHTTPHeaderField: "x-ratelimit-remaining") == "0"
+        guard http.statusCode == 429 || (http.statusCode == 403 && (retryAfter != nil || isExhausted)) else { return nil }
+        let retry = retryAfter.flatMap(TimeInterval.init).map(now.addingTimeInterval)
+        let reset = isExhausted ? http.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init)
+            .map(Date.init(timeIntervalSince1970:)) : nil
+        // Only the time of day is shown, so a time in the past or more than a day ahead is left out.
+        let until = (retry ?? reset).flatMap { $0 > now && $0 < now.addingTimeInterval(24 * 60 * 60) ? $0 : nil }
+        return .rateLimited(until: until)
     }
 
     /// Only an `https` URL with a host may be followed.
@@ -80,11 +108,11 @@ public struct ReleaseFeedFetcher: Sendable {
 
     // MARK: Remote (HTTPS)
 
-    private func download(_ url: URL) async throws(ReleaseFetchError) -> Data {
+    private func download(_ url: URL) async throws(ReleaseFetchError) -> (data: Data, response: HTTPURLResponse) {
         guard Self.allowsRedirect(to: url) else { throw .refused("The update address must use HTTPS.") }
         let config = Self.makeConfiguration()
         configure?(config)
-        let pinned = url == FreeGitHubReleaseFeed.endpoint
+        let pinned = FreeGitHubReleaseFeed.isPage(url)
         let redirects = HTTPSOnlyRedirects(pinnedURL: pinned ? url : nil)
         let limit = pinned ? FreeGitHubReleaseFeed.responseLimit : ReleaseFeed.maxBytes
         let session = URLSession(configuration: config)
@@ -103,6 +131,7 @@ public struct ReleaseFeedFetcher: Sendable {
             if redirects.didRefuse { throw ReleaseFetchError.insecureRedirect }
             guard let http = response as? HTTPURLResponse else { throw ReleaseFetchError.network("The update server's answer wasn't HTTP.") }
             guard Self.allowsRedirect(to: http.url ?? response.url), !pinned || http.url == url else { throw ReleaseFetchError.insecureRedirect }
+            if let limited = Self.rateLimit(http) { throw limited }
             guard (200..<300).contains(http.statusCode) else { throw ReleaseFetchError.http(http.statusCode) }
             if http.expectedContentLength > Int64(limit) { throw ReleaseFetchError.tooLarge }
             var data = Data()
@@ -110,7 +139,7 @@ public struct ReleaseFeedFetcher: Sendable {
                 data.append(byte)
                 if data.count > limit { throw ReleaseFetchError.tooLarge }
             }
-            return data
+            return (data, http)
         } catch let error as ReleaseFetchError {
             throw error
         } catch {
@@ -131,6 +160,7 @@ public struct ReleaseFeedFetcher: Sendable {
              .serverCertificateHasUnknownRoot, .secureConnectionFailed, .clientCertificateRejected:
             .network("The secure connection to the update server failed.")
         case .cannotFindHost, .dnsLookupFailed: .network("The update server couldn't be found.")
+        case .cannotConnectToHost: .network("The update server couldn't be reached.")
         default: .network(error.localizedDescription)
         }
     }

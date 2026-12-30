@@ -121,26 +121,45 @@ public struct ReleaseChecker: Sendable {
             return .failed("This copy of HouseKeeper has no version number, so it can't be compared.")
         }
         do {
-            let data = try await fetcher.fetch(location)
-            let latest: ReleaseInfo
             let verdict: ReleaseVerdict
             if location == .remote(FreeGitHubReleaseFeed.endpoint) {
-                latest = try FreeGitHubReleaseFeed.parse(data)
-                guard let compared = FreeGitHubReleaseFeed.judge(latest, installed: installed, system: system) else {
-                    return .failed("This copy has no valid Free build number, so releases can't be compared.")
+                guard FreeGitHubReleaseFeed.canCompare(installed) else {
+                    return .failed("This copy has no valid version and build number, so releases can't be compared.")
                 }
-                verdict = compared
+                verdict = try await checkGitHub(installed: installed, system: system)
             } else {
-                latest = try parse(data)
-                verdict = ReleaseVerdict.judge(latest, installed: installed, system: system)
+                verdict = ReleaseVerdict.judge(try parse(try await fetcher.fetch(location)), installed: installed, system: system)
             }
-            coreLog.notice("update check: feed offers \(latest.version, privacy: .public), running \(installed.display, privacy: .public)")
+            let latest = verdict.release
+            coreLog.notice("update check: feed offers \(latest.version, privacy: .public) (\(latest.build ?? "no build", privacy: .public)), running \(installed.display, privacy: .public)")
             return .verdict(verdict)
         } catch {
             let reason = String(describing: error)
             coreLog.error("update check failed: \(reason, privacy: .public)")
             return .failed(reason)
         }
+    }
+
+    /// Reads the release list page by page, up to the fixed bound. Each page is asked for once: nothing is retried.
+    private func checkGitHub(installed: InstalledVersion, system: SystemVersion) async throws -> ReleaseVerdict {
+        var releases: [ReleaseInfo] = []
+        for page in 1...FreeGitHubReleaseFeed.maxPages {
+            do {
+                let answer = try await fetcher.fetchGitHubPage(page)
+                let list = try FreeGitHubReleaseFeed.parse(answer.data)
+                releases += list.releases
+                guard answer.announcesNextPage || list.entryCount >= FreeGitHubReleaseFeed.perPage else { break }
+            } catch {
+                // A later page failed. An update already found is still a real one; "up to date" would be a guess.
+                if let verdict = FreeGitHubReleaseFeed.choose(from: releases, installed: installed, system: system),
+                   case .available = verdict { return verdict }
+                throw error
+            }
+        }
+        guard let verdict = FreeGitHubReleaseFeed.choose(from: releases, installed: installed, system: system) else {
+            throw ReleaseFeedError.noRelease
+        }
+        return verdict
     }
 
     private func parse(_ data: Data) throws(ReleaseFetchError) -> ReleaseInfo {
