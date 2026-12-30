@@ -117,7 +117,7 @@ struct UninstallerView: View {
             .help("Rescan")
             .accessibilityLabel("Rescan")
         }
-        .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
+        .padding(.horizontal, -Metrics.page + Metrics.section) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
     private var subtitle: String {
@@ -189,20 +189,25 @@ struct UninstallerView: View {
                         .font(TypeScale.bodyStrong)
                         .monospacedDigit()
                         .rollingNumber(Double(model.selectedSize))
+                        .fixedSize()
                         .accessibilityLabel("Selection")
                         .accessibilityValue(count == 0 ? "No apps selected" : "\(apps), \(Format.bytes(model.selectedSize))")
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Metrics.compact)
                     Label("Apps are asked to quit first, then go to the \(TrashWording.name) with their files", systemImage: "arrow.uturn.backward")
                         .font(TypeScale.caption)
-                        .foregroundStyle(Palette.tertiary)
-                        .lineLimit(1)
+                        .foregroundStyle(Palette.secondary)
+                        // Wraps when the window is narrow: the whole sentence stays readable beside the button.
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
                 }
                 .padding(.leading, Metrics.section)
-                .padding(.trailing, Metrics.gap)
-                .frame(height: 40)
+                .padding(.trailing, Metrics.section)
+                .padding(.vertical, Metrics.tight)
+                .frame(minHeight: 40)
                 .glassCapsule()
                 Button("Uninstall…") { model.requestUninstall() }
                     .buttonStyle(PrimaryButtonStyle())
+                    .fixedSize()
                     .frame(height: 40)
                     .disabled(count == 0 || model.step == .preparing)
                     .accessibilityHint(count == 0 ? "Select apps first" : "Asks for confirmation before moving anything")

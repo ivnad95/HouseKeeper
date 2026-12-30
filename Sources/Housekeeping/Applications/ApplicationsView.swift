@@ -7,7 +7,6 @@ import SwiftUI
 /// screen's slot on a tab change. Screens without a header (an intro, a progress view) keep it at the top right.
 struct ApplicationsView: View {
     @Bindable var model: ApplicationsModel
-    @State private var tabsSize = CGSize.zero
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
@@ -35,14 +34,32 @@ struct ApplicationsView: View {
         .overlayPreferenceValue(HeaderSwitcherSlot.self) { slot in
             GeometryReader { proxy in
                 let centre = slot.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) }
-                    ?? CGPoint(x: proxy.size.width - Metrics.page - tabsSize.width / 2, y: Metrics.gap + tabsSize.height / 2)
-                AppsSectionTabs(tab: $model.tab)
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { tabsSize = $0 }
-                    .position(centre)
+                SectionTabsPlacement(centre: centre) { AppsSectionTabs(tab: $model.tab) }
                     .motionAnimation(Motion.screen, value: centre)
             }
         }
         .onAppear { model.updateSidebar() }
+    }
+}
+
+/// Centres the tabs on the header's slot, or puts them at the top right on a screen without one. The tabs are measured
+/// in the same layout pass and kept a page margin inside the window, so they can't run off its right edge.
+private struct SectionTabsPlacement: Layout {
+    let centre: CGPoint?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            let furthest = bounds.width - Metrics.inner - size.width / 2
+            let point = centre.map { CGPoint(x: min($0.x, furthest), y: $0.y) }
+                ?? CGPoint(x: bounds.width - Metrics.page - size.width / 2, y: Metrics.gap + size.height / 2)
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), anchor: .center,
+                          proposal: ProposedViewSize(size))
+        }
     }
 }
 
