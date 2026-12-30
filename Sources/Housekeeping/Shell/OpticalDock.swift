@@ -91,9 +91,13 @@ struct OpticalDock: View {
                     .overlay(alignment: .bottom) {
                         if isAutoHidden {
                             Button {
-                                Motion.perform(reduceMotion, Motion.spring) {
-                                    revealedManually = true
-                                    focusedItem = visibleItems.first(where: { isSelected($0) }) ?? .home
+                                Motion.perform(reduceMotion, Motion.spring) { revealedManually = true }
+                                // The dock's buttons are disabled until this update lands, and a disabled button
+                                // refuses focus, so the focus moves on the next turn of the main actor.
+                                Task { @MainActor in
+                                    guard revealedManually else { return }
+                                    focusedItem = visibleItems.first(where: { isSelected($0) })
+                                    if focusedItem == nil { focusedItem = .home }
                                 }
                             } label: {
                                 HStack(spacing: Metrics.inset) {
@@ -197,6 +201,16 @@ struct OpticalDock: View {
         } else if next >= items.count {
             focusedItem = nil
             focusedControl = useCompactOverflow ? .more : .search
+        }
+    }
+
+    /// The dock's own focus ring, the same on every item, More and Search.
+    @ViewBuilder private func focusRing(_ focused: Bool) -> some View {
+        if focused && model.keyboardNavigated {
+            RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+                .strokeBorder(Palette.cream, lineWidth: 2)
+                .padding(-Metrics.tight)
+                .allowsHitTesting(false)
         }
     }
 
@@ -334,14 +348,7 @@ struct OpticalDock: View {
                         .padding(.vertical, -Metrics.tight)
                 }
             }
-            .overlay {
-                if focusedItem == item && model.keyboardNavigated {
-                    RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
-                        .strokeBorder(Palette.cream, lineWidth: 2)
-                        .padding(-Metrics.tight)
-                        .allowsHitTesting(false)
-                }
-            }
+            .overlay { focusRing(focusedItem == item) }
             .contentShape(Rectangle())
         }
         .buttonStyle(DockButtonStyle())
@@ -416,8 +423,11 @@ struct OpticalDock: View {
             }
         }
         .buttonStyle(DockButtonStyle())
+        .overlay { focusRing(focusedControl == .search) }
         .focused($focusedControl, equals: .search)
+        .focusEffectDisabled()
         .onKeyPress(.leftArrow) {
+            model.keyboardNavigated = true
             if useCompactOverflow {
                 focusedControl = .more
             } else {
@@ -479,7 +489,20 @@ struct OpticalDock: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
+        .overlay { focusRing(focusedControl == .more) }
         .focused($focusedControl, equals: .more)
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) {
+            model.keyboardNavigated = true
+            focusedControl = nil
+            focusedItem = visibleItems.last
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            model.keyboardNavigated = true
+            focusedControl = .search
+            return .handled
+        }
         .accessibilityLabel("More workspaces")
         .accessibilityValue(current.map { "Current workspace: \($0.title)" } ?? "")
         .accessibilityAddTraits(current == nil ? [] : .isSelected)

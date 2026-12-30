@@ -194,8 +194,9 @@ struct RootView: View {
 #endif
     }
 
-    /// Room kept clear for the dock below every screen.
-    static func dockInset(collapsed: Bool) -> CGFloat { collapsed ? 16 : 96 }
+    /// Room kept clear for the dock below every screen. While the dock hides itself, its "Navigation" button still
+    /// sits at the bottom centre (24 pt tall, 20 pt from the edge), so content and page footers stop above that.
+    static func dockInset(collapsed: Bool) -> CGFloat { collapsed ? 48 : 96 }
 
     /// Content that scrolls past the dock's top edge fades out over a few points and is hidden below it, so text
     /// never shows through the dock's glass (most visible in the macOS 14–25 fallback). Screens lay out above the
