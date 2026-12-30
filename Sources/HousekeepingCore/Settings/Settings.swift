@@ -60,8 +60,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var finderIntegration = true
     public var autoCheckUpdates = false
     public var lastUpdateCheck: Date?
-    /// M11: the sidebar's chevron button. On, the sidebar keeps its labels everywhere; off, it collapses to icons
-    /// while reviewing.
+    /// The sidebar switch from before `navigationMode`, kept in step by `chooseNavigation`.
     public var keepSidebarExpanded = false
     /// How the navigation sidebar behaves. Files written before this setting take it from `keepSidebarExpanded`.
     public var navigationMode = NavigationMode.automatic
@@ -135,10 +134,11 @@ public struct CleanupSettings: Codable, Equatable, Sendable {
 }
 
 extension AppSettings {
-    /// Whether the sidebar shows icons only. `screenWantsRoom`: a review screen asks for the icon-only sidebar
-    /// (ignored while the user keeps it expanded). `collapsedByUser`: the user collapsed it with its button.
-    public func isSidebarCollapsed(screenWantsRoom: Bool, collapsedByUser: Bool) -> Bool {
-        collapsedByUser || (screenWantsRoom && !keepSidebarExpanded)
+    /// Sets the sidebar's behaviour, and the older switch with it: an edition that predates `navigationMode` may read
+    /// the same file.
+    public mutating func chooseNavigation(_ mode: NavigationMode) {
+        navigationMode = mode
+        keepSidebarExpanded = mode == .expanded
     }
 }
 

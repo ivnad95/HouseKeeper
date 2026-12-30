@@ -51,10 +51,12 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("k", modifiers: .command)
             Divider()
-            Button(model.sidebarCollapsedByUser ? "Pin Dock Always Visible" : "Auto-Hide Dock") {
-                model.setSidebarExpanded(model.sidebarCollapsedByUser)
+            Picker("Sidebar", selection: Binding(get: { model.settings.navigationMode },
+                                                 set: { model.chooseNavigation($0) })) {
+                ForEach(NavigationMode.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            .keyboardShortcut("s", modifiers: [.command, .control])
+            Button(model.settings.navigationMode.pinTitle) { model.toggleSidebarPinned() }
+                .keyboardShortcut("s", modifiers: [.command, .control])
         }
         CommandGroup(before: .undoRedo) {
             Button(undoCommand?.title ?? "Undo Move to \(TrashWording.name)") { undoCommand?.perform() }
