@@ -85,7 +85,7 @@ enum CompanionStandIn {
         }
     }
 
-    /// The main window's `preferredColorScheme(.dark)` must not leak into the stand-in: close it (not just hide it).
+    /// The main window's appearance must not leak into the stand-in: close it (not just hide it).
     private static func closeMainWindows() {
         for window in NSApp.windows where CompanionModel.isMainWindow(window) { window.close() }
     }

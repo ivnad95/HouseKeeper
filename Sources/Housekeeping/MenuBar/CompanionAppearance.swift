@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Pins the menu-bar window to Housekeeper's dark look and reports when it's on screen.
 ///
-/// Why: the `MenuBarExtra` window follows the *system* appearance and doesn't take `preferredColorScheme` from its
-/// content, so in light mode the glass turned pale and the cream text vanished. Setting the hosting window's
-/// `NSAppearance` makes every layer dark: the window's own backdrop, AppKit materials and Liquid Glass. It is
+/// Why: this panel hangs from the menu bar and stays dark whatever Settings › Appearance says about the app's windows
+/// (`AppAppearance` sets that on `NSApp`; a window's own appearance wins over it). The `MenuBarExtra` window doesn't
+/// take `preferredColorScheme` from its content. Setting the hosting window's `NSAppearance` makes every layer dark: the window's own backdrop, AppKit materials and Liquid Glass. It is
 /// re-applied each time the window shows, in case the system resets it.
 struct CompanionWindowReader: NSViewRepresentable {
     /// False only for the fixture control run (`CompanionPin`).

@@ -18,7 +18,7 @@ struct CompanionIconButton: View {
                 .foregroundStyle(hovering ? CompanionInk.primary : CompanionInk.secondary)
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(Palette.cream.opacity(hovering ? 0.13 : 0.075)))
-                .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.03)],
+                .overlay(Circle().strokeBorder(LinearGradient(colors: [Palette.gloss.opacity(0.22), Palette.gloss.opacity(0.03)],
                                                               startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
                 .contentShape(Circle())
         }

@@ -2,7 +2,8 @@
 import HousekeepingCore
 import SwiftUI
 
-/// Development-only catalogue of shared components: `HK_AUTOPILOT=design-system` or `design-system:states`.
+/// Development-only catalogue of shared components: `HK_AUTOPILOT=design-system`, `design-system:states` or
+/// `design-system:light` (surfaces, controls and beams on every section's light).
 struct DesignSystemGallery: View {
     @Environment(AppModel.self) private var model
     @GlassRendering private var rendering
@@ -13,6 +14,7 @@ struct DesignSystemGallery: View {
         guard let step = ProcessInfo.processInfo.environment["HK_AUTOPILOT"] else { return nil }
         if step == "design-system" { return "components" }
         if step == "design-system:states" { return "states" }
+        if step == "design-system:light" { return "light" }
         return nil
     }
 
@@ -25,7 +27,11 @@ struct DesignSystemGallery: View {
                 Spacer()
                 Text(mode).font(TypeScale.label).foregroundStyle(Palette.textSecondary)
             }
-            if page == "states" { states } else { components }
+            switch page {
+            case "states": states
+            case "light": light
+            default: components
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Metrics.page)
@@ -103,6 +109,32 @@ struct DesignSystemGallery: View {
                     CompanionCardHeader(symbol: "sparkles", tint: Palette.pool, title: "Glass card",
                                         subtitle: "Shared glass surface") { EmptyView() }
                 }
+            }
+        }
+    }
+
+    private static let atmospheres: [(String, WorkspaceAtmosphere)] =
+        [("Home", .home), ("Utilities", .utilities), ("History", .history), ("Settings", .settings)]
+        + ModuleID.allCases.map { (ModuleStyle.of($0).title, .of($0)) }
+
+    /// Text sits on the bare backdrop on the left and on a card on the right.
+    private var light: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(spacing: Metrics.inner), count: 3), spacing: Metrics.inner) {
+            ForEach(Self.atmospheres, id: \.0) { name, atmosphere in
+                HStack(spacing: Metrics.inner) {
+                    VStack(alignment: .leading) {
+                        Text(name).font(TypeScale.headline)
+                        Text("On the light").font(TypeScale.caption).foregroundStyle(Palette.tertiary)
+                    }
+                    Spacer()
+                    Button("Open") {}.buttonStyle(SecondaryButtonStyle(compact: true))
+                        .padding(Metrics.control)
+                        .glassSurface(cornerRadius: Metrics.panelRadius)
+                        .scanBeam(active: name == "Home" || name == "History", cornerRadius: Metrics.panelRadius, tint: Palette.pool)
+                }
+                .padding(Metrics.inner)
+                .frame(height: 116)
+                .background(AuroraBackdrop(atmosphere: atmosphere).clipShape(.rect(cornerRadius: 18)))
             }
         }
     }

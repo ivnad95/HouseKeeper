@@ -1,106 +1,159 @@
+import AppKit
+import HousekeepingCore
 import SwiftUI
 
-/// Keep the brightest glow at the window edge so text stays legible across workspaces.
+/// The window's living light: a quiet gradient with four soft lights drifting behind the content, in the section's
+/// colours (`WorkspaceAtmosphere`). They cross-fade when the section changes, hold still where `\.ambientMotionAllowed`
+/// is false, and go away with Reduce Transparency.
+///
+/// Text sits directly on this in places. `PaletteContrastTests` measures every text colour over every section with the
+/// lights at their brightest, so change their values in `PaletteTokens` and `AuroraLight`, not here.
 struct AuroraBackdrop: View {
-    /// The current workspace's primary accent and optional secondary atmosphere.
-    let accent: Color
-    var atmosphere: WorkspaceAtmosphere? = nil
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @State private var entered = false
+    let atmosphere: WorkspaceAtmosphere
+    @GlassRendering private var rendering
 
     var body: some View {
-        let primaryGlow = atmosphere?.primary ?? Palette.auroraCoral
-        let secondaryGlow = atmosphere?.secondary ?? Palette.auroraTeal
-        let edgeGlow = atmosphere?.edge ?? Palette.auroraWarm
-        GeometryReader { geometry in
-            let size = geometry.size
-            let radius = max(size.width, size.height)
-            ZStack {
-                LinearGradient(stops: [
-                    .init(color: Palette.backdropTop, location: 0),
-                    .init(color: Palette.backdropMiddle, location: 0.44),
-                    .init(color: Palette.backgroundDeep, location: 1),
-                ], startPoint: .topLeading, endPoint: .bottom)
-
-                if !opaque && !GlassSupport.forceOpaque {
-                    glow(primaryGlow, opacity: 0.23, radius: radius * 0.68)
-                        .position(x: size.width * 0.94, y: size.height * 0.46)
-                    glow(secondaryGlow, opacity: 0.20, radius: radius * 0.72)
-                        .position(x: size.width * 0.78, y: size.height * -0.14)
-                    glow(accent, opacity: 0.12, radius: radius * 0.48)
-                        .position(x: size.width * 0.52, y: size.height * 1.02)
-                    glow(edgeGlow, opacity: 0.18, radius: radius * 0.62)
-                        .position(x: size.width * 0.14, y: size.height * 0.96)
-
-                    GlassNoise.fill(Rectangle(), opacity: 0.024)
-                }
-
-                RadialGradient(colors: [.clear, Palette.backgroundInk.opacity(opaque ? 0.62 : 0.30)],
-                               center: .center, startRadius: radius * 0.30, endRadius: radius * 0.94)
-                    .blendMode(.multiply)
-                    .allowsHitTesting(false)
+        ZStack {
+            LinearGradient(stops: [
+                .init(color: Palette.backdropTop, location: 0),
+                .init(color: Palette.backdropMiddle, location: 0.44),
+                .init(color: Palette.backgroundDeep, location: 1),
+            ], startPoint: .topLeading, endPoint: .bottom)
+            if !rendering.isSolid {
+                AuroraLights(atmosphere: atmosphere)
+                GlassNoise.fill(Rectangle(), opacity: 0.024) // keeps the wide gradients from banding
             }
-            .scaleEffect(entered && !reduceMotion ? 1 : 1.02)
-            .motionAnimation(Motion.backdrop, value: entered)
-            .motionAnimation(Motion.screen, value: accent)
-            .onAppear { entered = true }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
-    }
-
-    private func glow(_ colour: Color, opacity: Double, radius: CGFloat) -> some View {
-        Circle()
-            .fill(RadialGradient(stops: [
-                .init(color: colour.opacity(opacity), location: 0),
-                .init(color: colour.opacity(opacity * 0.48), location: 0.42),
-                .init(color: colour.opacity(0), location: 1),
-            ], center: .center, startRadius: 0, endRadius: radius))
-            .frame(width: radius * 2, height: radius * 2)
-    }
-
-    /// Two long curved bands of transmitted light plus a specular optical seam.
-    private func ribbons(_ size: CGSize, primary: Color, secondary: Color, edge: Color) -> some View {
-        Canvas { context, canvas in
-            let w = canvas.width, h = canvas.height
-            var coral = Path()
-            coral.move(to: CGPoint(x: w * 0.42, y: -h * 0.08))
-            coral.addCurve(to: CGPoint(x: w * 1.06, y: h * 0.62),
-                           control1: CGPoint(x: w * 0.92, y: h * 0.02),
-                           control2: CGPoint(x: w * 0.76, y: h * 0.40))
-            coral.addLine(to: CGPoint(x: w * 1.06, y: h * 0.94))
-            coral.addCurve(to: CGPoint(x: w * 0.34, y: h * 0.14),
-                           control1: CGPoint(x: w * 0.72, y: h * 0.70),
-                           control2: CGPoint(x: w * 0.86, y: h * 0.30))
-            coral.closeSubpath()
-            context.fill(coral, with: .linearGradient(
-                Gradient(colors: [primary.opacity(0.32), edge.opacity(0.14), .clear]),
-                startPoint: CGPoint(x: w, y: 0), endPoint: CGPoint(x: w * 0.5, y: h)))
-
-            var teal = Path()
-            teal.move(to: CGPoint(x: -w * 0.06, y: h * 0.78))
-            teal.addCurve(to: CGPoint(x: w * 0.78, y: -h * 0.04),
-                          control1: CGPoint(x: w * 0.30, y: h * 0.94),
-                          control2: CGPoint(x: w * 0.48, y: h * 0.20))
-            teal.addLine(to: CGPoint(x: w * 0.86, y: h * 0.02))
-            teal.addCurve(to: CGPoint(x: -w * 0.02, y: h * 0.96),
-                          control1: CGPoint(x: w * 0.54, y: h * 0.26),
-                          control2: CGPoint(x: w * 0.34, y: h * 0.98))
-            teal.closeSubpath()
-            context.fill(teal, with: .linearGradient(
-                Gradient(colors: [.clear, secondary.opacity(0.30), secondary.opacity(0.08)]),
-                startPoint: CGPoint(x: w * 0.2, y: h), endPoint: CGPoint(x: w * 0.9, y: 0)))
-
-            var seam = Path()
-            seam.move(to: CGPoint(x: -w * 0.05, y: h * 0.62))
-            seam.addCurve(to: CGPoint(x: w * 1.05, y: h * 0.10),
-                          control1: CGPoint(x: w * 0.36, y: h * 0.86),
-                          control2: CGPoint(x: w * 0.62, y: h * -0.06))
-            context.stroke(seam, with: .linearGradient(
-                Gradient(colors: [.clear, Palette.cream.opacity(0.26), edge.opacity(0.28), .clear]),
-                startPoint: CGPoint(x: 0, y: h), endPoint: CGPoint(x: w, y: 0)), lineWidth: 1.2)
-        }
         .allowsHitTesting(false)
+    }
+}
+
+private struct AuroraLights: NSViewRepresentable {
+    let atmosphere: WorkspaceAtmosphere
+
+    func makeNSView(context: Context) -> AuroraLightsView { AuroraLightsView(frame: .zero) }
+
+    func updateNSView(_ view: AuroraLightsView, context: Context) {
+        view.show(atmosphere, drifts: context.environment.ambientMotionAllowed)
+    }
+}
+
+/// The lights as Core Animation layers. The render server moves them, at a low frame rate that such a slow drift
+/// doesn't show; this process does nothing per frame.
+private final class AuroraLightsView: ActivityLayerView {
+    /// Holds the drift's time, so pausing keeps every light where it is.
+    private let clock = CALayer()
+    private let lights = AuroraLight.all.map { ($0, CAGradientLayer()) }
+    private var atmosphere: WorkspaceAtmosphere?
+    private var drifts = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        layer?.masksToBounds = true
+        for (_, light) in lights {
+            light.type = .radial
+            light.startPoint = CGPoint(x: 0.5, y: 0.5)
+            light.endPoint = CGPoint(x: 1, y: 1)
+            light.locations = AuroraLight.falloff.map { $0.location as NSNumber }
+            clock.addSublayer(light)
+        }
+        layer?.addSublayer(clock)
+        clock.pauseInPlace()
+    }
+
+    func show(_ atmosphere: WorkspaceAtmosphere, drifts: Bool) {
+        if self.atmosphere != atmosphere {
+            let first = self.atmosphere == nil
+            self.atmosphere = atmosphere
+            recolour(animated: drifts && !first)
+        }
+        self.drifts = drifts
+        runClock()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Leaving a window drops layer animations.
+        if window != nil { place() }
+        runClock()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        recolour(animated: false)
+    }
+
+    private func runClock() {
+        if drifts, window != nil { clock.resumeInPlace() } else { clock.pauseInPlace() }
+    }
+
+    private func recolour(animated: Bool) {
+        guard let atmosphere else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let peak = dark ? AtmosphereTokens.peak.dark : AtmosphereTokens.peak.light
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for (light, layer) in lights {
+                let hue = switch light.hue {
+                case .primary: atmosphere.primary
+                case .secondary: atmosphere.secondary
+                case .edge: atmosphere.edge
+                }
+                let colour = NSColor(hue).usingColorSpace(.sRGB) ?? .clear
+                let colours = AuroraLight.falloff.map {
+                    colour.withAlphaComponent(peak * light.strength * $0.opacity).cgColor
+                }
+                if animated {
+                    // From what is on screen, so switching quickly through sections never jumps.
+                    let change = CABasicAnimation(keyPath: "colors")
+                    change.fromValue = layer.presentation()?.colors ?? layer.colors
+                    change.duration = 0.9
+                    change.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    layer.add(change, forKey: "hk.colour")
+                } else {
+                    layer.removeAnimation(forKey: "hk.colour")
+                }
+                layer.colors = colours
+            }
+            CATransaction.commit()
+        }
+    }
+
+    /// Sizes the lights to the window and lays out their paths. The animations share one fixed origin in the clock's
+    /// time, so a resize keeps each light at the same place on its path.
+    override func place() {
+        let size = bounds.size
+        guard size.width > 0, size.height > 0 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        clock.frame = bounds
+        for (light, layer) in lights {
+            let side = light.radius * max(size.width, size.height) * 2
+            layer.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+            // The layers' y runs up, the lights' runs down.
+            let home = CGPoint(x: light.anchor.x * size.width, y: (1 - light.anchor.y) * size.height)
+            layer.position = home
+            drift(layer, "position.x", from: home.x, by: light.sway.width * size.width, sweep: light.sweep.x, start: light.start)
+            drift(layer, "position.y", from: home.y, by: light.sway.height * size.height, sweep: light.sweep.y, start: light.start)
+        }
+    }
+
+    private func drift(_ layer: CALayer, _ key: String, from home: CGFloat, by sway: CGFloat, sweep: Double, start: Double) {
+        let animation = CABasicAnimation(keyPath: key)
+        animation.fromValue = home - sway
+        animation.toValue = home + sway
+        animation.duration = sweep
+        animation.autoreverses = true
+        animation.repeatCount = .infinity
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        animation.timeOffset = start * sweep
+        animation.beginTime = 0.001 // zero would mean "now"
+        animation.isRemovedOnCompletion = false
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 24, preferred: 15)
+        layer.add(animation, forKey: key)
     }
 }
