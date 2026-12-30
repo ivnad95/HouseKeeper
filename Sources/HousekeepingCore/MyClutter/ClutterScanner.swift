@@ -188,8 +188,8 @@ struct ClutterContext: Sendable {
             return Dictionary(uniqueKeysWithValues: unique.map { ($0, false) })
         }
         let verdicts = Parallel.map(count: unique.count, threads: max(2, ProcessInfo.processInfo.activeProcessorCount),
-                                    makeState: { () }) { _, index in
-            pathGuard.allows(URL(fileURLWithPath: unique[index], isDirectory: false), withinReal: root)
+                                    makeState: { ProtectionScanMemo() }) { memo, index in
+            pathGuard.allows(URL(fileURLWithPath: unique[index], isDirectory: false), withinReal: root, memo: memo)
         }
         return Dictionary(uniqueKeysWithValues: zip(unique, verdicts.map { $0 ?? false }))
     }

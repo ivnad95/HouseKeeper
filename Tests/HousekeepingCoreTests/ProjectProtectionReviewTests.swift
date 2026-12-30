@@ -156,4 +156,29 @@ struct ProjectProtectionReviewTests {
         #expect(item.project == fx.resolve("~/Projects/dotnet").path)
         #expect(item.rebuildHint == "Part of obj, which rebuilds with dotnet build")
     }
+
+    /// A scan shares answers between items with the same enclosing folders; every verdict must match a fresh check.
+    @Test func batchMemoGivesTheSameVerdictsAsFreshChecks() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try ProjectProtectionFixture.plant(fx)
+        let pathGuard = PathGuardTests.makeGuard(fx)
+        let root = try #require(PathUtils.realPath(fx.root.path))
+        var paths: [String] = []
+        let walk = try #require(FileManager.default.enumerator(atPath: root))
+        while let relative = walk.nextObject() as? String { paths.append(root + "/" + relative) }
+        try #require(paths.count > 40)
+        func verdict(_ path: String, _ memo: ProtectionScanMemo?) -> String {
+            do {
+                return try pathGuard.validate(URL(fileURLWithPath: path), withinReal: root, checkDescendants: false,
+                                              memo: memo).path
+            } catch { return "\(error)" }
+        }
+        let fresh = paths.map { verdict($0, nil) }
+        #expect(Set(fresh).count > 10)
+        for order in [paths, paths.reversed()] {
+            let memo = ProtectionScanMemo()
+            let shared = Dictionary(uniqueKeysWithValues: order.map { ($0, verdict($0, memo)) })
+            #expect(paths.map { shared[$0] } == fresh)
+        }
+    }
 }

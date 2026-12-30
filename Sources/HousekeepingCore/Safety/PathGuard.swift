@@ -98,7 +98,9 @@ public struct PathGuard: Sendable {
 
     /// `validate` with the allowed root already resolved by `PathUtils.realPath` (M26 P4: a batch of checks against
     /// one root resolves it once). Same checks, same order, same verdicts.
-    func validate(_ url: URL, withinReal root: String, checkDescendants: Bool) throws(PathGuardError) -> URL {
+    /// Scans pass a `memo` for the batch; an action never does.
+    func validate(_ url: URL, withinReal root: String, checkDescendants: Bool,
+                  memo: ProtectionScanMemo? = nil) throws(PathGuardError) -> URL {
         let logical = PathUtils.normalize(url.path)
         guard let location = PathUtils.location(logical), PathUtils.lstatError(location) == 0 else {
             throw .notFound(logical)
@@ -108,7 +110,7 @@ public struct PathGuard: Sendable {
 
         for path in [logical, location, target] { try checkDenyRules(path) }
 
-        let user = ProtectedLocationsCache.shared.read(roots: roots)
+        let user = memo?.userLocations(roots: roots) ?? ProtectedLocationsCache.shared.read(roots: roots)
         if user.unreadable {
             throw .denied(path: logical, rule: "couldn't read your protected locations from Settings")
         }
@@ -120,7 +122,7 @@ public struct PathGuard: Sendable {
                 }
             }
         }
-        if !user.paths.isEmpty, let linked = ProjectProtection.associatedProject(of: target, roots: roots) {
+        if !user.paths.isEmpty, let linked = ProjectProtection.associatedProject(of: target, roots: roots, memo: memo) {
             for protected in user.paths where PathUtils.isInside(linked, protected, caseInsensitive: true) {
                 throw .denied(path: logical, rule: "build data for a project protected in Settings: \(protected)")
             }
@@ -131,11 +133,11 @@ public struct PathGuard: Sendable {
             guard PathUtils.isStrictlyInside(path, root) else { throw .outsideAllowedRoot(path) }
         }
 
-        if let reason = ProjectProtection.directReason(for: target, roots: roots) {
+        if let reason = ProjectProtection.directReason(for: target, roots: roots, memo: memo) {
             throw .denied(path: logical, rule: reason)
         }
-        let developer = ProjectProtection.isWithinDeveloperArtefact(target, roots: roots)
-            || (logical != target && ProjectProtection.isWithinDeveloperArtefact(logical, roots: roots))
+        let developer = ProjectProtection.isWithinDeveloperArtefact(target, roots: roots, memo: memo)
+            || (logical != target && ProjectProtection.isWithinDeveloperArtefact(logical, roots: roots, memo: memo))
         if developer, ProjectProtection.isInsideGit(target) || ProjectProtection.isInsideGit(logical) {
             throw .denied(path: logical, rule: ProjectProtection.gitMetadataReason)
         }
@@ -168,8 +170,8 @@ public struct PathGuard: Sendable {
     }
 
     /// `allows` against a root already resolved by `PathUtils.realPath`.
-    func allows(_ url: URL, withinReal root: String) -> Bool {
-        (try? validate(url, withinReal: root, checkDescendants: false)) != nil
+    func allows(_ url: URL, withinReal root: String, memo: ProtectionScanMemo? = nil) -> Bool {
+        (try? validate(url, withinReal: root, checkDescendants: false, memo: memo)) != nil
     }
 
     func checkDenyRules(_ path: String, includeAncestors: Bool = true) throws(PathGuardError) {

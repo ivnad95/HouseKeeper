@@ -42,12 +42,20 @@ enum ProjectProtection {
     }
 
     /// A marker in the item's folder or an enclosing folder protects everything below it.
-    static func ancestorMarker(for path: String, roots: Roots) -> String? {
-        let home = PathUtils.resolvePartially(roots.home.path)
-        let boundary = roots.isOverridden ? PathUtils.resolvePartially(roots.root.path) : "/"
-        var folder = PathUtils.normalize(path)
+    static func ancestorMarker(for path: String, roots: Roots, memo: ProtectionScanMemo? = nil) -> String? {
         // The item itself is checked by the descendant walk; here check its enclosing folders.
-        folder = (folder as NSString).deletingLastPathComponent
+        let start = (PathUtils.normalize(path) as NSString).deletingLastPathComponent
+        guard let memo else { return marker(from: start, roots: roots, memo: nil) }
+        if let known = memo.markers[start] { return known }
+        let reason = marker(from: start, roots: roots, memo: memo)
+        memo.markers[start] = .some(reason)
+        return reason
+    }
+
+    private static func marker(from start: String, roots: Roots, memo: ProtectionScanMemo?) -> String? {
+        let home = resolve(roots.home.path, memo)
+        let boundary = roots.isOverridden ? resolve(roots.root.path, memo) : "/"
+        var folder = start
         while folder.count > 1, PathUtils.isInside(folder, boundary, caseInsensitive: true) {
             if hasMarker(in: folder) { return keepReason }
             if folder.caseInsensitiveCompare(home) == .orderedSame || folder == boundary { break }
@@ -56,15 +64,19 @@ enum ProjectProtection {
         return nil
     }
 
+    private static func resolve(_ path: String, _ memo: ProtectionScanMemo?) -> String {
+        memo?.resolve(path) ?? PathUtils.resolvePartially(path)
+    }
+
     static let dependencyNames: Set<String> = Set(CleanupSources.dependencyKinds.map { $0.folder.lowercased() })
 
     /// Build artefacts and dependency folders, whose enclosing project may have its own Git repository.
-    static func isDeveloperArtefact(_ path: String, roots: Roots) -> Bool {
+    static func isDeveloperArtefact(_ path: String, roots: Roots, memo: ProtectionScanMemo? = nil) -> Bool {
         let normalized = PathUtils.normalize(path)
         for relative in ["Library/Developer/Xcode/DerivedData", "Library/Developer/XcodeBuildMCP/workspaces"] {
             let logical = roots.home(relative).path
             if PathUtils.isStrictlyInside(normalized, logical, caseInsensitive: true) { return true }
-            let resolved = PathUtils.resolvePartially(logical)
+            let resolved = resolve(logical, memo)
             if resolved != logical && PathUtils.isStrictlyInside(normalized, resolved, caseInsensitive: true) { return true }
         }
         let name = (normalized as NSString).lastPathComponent.lowercased()
@@ -74,13 +86,22 @@ enum ProjectProtection {
     }
 
     /// An artefact or anything inside one, so selecting a descendant cannot bypass Git protection.
-    static func isWithinDeveloperArtefact(_ path: String, roots: Roots) -> Bool {
-        if isDeveloperArtefact(path, roots: roots) { return true }
-        let home = PathUtils.resolvePartially(roots.home.path)
+    static func isWithinDeveloperArtefact(_ path: String, roots: Roots, memo: ProtectionScanMemo? = nil) -> Bool {
+        if isDeveloperArtefact(path, roots: roots, memo: memo) { return true }
+        let start = (PathUtils.normalize(path) as NSString).deletingLastPathComponent
+        guard let memo else { return hasArtefactAncestor(from: start, roots: roots, memo: nil) }
+        if let known = memo.artefacts[start] { return known }
+        let inside = hasArtefactAncestor(from: start, roots: roots, memo: memo)
+        memo.artefacts[start] = inside
+        return inside
+    }
+
+    private static func hasArtefactAncestor(from start: String, roots: Roots, memo: ProtectionScanMemo?) -> Bool {
+        let home = resolve(roots.home.path, memo)
         let logicalHome = PathUtils.normalize(roots.home.path)
-        let boundary = roots.isOverridden ? PathUtils.resolvePartially(roots.root.path) : "/"
+        let boundary = roots.isOverridden ? resolve(roots.root.path, memo) : "/"
         let logicalBoundary = roots.isOverridden ? PathUtils.normalize(roots.root.path) : "/"
-        var folder = (PathUtils.normalize(path) as NSString).deletingLastPathComponent
+        var folder = start
         while folder.count > 1 {
             if [home, logicalHome, boundary, logicalBoundary].contains(where: {
                 $0.caseInsensitiveCompare(folder) == .orderedSame
@@ -132,9 +153,9 @@ enum ProjectProtection {
     }
 
     /// Xcode records the project in DerivedData's info.plist.
-    static func associatedProject(of path: String, roots: Roots) -> String? {
+    static func associatedProject(of path: String, roots: Roots, memo: ProtectionScanMemo? = nil) -> String? {
         for relative in ["Library/Developer/Xcode/DerivedData"] {
-            let root = PathUtils.resolvePartially(roots.home(relative).path)
+            let root = resolve(roots.home(relative).path, memo)
             let logical = PathUtils.normalize(roots.home(relative).path)
             let base = PathUtils.isStrictlyInside(path, root, caseInsensitive: true) ? root
                 : (PathUtils.isStrictlyInside(path, logical, caseInsensitive: true) ? logical : nil)
@@ -150,16 +171,40 @@ enum ProjectProtection {
     }
 
     /// Checks that don't need to walk the item.
-    static func directReason(for path: String, roots: Roots, project: String? = nil) -> String? {
+    static func directReason(for path: String, roots: Roots, project: String? = nil,
+                             memo: ProtectionScanMemo? = nil) -> String? {
         let name = (path as NSString).lastPathComponent
         if isKeepMarker(name) { return keepReason }
-        if let reason = ancestorMarker(for: path, roots: roots) { return reason }
+        if let reason = ancestorMarker(for: path, roots: roots, memo: memo) { return reason }
         if let linked = project.map({ PathUtils.resolvePartially(WorkInProgress.xcodeProjectFolder($0)) })
-            ?? associatedProject(of: path, roots: roots) {
+            ?? associatedProject(of: path, roots: roots, memo: memo) {
             if hasMarker(in: linked) { return keepReason }
-            if let reason = ancestorMarker(for: linked, roots: roots) { return reason }
+            if let reason = ancestorMarker(for: linked, roots: roots, memo: memo) { return reason }
         }
         return nil
+    }
+}
+
+/// Answers shared by the items of one scan batch: thousands of caches have the same enclosing folders. Only for
+/// deciding what a scan lists. A move never passes one, so it checks the disk as it is at that moment.
+final class ProtectionScanMemo {
+    fileprivate var markers: [String: String?] = [:]
+    fileprivate var artefacts: [String: Bool] = [:]
+    private var resolved: [String: String] = [:]
+    private var user: ProtectedLocationsCache.State?
+
+    func resolve(_ path: String) -> String {
+        if let known = resolved[path] { return known }
+        let value = PathUtils.resolvePartially(path)
+        resolved[path] = value
+        return value
+    }
+
+    func userLocations(roots: Roots) -> ProtectedLocationsCache.State {
+        if let user { return user }
+        let state = ProtectedLocationsCache.shared.read(roots: roots)
+        user = state
+        return state
     }
 }
 

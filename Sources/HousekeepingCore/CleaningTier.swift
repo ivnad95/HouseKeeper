@@ -277,6 +277,7 @@ public struct CleaningPathValidation: Sendable, Equatable {
     public init(items: [ScanItem], pathGuard: PathGuard) {
         var resolvedRoots: [URL: String?] = [:]
         var checked: Set<Key> = []
+        let memo = ProtectionScanMemo()
         for item in items where item.canTrash {
             let key = Key(item)
             guard checked.insert(key).inserted else { continue }
@@ -292,7 +293,7 @@ public struct CleaningPathValidation: Sendable, Equatable {
                 continue
             }
             do {
-                _ = try pathGuard.validate(item.url, withinReal: root, checkDescendants: false)
+                _ = try pathGuard.validate(item.url, withinReal: root, checkDescendants: false, memo: memo)
             } catch {
                 refusals[key] = error
             }
