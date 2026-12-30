@@ -13,7 +13,7 @@ struct ApplicationsView: View {
         ZStack {
             switch model.phase {
             case .landing: ApplicationsLanding(model: model).transition(.blurFade)
-            case .scanning: ApplicationsScanning(path: model.scanPath).transition(.blurFade)
+            case .scanning: ApplicationsScanning(model: model).transition(.blurFade)
             case .ready: ready.transition(.blurFade)
             }
         }
@@ -66,90 +66,42 @@ private struct SectionTabsPlacement: Layout {
 private struct ApplicationsLanding: View {
     let model: ApplicationsModel
 
-    /// Short landing pills (design v2: less text). Kept here rather than in the shared `ModuleStyle.pills(of:)`.
-    private static let pills: [(symbol: String, text: String)] = [
-        ("trash.square", "Complete uninstall"), ("arrow.down.app", "Update check"),
-        ("puzzlepiece.extension", "Leftovers & installers"), ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)"),
-    ]
-
     var body: some View {
-        let style = ModuleStyle.of(.applications)
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            AppsHero(symbol: style.symbol, behind: ["trash.square", "arrow.down.app"], title: style.title,
-                     claim: style.claim, pills: Self.pills) {
-                ScanButton { model.startScan() }
-                    .padding(.top, Metrics.section)
+        ScrollView {
+            ModuleLanding(style: .of(.applications), pills: ModuleStyle.pills(of: .applications)) {
+                LandingPromise()
+                LandingScanButton { model.startScan() }
             }
-            Spacer(minLength: 16)
         }
-        .padding(.horizontal, Metrics.page)
-        .padding(.vertical, Metrics.block)
     }
 }
 
 private struct ApplicationsScanning: View {
-    let path: String
-    @Environment(\.reduceMotionEffective) private var reduceMotion
+    let model: ApplicationsModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            WorkingHero(symbol: ModuleStyle.of(.applications).symbol, tint: ModuleStyle.of(.applications).accent)
-            Text("Listing apps…")
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 30) // tuned: between stateTop and stateInset
-            Group {
-                if path.isEmpty { Text("Preparing").workingText() } else { Text(path).contentTransition(.opacity) }
-            }
-                .motionAnimation(Motion.quick, value: path)
-                .font(TypeScale.mono)
-                .foregroundStyle(Palette.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 520)
-                .padding(.top, Metrics.control)
-                .accessibilityLabel("Current app")
-                .accessibilityValue(path)
-            Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            LoadingStateView(title: "Listing apps…", rows: 5)
+            ScanPathLabel(roots: model.roots, read: { model.scanPath })
+                .padding(.horizontal, Metrics.section)
+                .padding(.bottom, Metrics.section)
         }
-        .padding(Metrics.stateInset)
-        .frame(maxWidth: .infinity)
+        .glassSurface(cornerRadius: Metrics.cardRadius)
+        .frame(maxWidth: 640)
+        .padding(Metrics.page)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-/// Leftovers and unused installers: the standard results → review → Trash flow.
+/// Leftovers and unused installers: the standard landing → results → review → Bin flow, in its own words
+/// (`ApplicationsModel.leftoversStyle`).
 private struct LeftoversTab: View {
     let flow: ModuleFlow
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if flow.phase == .landing {
-                intro.transition(.blurFade)
-            } else {
-                ModuleFlowView(flow: flow).transition(.blurFade)
-            }
-        }
-        .motionAnimation(Motion.screen, value: flow.phase == .landing)
-    }
-
-    private var intro: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            AppsHero(symbol: "puzzlepiece.extension", behind: ["folder", "shippingbox"], tileSize: 76,
-                     title: "Find leftovers", titleFont: TypeScale.title,
-                     claim: "Support files of removed apps, and installers in Downloads you no longer need.",
-                     pills: [("folder", "Support files"), ("shippingbox", "Old installers"),
-                             ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)")]) {
-                Button("Scan for Leftovers") { flow.startScan() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .padding(.top, Metrics.page)
-            }
-            Spacer(minLength: 16)
-        }
-        .padding(.horizontal, Metrics.page)
+        ModuleFlowView(flow: flow)
+            // The shared landing has no page header, so it starts below the section tabs.
+            .padding(.top, flow.phase == .landing ? Metrics.stateInset : 0)
     }
 }
 

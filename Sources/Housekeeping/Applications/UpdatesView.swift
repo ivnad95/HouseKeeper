@@ -30,78 +30,35 @@ struct UpdatesView: View {
     private var intro: some View {
         let feeds = apps.filter { !$0.isAppStore && $0.sparkleFeed != nil }.count
         let store = apps.filter(\.isAppStore).count
-        return VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            AppsHero(symbol: "arrow.down.app", behind: ["dot.radiowaves.up.forward", "mug"], tileSize: 76,
-                     title: "Check for updates", titleFont: TypeScale.title,
-                     claim: "Asks each developer's update feed and Homebrew when you click, then links you to the update. Nothing is downloaded or installed.",
-                     pills: [("dot.radiowaves.up.forward", "\(feeds) with an update feed"),
-                             ("bag", "\(store) from the App Store"),
-                             ("mug", model.homebrewInstalled ? "Homebrew found" : "No Homebrew")]) {
-                Button("Check for Updates") { model.check(apps) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-                    .padding(.top, Metrics.page)
-            }
-            Spacer(minLength: 16)
-        }
-        .padding(.horizontal, Metrics.page)
-    }
-
-    /// M25 (research §4.8): the feed check has a total, so a small determinate ring sits beside the count; Homebrew
-    /// is asked after the feeds and has none, so only that step reads as a working label (the count never sweeps).
-    /// The hero is the one indeterminate motion here: the ring's symbol holds still.
-    private func checking(_ done: Int, _ total: Int) -> some View {
-        let askingHomebrew = total == 0 || (done >= total && model.homebrewInstalled)
-        return VStack(spacing: 0) {
-            Spacer()
-            WorkingHero(symbol: "arrow.down.app", tint: ModuleStyle.of(.applications).accent)
-            Text("Checking for updates…")
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 30) // tuned: between stateTop and stateInset
-            HStack(spacing: Metrics.compact) {
-                CheckRing(fraction: total == 0 ? 1 : Double(done) / Double(total)) // no feeds: that step is done
-                if askingHomebrew {
-                    Text("Asking Homebrew…").workingText()
-                } else {
-                    Text("\(done) of \(total) update feeds").rollingNumber(Double(done))
+        return ScrollView {
+            ModuleLanding(style: .of(.applications), title: "Check for updates",
+                          claim: "Asks each developer's update feed and Homebrew, then links you to the update.",
+                          symbol: "arrow.down.app",
+                          pills: [("dot.radiowaves.up.forward", "\(feeds) with an update feed"),
+                                  ("bag", "\(store) from the App Store"),
+                                  ("mug", model.homebrewInstalled ? "Homebrew found" : "No Homebrew")]) {
+                LandingPromise(text: "Nothing is downloaded or installed.")
+                LandingScanButton(title: "Check for Updates", symbol: "arrow.clockwise",
+                                  hint: "Contacts the update feeds and Homebrew. Nothing is downloaded or installed.") {
+                    model.check(apps)
                 }
             }
-            .font(TypeScale.body)
-            .foregroundStyle(Palette.secondary)
-            .monospacedDigit()
-            .padding(.top, Metrics.header)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Update check progress")
-            .accessibilityValue(askingHomebrew ? "Asking Homebrew" : "\(done) of \(total)")
-            Spacer()
+            .padding(.top, Metrics.stateInset) // below the section tabs: this page has no header
         }
-        .frame(maxWidth: .infinity)
     }
-}
 
-/// A 28-pt determinate ring with a still refresh symbol inside: the hero is the one indeterminate motion on the
-/// screen, the ring is the live truth (research §3). Ring snaps under Reduce Motion.
-private struct CheckRing: View {
-    let fraction: Double
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-
-    var body: some View {
-        let tint = fraction >= 1 ? Palette.mint : ModuleStyle.of(.applications).accent
-        ZStack {
-            Circle().stroke(tint.opacity(0.18), lineWidth: 2.5)
-            Circle()
-                .trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .motionAnimation(Motion.screen, value: fraction)
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .font(TypeScale.captionStrong)
-                .foregroundStyle(tint)
-        }
-        .frame(width: 28, height: 28)
-        .accessibilityHidden(true)
+    /// M25 (research §4.8): the feed check has a total, so it shows real progress; Homebrew is asked after the feeds
+    /// and has none, so that step shows no fraction.
+    private func checking(_ done: Int, _ total: Int) -> some View {
+        let askingHomebrew = total == 0 || (done >= total && model.homebrewInstalled)
+        return LoadingStateView(title: "Checking for updates…",
+                                message: askingHomebrew ? "Asking Homebrew…" : "\(done) of \(total) update feeds",
+                                rows: 4, progress: askingHomebrew ? nil : Double(done) / Double(max(total, 1)))
+            .monospacedDigit()
+            .glassSurface(cornerRadius: Metrics.cardRadius)
+            .frame(maxWidth: 640)
+            .padding(Metrics.page)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

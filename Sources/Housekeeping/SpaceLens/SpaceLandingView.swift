@@ -2,8 +2,8 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// Landing page and target picker: a compact hero, then home, the startup disk, other volumes, or a chosen
-/// folder as cards. The page scrolls (many volumes, a small window, the Full Disk Access card) and the Scan action
+/// Landing page and target picker: the compact redesigned landing card, then home, the startup disk, other volumes, or
+/// a chosen folder as cards. The page scrolls (many volumes, a small window, the Full Disk Access card) and the Scan action
 /// stays pinned at the bottom in a glass bar. Double-clicking a target scans it straight away.
 struct SpaceLandingView: View {
     @Bindable var model: SpaceLensModel
@@ -50,21 +50,11 @@ struct SpaceLandingView: View {
     private var content: some View {
         let style = ModuleStyle.of(.spaceLens)
         let targets = cardTargets
-        // On a short window the hero gives its room to the targets.
-        let compact = visibleHeight > 0 && visibleHeight < 560
         return VStack(spacing: 0) {
-            HeroTileFan(symbol: style.symbol, behind: ["internaldrive", "folder"], accent: style.accent,
-                        size: compact ? 60 : 84)
-                .staggeredAppear(0)
-            VStack(spacing: Metrics.inset) {
-                Text(style.title).font(compact ? TypeScale.title : TypeScale.page).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                Text(style.claim)
-                    .font(compact ? TypeScale.body : TypeScale.lead)
-                    .foregroundStyle(Palette.secondary)
-                    .multilineTextAlignment(.center)
+            ModuleLanding(style: style, pills: ModuleStyle.pills(of: .spaceLens), maxWidth: 780 + Metrics.page * 2,
+                          compact: true) {
+                LandingPromise(text: "Read-only scan. Protected areas are shown, never selectable.")
             }
-            .padding(.top, compact ? Metrics.control : 22) // tuned
-            .staggeredAppear(1)
             VStack(alignment: .leading, spacing: Metrics.control) {
                 SectionCaption("Choose what to map")
                     .padding(.leading, Metrics.tight)
@@ -92,17 +82,10 @@ struct SpaceLandingView: View {
                 .motionAnimation(Motion.spring, value: model.targets)
             }
             .frame(maxWidth: 780)
-            .padding(.top, compact ? Metrics.inner : Metrics.section) // tuned
+            .padding(.top, Metrics.compact)
             if let error = model.targetError {
-                Label {
-                    Text(error).foregroundStyle(Palette.cream) // cream passes on the tinted glass (M22 CT-5)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.warning)
-                }
-                    .font(TypeScale.body)
-                    .padding(.horizontal, Metrics.gap)
-                    .padding(.vertical, 7)
-                    .glassCapsule(tint: Palette.warning.opacity(0.14))
+                ErrorStateView(title: "That folder can't be mapped", message: error, inline: true)
+                    .frame(maxWidth: 780)
                     .padding(.top, Metrics.gap)
                     .transition(.blurFade)
             }
@@ -140,7 +123,7 @@ private struct ScanBar: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: Metrics.inner)
             ScanButton(target: target.name) { model.startScan() }
         }
         .padding(.leading, Metrics.inner)
@@ -207,7 +190,7 @@ private struct TargetCard: View {
                         .symbolEffectsRemoved(reduceMotion)
                         .accessibilityHidden(true)
                 }
-                Spacer(minLength: 12)
+                Spacer(minLength: Metrics.inner)
                 if target.kind == .startupDisk || target.kind == .volume, let usage {
                     UsageMiniBar(usage: usage)
                         .transition(.opacity)
