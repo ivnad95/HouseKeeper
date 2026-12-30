@@ -41,10 +41,10 @@ struct WiFiCard: View {
                              message: wifi.device == nil ? "No Wi-Fi interface was found on this Mac, so there's no list to read."
                                                          : "This Mac doesn't remember any Wi-Fi networks.")
             } else {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     group("Open networks", networks: wifi.open, tint: Palette.warning)
                     group("Secure networks", networks: wifi.secure, tint: Palette.mint)
-                        .padding(.top, 10)
+                        .padding(.top, Metrics.control)
                 }
             }
         }
@@ -54,6 +54,7 @@ struct WiFiCard: View {
             SystemStepConfirmSheet(
                 title: box.networks.count == 1 ? "Forget \(box.networks[0].ssid)?" : "Forget \(box.networks.count) networks?",
                 message: "Your Mac stops joining \(box.networks.count == 1 ? "it" : "them") automatically. You can join again any time with the password.",
+                tier: .advanced,
                 steps: model.wifiRemovalStep.map { [$0] } ?? [], confirmTitle: "Forget",
                 throughHelper: model.changer.runsThroughHelper, // M8
                 onConfirm: { model.confirmWiFiRemoval(UserConfirmation()) }, onCancel: { model.pendingWiFi = nil })
@@ -66,30 +67,30 @@ struct WiFiCard: View {
 
     /// One group per kind of security, with a count badge in its colour.
     private func group(_ title: String, networks: [WiFiNetwork], tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) { groupContent(title, networks: networks, tint: tint) }
+        VStack(alignment: .leading, spacing: Metrics.pair) { groupContent(title, networks: networks, tint: tint) }
     }
 
     @ViewBuilder private func groupContent(_ title: String, networks: [WiFiNetwork], tint: Color) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Metrics.inset) {
             SectionCaption(title)
             Badge(text: "\(networks.count)", tint: tint)
         }
-        .padding(.leading, 10)
-        .padding(.top, 6)
-        .padding(.bottom, 4)
+        .padding(.leading, Metrics.control)
+        .padding(.top, Metrics.inset)
+        .padding(.bottom, Metrics.tight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(networks.count == 1 ? "1 network" : "\(networks.count) networks")
         .accessibilityAddTraits(.isHeader)
         if networks.isEmpty {
-            Text("None saved").font(TypeScale.body).foregroundStyle(Palette.tertiary).padding(.horizontal, 10).padding(.bottom, 6)
+            Text("None saved").font(TypeScale.body).foregroundStyle(Palette.tertiary).padding(.horizontal, Metrics.control).padding(.bottom, Metrics.inset)
         }
         ForEach(networks) { network in
             let selected = model.selectedWiFi.contains(network.ssid)
             ListRow(title: network.ssid, subtitle: network.security.label,
                     icon: .tile(network.security.isOpen ? "wifi.exclamationmark" : "wifi",
                                 network.security.isOpen ? Palette.warning : ModuleStyle.of(.protection).accent),
-                    iconSize: 26) {
+                    iconSize: 26, classification: network.tier) {
                 SelectBox(checked: selected, enabled: true, label: network.ssid) { model.toggle(network) }
             } trailing: {
                 EmptyView()
@@ -99,7 +100,7 @@ struct WiFiCard: View {
             .accessibilityAddTraits(.isToggle) // clicking toggles; VoiceOver gets the same default action (M22 VO-4)
             .accessibilityAction { model.toggle(network) }
             .accessibilityLabel(network.ssid)
-            .accessibilityValue("\(network.security.label), \(selected ? "selected" : "not selected")")
+            .accessibilityValue("\(network.tier.title), \(network.security.label), \(selected ? "selected" : "not selected")")
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityActions {
                 Button(selected ? "Deselect" : "Select") { model.toggle(network) }
@@ -138,9 +139,9 @@ struct PermissionsCard: View {
                 M5EmptyState(symbol: "checkmark.seal", tint: Palette.mint, title: "No sensitive permissions", count: "0 apps",
                              message: "No app holds a privacy permission right now.")
             } else {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     ForEach(Array(report.apps.enumerated()), id: \.element.id) { index, app in
-                        AppPermissionSection(model: model, app: app).padding(.top, index == 0 ? 0 : 10)
+                        AppPermissionSection(model: model, app: app).padding(.top, index == 0 ? 0 : Metrics.control)
                     }
                 }
             }
@@ -172,7 +173,7 @@ private struct AppPermissionSection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Metrics.pair) {
             M5GroupHeader(icon: .app(bundleID: app.clientIsPath ? nil : app.client,
                                      fallback: app.clientIsPath ? "terminal" : "app.dashed"),
                           title: displayName, detail: app.clientIsPath ? app.client : nil, // the ID is in the tooltip (M22 P2-9)
@@ -198,7 +199,7 @@ private struct GrantRow: View {
                 icon: .tile(grant.info.symbol, ModuleStyle.of(.protection).accent), iconSize: 26) {
             EmptyView()
         } trailing: {
-            HStack(spacing: 6) {
+            HStack(spacing: Metrics.inset) {
                 Group {
                     if model.working.contains(.revoke(grant.id)) {
                         WorkingLabel("Revoking…")
@@ -208,14 +209,12 @@ private struct GrantRow: View {
                         Button("Settings") { model.openPrivacySettings(grant.info.anchor) }
                             .buttonStyle(SecondaryButtonStyle())
                             .help(blocker)
-                            .opacity(hovering ? 1 : 0)
-                            .allowsHitTesting(hovering)
+                            .revealed(whenHovering: hovering)
                     } else {
                         Button("Revoke…") { model.pendingRevoke = grant }
                             .buttonStyle(SecondaryButtonStyle())
                             .disabled(model.isWorking)
-                            .opacity(hovering ? 1 : 0)
-                            .allowsHitTesting(hovering)
+                            .revealed(whenHovering: hovering)
                     }
                 }
                 .motionAnimation(Motion.spring, value: model.revokeOutcomes[grant.id])
@@ -227,6 +226,7 @@ private struct GrantRow: View {
                 .menuIndicator(.hidden)
                 .frame(width: 30)
                 .help("More actions")
+                .accessibilityLabel("More actions")
             }
         }
         .shake(on: model.stepFailures[.revoke(grant.id)] ?? 0) // once per failed revoke (M25)

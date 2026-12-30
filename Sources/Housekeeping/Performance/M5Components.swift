@@ -2,85 +2,73 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// Landing page of Performance and Protection: the compact hero of design v2, the same as the shared `LandingView`
-/// (layered tiles, title, one-line claim, features as small pills, Scan). Its tiles and pills are private there,
-/// so this folder has its own copies below.
+/// Landing page of Performance and Protection. It mirrors the shared `LandingView` (title and claim, then one glass
+/// card with the module's sculpture, its features and Start Scan). These modules have their own models instead of a
+/// `ModuleFlow`, which `LandingView` needs before it offers a scan.
 struct M5Landing: View {
     let module: ModuleID
     let onScan: () -> Void
 
     var body: some View {
         let style = ModuleStyle.of(module)
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            HeroTileFan(symbol: style.symbol, behind: style.features.map(\.symbol), accent: style.accent)
-                .staggeredAppear(0)
-            VStack(spacing: 6) {
-                Text(style.title).font(TypeScale.page).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                Text(style.claim)
-                    .font(TypeScale.lead)
-                    .foregroundStyle(Palette.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, Metrics.gap)
-            .staggeredAppear(1)
-            M5FeaturePills(pills: Self.pills(module), accent: style.accent)
-                .padding(.top, Metrics.inner)
-                .staggeredAppear(2)
-            ScanButton(action: onScan)
-                .padding(.top, Metrics.section)
-                .staggeredAppear(3)
-            Spacer(minLength: 16)
-        }
-        .padding(.horizontal, Metrics.page)
-        .padding(.vertical, Metrics.inner)
-        .frame(maxWidth: .infinity)
-    }
-
-    /// Short feature pills (design v2: less text). The last one says what's safe about acting here.
-    static func pills(_ module: ModuleID) -> [(symbol: String, text: String)] {
-        switch module {
-        case .protection:
-            [("safari", "Browser & recent items"), ("wifi", "Wi-Fi networks"), ("lock.shield", "App permissions"),
-             ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)")]
-        default:
-            [("wrench.and.screwdriver", "Maintenance"), ("power", "Login & background items"),
-             ("exclamationmark.shield", "Unsigned items flagged"), ("checkmark.shield", "Asks before any change")]
-        }
-    }
-}
-
-/// Features as small quiet pills; two rows when one doesn't fit.
-private struct M5FeaturePills: View {
-    let pills: [(symbol: String, text: String)]
-    let accent: Color
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(pills[...])
-            VStack(spacing: 8) {
-                row(pills.prefix((pills.count + 1) / 2))
-                row(pills.suffix(pills.count / 2))
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func row(_ items: ArraySlice<(symbol: String, text: String)>) -> some View {
-        HStack(spacing: 8) {
-            ForEach(Array(items), id: \.text) { pill in
-                HStack(spacing: 6) {
-                    Image(systemName: pill.symbol).foregroundStyle(accent).accessibilityHidden(true)
-                    Text(pill.text).foregroundStyle(Palette.cream.opacity(0.86))
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                VStack(alignment: .leading, spacing: Metrics.inset) {
+                    Text(style.title).font(TypeScale.page).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                    Text(style.claim)
+                        .font(TypeScale.lead)
+                        .foregroundStyle(Palette.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(TypeScale.label)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Palette.cream.opacity(0.07)))
-                .overlay(Capsule().strokeBorder(Palette.cream.opacity(0.09), lineWidth: 0.75))
+                .staggeredAppear(0)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: Metrics.block) {
+                        OpticalRing(tint: style.accent, side: 204) {
+                            IconTile(symbol: style.symbol, accent: style.accent, size: 92, prominent: true)
+                        }
+                        .accessibilityHidden(true)
+                        actions(style)
+                            .frame(minWidth: 240, idealWidth: 320, maxWidth: .infinity, alignment: .leading)
+                    }
+                    actions(style)
+                }
+                .padding(Metrics.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassSurface(cornerRadius: Metrics.cardRadius, tint: style.accent.opacity(0.08))
+                .staggeredAppear(1)
             }
+            .padding(.horizontal, Metrics.page)
+            .padding(.vertical, Metrics.inner)
+            .frame(maxWidth: 900, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func actions(_ style: ModuleStyle) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.gap) {
+            ChipFlowLayout(spacing: Metrics.compact) {
+                ForEach(ModuleStyle.pills(of: module), id: \.text) { pill in
+                    Label {
+                        Text(pill.text).foregroundStyle(Palette.cream)
+                    } icon: {
+                        Image(systemName: pill.symbol).foregroundStyle(style.accent)
+                    }
+                    .font(TypeScale.label)
+                    .chipSurface(tint: style.accent)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Label("Nothing changes until you confirm.", systemImage: "checkmark.shield")
+                .font(TypeScale.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: onScan) {
+                Label("Start Scan", systemImage: "scope")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .keyboardShortcut(.defaultAction)
+            .accessibilityHint("Scanning only reads. Nothing changes until you confirm.")
         }
     }
 }
@@ -90,31 +78,30 @@ struct M5Scanning: View {
     let module: ModuleID
     let path: String
     @Environment(AppModel.self) private var model
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         let style = ModuleStyle.of(module)
         VStack(spacing: 0) {
             Spacer()
-            WorkingHero(symbol: style.symbol, tint: style.accent)
+            OpticalWaveScanner(symbol: style.symbol, tint: style.accent, side: 120)
             Text("Scanning…") // one word for it in every module (M22 P2-12)
                 .font(TypeScale.title)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, 30)
+                .padding(.top, Metrics.gap)
             Text(Format.path(path, roots: model.roots))
                 .font(TypeScale.mono)
                 .foregroundStyle(Palette.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .frame(maxWidth: 520)
-                .padding(.top, 10)
+                .frame(maxWidth: Metrics.sheetWidthWide)
+                .padding(.top, Metrics.control)
                 .accessibilityLabel("Current folder")
                 .accessibilityValue(path)
             Badge(text: "Read-only · nothing changes until you confirm", tint: Palette.mint)
-                .padding(.top, 12)
+                .padding(.top, Metrics.inner)
             Spacer()
         }
-        .padding(40)
+        .padding(Metrics.stateInset)
         .frame(maxWidth: .infinity)
     }
 }
@@ -134,7 +121,7 @@ struct SelectBox: View {
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .symbolEffect(.bounce, value: reduceMotion ? false : checked)
                 .foregroundStyle(enabled ? (checked ? Palette.amber : Palette.secondary) : Palette.tertiary)
-                .frame(width: 24, height: 24) // hit target (M22 HT-1)
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget) // hit target (M22 HT-1)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -148,23 +135,59 @@ struct SelectBox: View {
 struct InfoPopoverButton: View {
     let text: String
     @State private var shown = false
-    @State private var hovering = false
 
     var body: some View {
-        Button { shown.toggle() } label: {
-            Image(systemName: "info.circle")
-                .font(TypeScale.body)
-                .foregroundStyle(hovering ? Palette.cream : Palette.tertiary)
-                .frame(width: 22, height: 22)
+        QuietIconButton(symbol: "info.circle", label: "More information", help: text) { shown.toggle() }
+            .popover(isPresented: $shown, arrowEdge: .bottom) {
+                Text(text).font(TypeScale.body).padding(Metrics.gap).frame(width: 300).fixedSize(horizontal: false, vertical: true)
+            }
+    }
+}
+
+/// A symbol-only button inside a card, row or banner (Dismiss, Remove, More information): the 24 pt target, a round
+/// wash under the pointer and the system focus ring for the keyboard.
+struct QuietIconButton: View {
+    let symbol: String
+    let label: String
+    var help: String?
+    var font: Font = TypeScale.body
+    var tint: Color = Palette.secondary
+    let action: () -> Void
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(font)
+                .foregroundStyle(hovering || focused ? Palette.cream : tint)
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
+                .background(Circle().fill(Palette.cream.opacity(hovering ? 0.10 : 0)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .focused($focused)
         .onHover { hovering = $0 }
-        .help(text)
-        .accessibilityLabel("More information")
-        .popover(isPresented: $shown, arrowEdge: .bottom) {
-            Text(text).font(TypeScale.body).padding(14).frame(width: 300).fixedSize(horizontal: false, vertical: true)
-        }
+        .help(help ?? label)
+        .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// A row's own button that shows under the pointer. It also shows while it has keyboard focus, so Tab never lands
+    /// on something invisible, and it keeps its room at rest so nothing beside it moves.
+    func revealed(whenHovering hovering: Bool) -> some View { modifier(HoverRevealed(hovering: hovering)) }
+}
+
+private struct HoverRevealed: ViewModifier {
+    let hovering: Bool
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($focused)
+            .opacity(hovering || focused ? 1 : 0)
+            .allowsHitTesting(hovering || focused)
     }
 }
 
@@ -181,4 +204,30 @@ extension Format {
         if abs(date.timeIntervalSinceNow) < 60 { return "Last run just now" }
         return "Last run " + date.formatted(.relative(presentation: .named))
     }
+}
+
+// Display-only classification for what these modules can remove. It never changes a selection: both models start with
+// nothing selected, and the removal checks stay in the core.
+
+extension PrivacyTrace {
+    /// Traces are personal data, so they always need a look. Saved passwords and shared files are list-only.
+    /// Nil when nothing is stored.
+    var tier: CleaningTier? {
+        guard removable, !kinds.contains(.passwords) else { return .protected }
+        return isEmpty ? nil : .reviewRequired
+    }
+}
+
+extension WiFiNetwork {
+    /// Forgetting a network needs an administrator, which the shared classifier treats as advanced.
+    var tier: CleaningTier { .advanced }
+}
+
+extension RecentList {
+    var tier: CleaningTier? { canSelect ? .reviewRequired : nil }
+}
+
+extension LaunchItem {
+    /// An app may rely on its launch item; items HouseKeeper can't move are protected.
+    var tier: CleaningTier { LaunchItemActions.isAvailable(.remove, for: self) ? .advanced : .protected }
 }

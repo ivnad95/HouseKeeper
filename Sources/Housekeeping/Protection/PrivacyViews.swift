@@ -66,7 +66,7 @@ private struct BrowserSection: View {
                         .font(TypeScale.rowTitle)
                         .foregroundStyle(Palette.cream)
                         .monospacedDigit()
-                        .padding(.trailing, 2)
+                        .padding(.trailing, Metrics.pair)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -76,17 +76,13 @@ private struct BrowserSection: View {
                 Label("\(report.name)'s data needs Full Disk Access.", systemImage: "lock")
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.warning)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, Metrics.inner)
+                    .padding(.vertical, Metrics.tight)
             }
             ForEach(report.traces) { trace in TraceRow(model: model, trace: trace) }
         }
         .padding(Metrics.inner)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-            shape.fill(Palette.panel)
-                .overlay(shape.strokeBorder(Palette.stroke))
-        }
+        .insetSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(report.profile.map { "\(report.name), \($0.name)" } ?? report.name)
     }
@@ -96,8 +92,6 @@ private struct BrowserSection: View {
 private struct TraceRow: View {
     let model: ProtectionModel
     let trace: PrivacyTrace
-    @State private var hovering = false
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         let isPasswords = trace.kinds.contains(.passwords)
@@ -105,20 +99,20 @@ private struct TraceRow: View {
         ListRow(title: trace.title, subtitle: trace.countText, value: trace.bytes > 0 ? Format.bytes(trace.bytes) : nil,
                 icon: .tile(trace.kinds.first?.symbol ?? "doc", trace.canSelect ? ModuleStyle.of(.protection).accent : IconTile.neutral),
                 iconSize: 26,
-                titleSymbol: trace.kinds.count > 1 ? ("link", Palette.tertiary, "Several kinds share one file") : nil) {
+                titleSymbol: trace.kinds.count > 1 ? ("link", Palette.tertiary, "Several kinds share one file") : nil,
+                classification: trace.tier) {
             SelectBox(checked: model.selectedTraces.contains(trace.id), enabled: trace.canSelect, label: trace.title) {
                 model.toggle(trace)
             }
         } trailing: {
-            HStack(spacing: 6) {
+            HStack(spacing: Metrics.inset) {
                 if let note = noteText(isPasswords: isPasswords) {
                     // Clearer resting contrast while staying in Tab order (M22 KB-10).
-                    InfoPopoverButton(text: note).opacity(hovering ? 1 : 0.72)
+                    InfoPopoverButton(text: note)
                 }
                 if listOnly { Chip(text: "List only", symbol: "eye") }
             }
         }
-        .onHover { inside in Motion.perform(reduceMotion, Motion.quick) { hovering = inside } }
         .onTapGesture { model.toggle(trace) }
         // One element: the trace, then count, size and state; the ⓘ note becomes the hint.
         .accessibilityElement(children: .ignore)
@@ -141,7 +135,7 @@ private struct TraceRow: View {
     }
 
     private func accessibilityValue(listOnly: Bool) -> String {
-        var parts = [trace.countText]
+        var parts = [trace.tier?.title ?? "", trace.countText]
         if trace.bytes > 0 { parts.append(Format.bytes(trace.bytes)) }
         if trace.kinds.count > 1 { parts.append("shared file") }
         if listOnly {
@@ -173,15 +167,15 @@ struct RecentItemsCard: View {
                                  count: "0 items", message: "macOS hasn't stored any recent apps, documents or servers yet.")
                 }
             } else {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     ForEach(lists) { RecentListRow(model: model, list: $0) }
                 }
                 Label(RecentList.note, systemImage: "info.circle")
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.tertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 6)
+                    .padding(.horizontal, Metrics.control)
+                    .padding(.top, Metrics.inset)
             }
         }
     }
@@ -195,7 +189,7 @@ private struct RecentListRow: View {
         let selected = model.selectedRecent.contains(list.kind)
         ListRow(title: list.kind.title, subtitle: list.countText, value: list.bytes > 0 ? Format.bytes(list.bytes) : nil,
                 icon: .tile(list.kind.symbol, list.canSelect ? ModuleStyle.of(.protection).accent : IconTile.neutral),
-                iconSize: 26) {
+                iconSize: 26, classification: list.tier) {
             SelectBox(checked: selected, enabled: list.canSelect, label: list.kind.title) { model.toggle(list) }
         } trailing: {
             EmptyView()
@@ -217,6 +211,6 @@ private struct RecentListRow: View {
 
     private func accessibilityValue(selected: Bool) -> String {
         let state = list.canSelect ? (selected ? "selected" : "not selected") : "nothing stored right now"
-        return [list.countText, list.bytes > 0 ? Format.bytes(list.bytes) : "", state].filter { !$0.isEmpty }.joined(separator: ", ")
+        return [list.tier?.title ?? "", list.countText, list.bytes > 0 ? Format.bytes(list.bytes) : "", state].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }

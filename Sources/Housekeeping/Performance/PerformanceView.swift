@@ -36,7 +36,7 @@ private struct PerformanceResultsView: View {
         let count = model.selectedTasks.count
         let flagged = model.launchItems.filter(\.isFlagged).count
         let style = ModuleStyle.of(.performance)
-        VStack(spacing: 12) {
+        VStack(spacing: Metrics.inner) {
             PageHeader(title: style.title, subtitle: subtitle(flagged), accent: style.accent) {
                 if model.section == .maintenance {
                     Button(count > 1 ? "Review \(count) Tasks…" : "Review Task…") { model.confirmingTasks = true }
@@ -45,7 +45,7 @@ private struct PerformanceResultsView: View {
                         .help("Review the exact commands before running")
                 }
             }
-            HStack(spacing: 16) {
+            HStack(spacing: Metrics.section) {
                 Picker("Monitor section", selection: $model.section) {
                     Text("Maintenance").tag(PerformanceModel.Section.maintenance)
                     Text("Login Items").tag(PerformanceModel.Section.loginItems)
@@ -53,7 +53,7 @@ private struct PerformanceResultsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: 520)
+                .frame(maxWidth: Metrics.sheetWidthWide)
                 Spacer()
                 Button { model.scan() } label: { Label("Scan Again", systemImage: "arrow.clockwise") }
                     .buttonStyle(LinkButtonStyle())
@@ -75,7 +75,7 @@ private struct PerformanceResultsView: View {
                     }
                 }
                 .padding(.horizontal, Metrics.page)
-                .padding(.vertical, 6)
+                .padding(.vertical, Metrics.inset)
             }
             .scrollBounceBehavior(.basedOnSize)
             .id(model.section)
@@ -87,7 +87,7 @@ private struct PerformanceResultsView: View {
     private func subtitle(_ flagged: Int) -> String {
         switch model.section {
         case .maintenance: "Select tasks to review their commands before running."
-        case .loginItems: "Choose which apps open when you sign in."
+        case .loginItems: "See which apps open when you sign in."
         case .backgroundItems: flagged == 0 ? "Review services that run in the background." : "\(flagged) flagged for review"
         }
     }

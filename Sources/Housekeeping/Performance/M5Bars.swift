@@ -19,11 +19,11 @@ struct PaneResultBanner: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Metrics.inner) {
             IconTile(symbol: symbol, accent: tint, size: 28)
                 .symbolEffect(.bounce, value: shown)
             Text(text).font(TypeScale.body).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             if let openTrash {
                 Button("Open \(TrashWording.name)", action: openTrash)
                     .buttonStyle(LinkButtonStyle())
@@ -35,19 +35,13 @@ struct PaneResultBanner: View {
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(TypeScale.captionStrong).frame(width: 22, height: 22)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.tertiary)
-            .accessibilityLabel("Dismiss")
+            QuietIconButton(symbol: "xmark", label: "Dismiss", font: TypeScale.captionStrong, action: dismiss)
         }
         .disabled(undoing)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Metrics.gap)
+        .padding(.vertical, Metrics.control)
         // A quiet fill: it sits inside a glass card or beside them, never glass on glass.
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(tint.opacity(0.14)))
+        .insetSurface(tint: tint.opacity(0.14))
         .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
         .shake(on: shakes)
         .onAppear {
@@ -102,7 +96,7 @@ struct M5GroupHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Metrics.control) {
             switch icon {
             case .tile(let symbol, let color): IconTile(symbol: symbol, accent: color, size: 22)
             case .app(let bundleID, let fallback): AppIconView(bundleID: bundleID, fallback: fallback, size: 22)
@@ -112,12 +106,12 @@ struct M5GroupHeader<Trailing: View>: View {
                 Text(detail).font(TypeScale.caption).foregroundStyle(Palette.tertiary).lineLimit(1).truncationMode(.middle)
             }
             if let count { Badge(text: count, tint: countTint) }
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             trailing
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.horizontal, Metrics.inner)
+        .padding(.top, Metrics.control)
+        .padding(.bottom, Metrics.tight)
     }
 }
 

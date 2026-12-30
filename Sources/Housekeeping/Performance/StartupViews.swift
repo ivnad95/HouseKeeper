@@ -3,9 +3,9 @@ import HousekeepingCore
 import SwiftUI
 
 /// Background items: launch agents and daemons, flagged ones first. Disable, enable and Move to Trash live on the rows.
+/// Each row carries its classification; there is no selection here, so nothing can be preselected.
 struct BackgroundItemsCard: View {
     @Bindable var model: PerformanceModel
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         let report = model.report?.launchItems
@@ -45,8 +45,8 @@ struct BackgroundItemsCard: View {
                     .foregroundStyle(Palette.tertiary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.top, 6)
+                    .padding(.horizontal, Metrics.control)
+                    .padding(.top, Metrics.inset)
             }
         }
         .motionAnimation(Motion.spring, value: model.launchMessage)
@@ -59,27 +59,27 @@ struct BackgroundItemsCard: View {
         let others = model.launchItems.filter { !$0.isFlagged }
         // Lazy: each row carries a menu, a context menu and a tooltip; the section ids the scroll targets are
         // the cards', not the rows' (M26 P22).
-        return LazyVStack(alignment: .leading, spacing: 2) {
+        return LazyVStack(alignment: .leading, spacing: Metrics.pair) {
             if !flagged.isEmpty {
                 caption("Flagged", count: flagged.count, tint: Palette.warning)
                 ForEach(flagged) { LaunchItemRow(model: model, item: $0) }
             }
             if !others.isEmpty {
                 caption(flagged.isEmpty ? "Background items" : "Other items", count: others.count, tint: Palette.cream)
-                    .padding(.top, flagged.isEmpty ? 0 : 8)
+                    .padding(.top, flagged.isEmpty ? 0 : Metrics.compact)
                 ForEach(others) { LaunchItemRow(model: model, item: $0) }
             }
         }
     }
 
     private func caption(_ text: String, count: Int, tint: Color) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Metrics.inset) {
             SectionCaption(text)
             Badge(text: "\(count)", tint: tint)
         }
-        .padding(.leading, 10)
-        .padding(.top, 6)
-        .padding(.bottom, 4)
+        .padding(.leading, Metrics.control)
+        .padding(.top, Metrics.inset)
+        .padding(.bottom, Metrics.tight)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -102,16 +102,16 @@ private struct LaunchItemRow: View {
         ListRow(title: item.ownerName ?? item.label, subtitle: subtitle(target: target),
                 icon: .tile(item.isFlagged ? "exclamationmark.shield.fill" : "gearshape.2",
                             item.isFlagged ? Palette.warning : accent),
-                iconSize: 30, accent: accent, minHeight: 50, titleTruncation: .middle, titleSymbol: stateSymbol) {
+                iconSize: 30, accent: accent, minHeight: 50, titleTruncation: .middle, titleSymbol: stateSymbol,
+                classification: item.tier) {
             EmptyView()
         } trailing: {
-            HStack(spacing: 6) {
+            HStack(spacing: Metrics.inset) {
                 if let action = toggleAction, model.busyItem != item.id {
                     // Shown under the pointer; it keeps its room at rest so the chip never moves.
                     Button(action == .enable ? "Enable" : "Disable") { model.request(action, item) }
                         .buttonStyle(SecondaryButtonStyle())
-                        .opacity(hovering ? 1 : 0)
-                        .allowsHitTesting(hovering)
+                        .revealed(whenHovering: hovering)
                 }
                 chip
                 Group {
@@ -129,7 +129,7 @@ private struct LaunchItemRow: View {
         // One element per item; the buttons and the "…" menu become actions.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.ownerName ?? item.label)
-        .accessibilityValue(([item.isFlagged ? "flagged" : nil].compactMap { $0 } + detailText).joined(separator: ", "))
+        .accessibilityValue(([item.isFlagged ? "flagged" : nil, item.tier.title].compactMap { $0 } + detailText).joined(separator: ", "))
         .accessibilityActions { menuItems }
     }
 
@@ -220,6 +220,7 @@ private struct LaunchItemRow: View {
         .menuIndicator(.hidden)
         .frame(width: 30)
         .help("More actions")
+        .accessibilityLabel("More actions")
     }
 
     @ViewBuilder private var menuItems: some View {
@@ -252,6 +253,7 @@ private struct LaunchActionSheet: View {
         SystemStepConfirmSheet(
             title: title, message: message,
             warnings: item.kind == .daemon ? ["System daemons run for every user. Make sure you know what this one does."] : [],
+            tier: pending.action == .remove ? item.tier : nil,
             steps: LaunchItemActions.steps(pending.action, for: item, uid: getuid()),
             confirmTitle: confirm,
             onConfirm: { model.perform(pending, UserConfirmation()) },

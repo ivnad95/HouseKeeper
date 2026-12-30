@@ -69,18 +69,8 @@ private struct ProtectionResultsView: View {
 
     private func reviewSummary(count: Int) -> some View {
         HStack(alignment: .center, spacing: Metrics.inner) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(LinearGradient(colors: [Palette.mint.opacity(0.24), Palette.cream.opacity(0.04)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(Palette.cream.opacity(0.25), lineWidth: 0.75))
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 32, weight: .light))
-                    .foregroundStyle(Palette.cream)
-            }
-            .frame(width: 72, height: 72)
-            .accessibilityHidden(true)
+            IconTile(symbol: "lock.shield", accent: Palette.mint, size: 48, prominent: true)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Metrics.pair) {
                 Text("Privacy review").font(TypeScale.headline).accessibilityAddTraits(.isHeader)
                 Text(count == 0 ? "Choose items to review before taking action." : "Review your selection before moving anything.")
@@ -100,12 +90,7 @@ private struct ProtectionResultsView: View {
         }
         .padding(Metrics.inner)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-            shape.fill(LinearGradient(colors: [Palette.mint.opacity(0.12), Palette.cream.opacity(0.035)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(shape.strokeBorder(Palette.cream.opacity(0.16), lineWidth: 0.75))
-        }
+        .insetSurface(cornerRadius: Metrics.cardRadius, tint: Palette.mint.opacity(0.10))
     }
 
     private func subtitle(_ count: Int) -> String {

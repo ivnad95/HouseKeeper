@@ -5,13 +5,13 @@ struct MaintenanceSection: View {
     @Bindable var model: PerformanceModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Metrics.compact) {
             if let error = model.storeError {
                 Banner(symbol: "exclamationmark.triangle", text: error, tint: Palette.warning)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, Metrics.control)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 292), spacing: 12)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 292), spacing: Metrics.inner)], spacing: Metrics.control) {
                 let ordered = model.tasks.filter { $0.unavailable == nil } + model.tasks.filter { $0.unavailable != nil }
                 ForEach(ordered, id: \.id) { task in
                     TaskCard(model: model, task: task)
@@ -35,19 +35,18 @@ private struct InfoTarget: Identifiable {
 private struct TaskCard: View {
     let model: PerformanceModel
     let task: MaintenanceTaskState
-    @State private var infoHover = false
-    @Environment(\.reduceMotionEffective) private var reduceMotion
+    @GlassRendering private var rendering
 
     var body: some View {
         let selected = model.selectedTasks.contains(task.id)
         let accent = ModuleStyle.of(.performance).accent
         let enabled = task.unavailable == nil && model.runningTask == nil
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
+            HStack(spacing: Metrics.control) {
                 Image(systemName: task.info.symbol)
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(selected ? Palette.mint : accent)
-                    .frame(width: 24)
+                    .frame(width: Metrics.block)
                 Text(task.info.title).font(TypeScale.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 if task.info.needsAdmin {
@@ -59,15 +58,16 @@ private struct TaskCard: View {
                 Spacer(minLength: 0)
                 SelectBox(checked: selected, enabled: enabled, label: task.info.title) { model.toggle(task) }
             }
-            footer.padding(.leading, 34)
+            footer.padding(.leading, Metrics.block + Metrics.control)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Metrics.section)
+        .padding(.vertical, Metrics.control)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-            shape.fill(selected ? accent.opacity(0.16) : Palette.backgroundInk.opacity(0.64))
-                .overlay(shape.strokeBorder(selected ? accent : Palette.stroke, lineWidth: selected ? 1.5 : 1))
+            let shape = RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+            shape.fill(selected ? accent.opacity(0.16) : Palette.backgroundInk.opacity(rendering.isSolid ? 1 : 0.64))
+                .overlay(shape.strokeBorder(selected ? accent : rendering == .highContrast ? Palette.cream.opacity(0.65) : Palette.stroke,
+                                            lineWidth: selected || rendering == .highContrast ? 1.5 : 1))
         }
         .contentShape(Rectangle())
         .motionAnimation(Motion.snappy, value: selected)
@@ -93,10 +93,10 @@ private struct TaskCard: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Metrics.compact) {
             Group {
                 if model.runningTask == task.id {
-                    HStack(spacing: 6) { WorkingSpinner(); Text("Running…").font(TypeScale.caption).workingText() }
+                    HStack(spacing: Metrics.inset) { WorkingSpinner(); Text("Running…").font(TypeScale.caption).workingText() }
                         .transition(.opacity)
                 } else if let outcome = model.outcomes[task.id] {
                     StepOutcomeLabel(outcome: outcome)
@@ -113,21 +113,12 @@ private struct TaskCard: View {
                 }
             }
             .layoutPriority(1)
-            Spacer(minLength: 6)
-            Button { model.infoTask = task.id } label: {
-                Image(systemName: "info.circle")
-                    .font(TypeScale.subtitle)
-                    .foregroundStyle(infoHover ? Palette.cream : Palette.secondary)
-                    .frame(width: 24, height: 24)
-                    .background(Circle().fill(Palette.cream.opacity(infoHover ? 0.10 : 0)))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .onHover { infoHover = $0 }
-            .help("What it does, when it helps, risks and the exact command")
-            .accessibilityLabel("About \(task.info.title)")
+            Spacer(minLength: Metrics.inset)
+            QuietIconButton(symbol: "info.circle", label: "About \(task.info.title)",
+                            help: "What it does, when it helps, risks and the exact command",
+                            font: TypeScale.subtitle) { model.infoTask = task.id }
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: Metrics.minimumTarget)
         .motionAnimation(Motion.spring, value: model.runningTask == task.id)
         .motionAnimation(Motion.spring, value: model.outcomes[task.id])
     }
@@ -224,10 +215,10 @@ struct TaskInfoSheet: View {
         let info = MaintenanceCatalog.info(taskID)
         let state = model.tasks.first { $0.id == taskID }
         let steps = model.report.map { MaintenancePlanner.steps(for: taskID, estimates: $0.estimates) } ?? []
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: Metrics.section) {
+            HStack(spacing: Metrics.gap) {
                 IconTile(symbol: info.symbol, accent: ModuleStyle.of(.performance).accent, size: 48, prominent: true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     Text(info.title).font(TypeScale.title).accessibilityAddTraits(.isHeader)
                     Text(Format.lastRun(state?.lastRun)).font(TypeScale.body).foregroundStyle(Palette.tertiary)
                 }
@@ -235,15 +226,15 @@ struct TaskInfoSheet: View {
             section("What it does", info.whatItDoes)
             section("When it helps", info.whenItHelps)
             section("Risks", info.risks, tint: Palette.warning)
-            HStack(spacing: 6) {
+            HStack(spacing: Metrics.inset) {
                 if let estimate = state?.estimate { Chip(text: estimate, symbol: "gauge.with.dots.needle.50percent", tint: Palette.mint) }
                 if info.needsAdmin { Chip(text: "Asks for an administrator password", symbol: "person.badge.key") }
                 if let reason = state?.unavailable { Chip(text: reason, symbol: "minus.circle", tint: Palette.tertiary) }
             }
             if !steps.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Metrics.inset) {
                     SectionCaption("Runs")
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Metrics.tight) {
                         ForEach(Array(steps.flatMap(\.commands).enumerated()), id: \.offset) { _, command in
                             Text(command.shellLine).font(TypeScale.mono).textSelection(.enabled)
                         }
@@ -251,7 +242,7 @@ struct TaskInfoSheet: View {
                     .m5SheetInset()
                 }
             }
-            HStack(spacing: 10) {
+            HStack(spacing: Metrics.control) {
                 Spacer()
                 Button("Close") { dismiss() }.buttonStyle(SecondaryButtonStyle()).keyboardShortcut(.cancelAction)
                 if let state, state.unavailable == nil {
@@ -265,7 +256,7 @@ struct TaskInfoSheet: View {
     }
 
     private func section(_ title: String, _ text: String, tint: Color = Palette.tertiary) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
             Text(title)
                 .font(TypeScale.micro)
                 .textCase(.uppercase)

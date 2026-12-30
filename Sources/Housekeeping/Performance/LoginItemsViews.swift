@@ -5,7 +5,6 @@ import SwiftUI
 /// grouped by kind. Changing them happens in System Settings (the heading's button).
 struct LoginItemsCard: View {
     @Bindable var model: PerformanceModel
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         M5SectionCard(id: PerformanceModel.Section.loginItems.rawValue, title: "Login Items", detail: detail,
@@ -14,9 +13,9 @@ struct LoginItemsCard: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .help("Turn login items on or off in System Settings")
         } content: {
-            content.animation(reduceMotion ? nil : Motion.screen, value: model.loadingLoginItems)
+            content.motionAnimation(Motion.screen, value: model.loadingLoginItems)
             // One quiet line; the full explanation (how it's read, why it can't be switched here) is behind ⓘ.
-            HStack(spacing: 4) {
+            HStack(spacing: Metrics.tight) {
                 Text("HouseKeeper only reads this list. Switch items on or off in System Settings.")
                     .lineLimit(1)
                 InfoPopoverButton(text: LoginItemsReader.limits)
@@ -24,8 +23,8 @@ struct LoginItemsCard: View {
             .font(TypeScale.caption)
             .foregroundStyle(Palette.tertiary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.top, 6)
+            .padding(.horizontal, Metrics.control)
+            .padding(.top, Metrics.inset)
         }
     }
 
@@ -40,17 +39,7 @@ struct LoginItemsCard: View {
     @ViewBuilder private var content: some View {
         let accent = ModuleStyle.of(.performance).accent
         if model.loadingLoginItems {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 8) {
-                    WorkingSpinner(tint: accent)
-                    Text("Waiting for macOS… enter your password in the system dialog.")
-                        .font(TypeScale.body)
-                        .foregroundStyle(Palette.secondary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                ForEach(0..<5, id: \.self) { SkeletonRow(iconSize: 28, seed: $0) }
-            }
+            LoadingStateView(title: "Waiting for macOS…", message: "Enter your password in the system dialog.", rows: 5)
             .transition(.blurFade)
         } else {
             switch model.loginItems {
@@ -60,8 +49,7 @@ struct LoginItemsCard: View {
                              actionTitle: "Show Login Items…",
                              actionHint: "macOS asks for your administrator password") { model.loadLoginItems() }
             case .unavailable(let message):
-                M5EmptyState(symbol: "exclamationmark.triangle", tint: Palette.warning, title: "Couldn't read login items",
-                             message: message, actionTitle: "Try Again") { model.loadLoginItems() }
+                ErrorStateView(title: "Couldn't read login items", message: message, inline: true) { model.loadLoginItems() }
             case .loaded(let items) where items.isEmpty:
                 M5EmptyState(symbol: "checkmark.seal", tint: Palette.mint, title: "No login items", count: "0 items",
                              message: "No third-party app opens or runs at login.")
@@ -76,15 +64,15 @@ struct LoginItemsCard: View {
             ("Open at login", items.filter { $0.kind == .loginItem }),
             ("Run in the background", items.filter { $0.kind != .loginItem }),
         ].filter { !$0.items.isEmpty }
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: Metrics.pair) {
                 ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                    HStack(spacing: 6) {
+                    HStack(spacing: Metrics.inset) {
                         SectionCaption(group.title)
                         Badge(text: "\(group.items.count)")
                     }
-                    .padding(.leading, 10)
-                    .padding(.top, index == 0 ? 6 : 14)
-                    .padding(.bottom, 4)
+                    .padding(.leading, Metrics.control)
+                    .padding(.top, index == 0 ? Metrics.inset : Metrics.gap)
+                    .padding(.bottom, Metrics.tight)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     ForEach(group.items) { LoginItemRow(item: $0) }

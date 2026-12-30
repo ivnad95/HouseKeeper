@@ -22,8 +22,8 @@ struct M5ResultsPage<SectionID: RawRepresentable & CaseIterable & Hashable, Acti
             ScrollView {
                 VStack(spacing: Metrics.gap) { content }
                     .padding(.horizontal, Metrics.page)
-                    .padding(.top, 18) // the header's fade ends here
-                    .padding(.bottom, 16)
+                    .padding(.top, Metrics.header) // the header's fade ends here
+                    .padding(.bottom, Metrics.section)
             }
             .defaultScrollAnchor(.top)
             .onAppear { if section != SectionID.allCases.first { proxy.scrollTo(section.rawValue, anchor: .top) } }
@@ -53,7 +53,7 @@ struct M5ResultsPage<SectionID: RawRepresentable & CaseIterable & Hashable, Acti
             .font(TypeScale.caption.weight(.medium))
         }
         .padding(.horizontal, Metrics.page)
-        .padding(.vertical, 10)
+        .padding(.vertical, Metrics.control)
     }
 }
 
@@ -67,8 +67,8 @@ struct M5SectionHeading<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
+            HStack(spacing: Metrics.compact) {
                 SectionCaption(title)
                 if let detail, !detail.isEmpty { Badge(text: detail) }
                 if let badge {
@@ -78,7 +78,7 @@ struct M5SectionHeading<Trailing: View>: View {
                         .help(badge.label)
                         .accessibilityLabel(badge.label)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: Metrics.compact)
                 trailing
             }
             if let note {
@@ -88,7 +88,7 @@ struct M5SectionHeading<Trailing: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 10) // lines up with the text in the rows below
+        .padding(.horizontal, Metrics.control) // lines up with the text in the rows below
     }
 }
 
@@ -103,7 +103,7 @@ struct M5SectionCard<Trailing: View, Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Metrics.compact) {
             M5SectionHeading(title: title, detail: detail, note: note, badge: badge) { trailing }
             content
         }
