@@ -296,21 +296,7 @@ public struct SelectionSummary: Sendable {
 /// `TrashService.moveToTrash` and `CleanupReceipt` fold nested requests. Keeps the first spelling of an item.
 public enum ScanItemFolding {
     public static func outermost(_ items: [ScanItem]) -> [ScanItem] {
-        var keptPaths = Set<String>()
-        var kept: [ScanItem] = []
-        // Shortest paths first, so a parent is always seen before its children.
-        for item in items.sorted(by: { $0.url.path.count < $1.url.path.count }) {
-            let path = PathUtils.normalize(item.url.path)
-            var ancestor = (path as NSString).deletingLastPathComponent
-            var nested = false
-            while ancestor.count > 1 {
-                if keptPaths.contains(ancestor) { nested = true; break }
-                ancestor = (ancestor as NSString).deletingLastPathComponent
-            }
-            if nested || !keptPaths.insert(path).inserted { continue }
-            kept.append(item)
-        }
-        return kept
+        PathUtils.outermost(items) { $0.url }
     }
 }
 

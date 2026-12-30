@@ -3,7 +3,7 @@ import Testing
 @testable import HousekeepingCore
 
 /// M26 P6 bench: a read-only full Cleanup scan of this Mac, 3×, with the per-category table (IDs only, never
-/// paths). Opt-in: `HK_BENCH=1 swift test -c release --filter CleanupBenchRealMac`.
+/// paths). Opt-in: `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --filter CleanupBenchRealMac`.
 /// `HK_BENCH_WALK_THREADS=n` and `HK_BENCH_MAX_WALKS=n` drive the A/B knobs of `CleanupScanner`.
 @Suite("CleanupBenchRealMac", .enabled(if: ProcessInfo.processInfo.environment["HK_BENCH"] == "1"))
 struct CleanupBenchRealMacTests {

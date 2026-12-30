@@ -69,7 +69,7 @@ struct ClutterReportBuilder {
             sets.append(ClutterSet(
                 id: "dupes:" + ordered[0].file.path, kind: .duplicates, category: category,
                 members: ordered.map(\.file.path), newest: newest,
-                reclaimable: ordered.dropFirst().reduce(0) { $0 + $1.file.allocatedSize },
+                reclaimable: DuplicateSpace.reclaimable(ordered.map(\.file), progress: context.progress),
                 title: "\(ordered[0].file.name) · \(ordered.count) copies"))
         }
         let unchecked = duplicates.unchecked.map { file -> ScanItem in

@@ -42,6 +42,7 @@ struct ClutterWalker: Sendable {
     /// Walks `root`, which must be a real (symlink-free) directory path.
     func walk(_ root: String) -> ClutterInventory {
         var inventory = ClutterInventory()
+        if progress?.isCancelled == true { return inventory }
         let probe = openDirectoryNoFollow(root)
         guard probe >= 0 else {
             inventory.rootError = errno
@@ -54,7 +55,7 @@ struct ClutterWalker: Sendable {
         let merged = InventoryBox()
         state.push([WalkJob(path: root, bucket: 0, counting: true, isRoot: true)], finishing: false)
 
-        DispatchQueue.concurrentPerform(iterations: min(threadCount, 64)) { _ in
+        DispatchQueue.concurrentPerform(iterations: max(1, min(threadCount, 64))) { _ in
             disableDatalessMaterialization()
             let reader = BulkReader()
             var local = WorkerResult()
@@ -93,7 +94,9 @@ struct ClutterWalker: Sendable {
         let inPackage = job.bucket > 0
         var seen = 0
         var content = FolderContent()
-        let status = reader.forEachEntry(directoryFD: fd) { entry in
+        let progress = progress
+        let stopCheck: (() -> Bool)? = progress.map { progress in { progress.isCancelled } }
+        let status = reader.forEachEntry(directoryFD: fd, shouldStop: stopCheck) { entry in
             seen += 1
             if entry.error != 0 {
                 local.unreadable += 1
@@ -105,7 +108,10 @@ struct ClutterWalker: Sendable {
                        children: &children)
             }
         }
-        if status != 0 {
+        if status == ECANCELED {
+            // A partially read folder must never be offered as an empty folder.
+            content.holds = true
+        } else if status != 0 {
             if job.isRoot { local.rootError = status } else { local.unreadable += 1 }
             content.holds = true
         }

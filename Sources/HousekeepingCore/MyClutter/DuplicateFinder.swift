@@ -48,7 +48,10 @@ struct DuplicateFinder: Sendable {
         var placeholders: [ClutterFile] = []
         var seenInodes = Set<InodeKey>()
         var bySize: [Int64: [ClutterFile]] = [:]
-        for file in files where !file.isPackage && file.logicalSize >= max(1, minimumSize) {
+        if isCancelled { return outcome }
+        for (index, file) in files.enumerated() {
+            if index & 1023 == 0, isCancelled { return Outcome() }
+            guard !file.isPackage, file.logicalSize >= max(1, minimumSize) else { continue }
             if file.isDataless {
                 placeholders.append(file)
                 continue

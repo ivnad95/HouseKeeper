@@ -132,6 +132,11 @@ public enum HelperValidation {
     public static func isValidThinAmount(_ bytes: Int64) -> Bool { bytes > 0 && bytes <= MaintenancePlanner.thinEverything }
 
     static func isApp(_ name: String) -> Bool { name.lowercased().hasSuffix(".app") && name.count > 4 }
+    /// System flags are always respected, including when SIP is disabled. The helper never clears them.
+    static func isSystemProtected(_ flags: UInt32) -> Bool {
+        flags & UInt32(SF_RESTRICTED | SF_NOUNLINK | SF_IMMUTABLE | SF_APPEND) != 0
+    }
+
     static func fileType(_ path: String) -> mode_t? {
         var info = stat()
         return lstat(path, &info) == 0 ? info.st_mode & S_IFMT : nil

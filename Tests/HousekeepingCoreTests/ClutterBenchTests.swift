@@ -5,7 +5,7 @@ import Testing
 
 /// M26 B3: read-only My Clutter scans of the real home folder with the real content memo (read, never saved), first
 /// and warm, with the stage split; then Smart Care's duplicates-only scan. Opt-in only:
-/// `HK_BENCH=1 swift test -c release --filter ClutterBench`. Never acts on anything.
+/// `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --filter ClutterBench`. Never acts on anything.
 @Suite("ClutterBench", .enabled(if: ProcessInfo.processInfo.environment["HK_BENCH"] == "1"))
 struct ClutterBenchTests {
     static func line(_ label: String, _ report: ClutterReport, total: Duration) -> String {

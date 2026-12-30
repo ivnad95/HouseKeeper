@@ -102,7 +102,14 @@ public struct CleanupScanner: Sendable {
         }
         let results = await withTaskGroup(of: CategoryResult.self) { group in
             let timings = timings ?? CleanupTimings()
-            for source in sources {
+            // Each category starts its own file-system workers. Bound the categories so those workers don't
+            // multiply across the whole catalogue, while allowing some overlap for categories waiting on disk.
+            let limit = max(2, min(12, ProcessInfo.processInfo.activeProcessorCount * 2))
+            var next = 0
+            func startNext() {
+                guard next < sources.count else { return }
+                let source = sources[next]
+                next += 1
                 group.addTask {
                     await runBlocking {
                         let clock = ContinuousClock()
@@ -121,10 +128,12 @@ public struct CleanupScanner: Sendable {
                     }
                 }
             }
+            for _ in 0..<min(limit, sources.count) { startNext() }
             var collected: [CategoryResult] = []
             for await result in group {
                 collected.append(result)
                 collector.add(result)
+                startNext()
             }
             return collected
         }
@@ -310,7 +319,10 @@ extension CleanupContext {
         guard !progress.isCancelled else { return CategoryResult(info: info) }
         let closeOwnerFirst = CleanupCatalog.closeOwnerFirst.contains(info.id)
         var items: [ScanItem] = []
+        items.reserveCapacity(kept.count)
         var unreadable = 0
+        // Resolve each category root once for this batch, as the File Explorer does.
+        var resolvedRoots: [String: String?] = [:]
         for (candidate, total) in zip(kept, totals) {
             guard !progress.isCancelled else { return CategoryResult(info: info) }
             unreadable += total.unreadable + (PathUtils.isPermissionError(total.rootError) ? 1 : 0)
@@ -321,8 +333,21 @@ extension CleanupContext {
             if protection == nil && total.keepMarker { protection = ProjectProtection.keepReason }
             let developer = info.id == CleanupCatalog.projectDependencies.id || info.id == CleanupCatalog.xcodeBuildData.id
             if protection == nil && developer && total.nestedGit { protection = ProjectProtection.gitReason }
-            let canTrash = protection == nil && info.actionable && traits.canTrash && !total.containsPhotosLibrary
-                && pathGuard.allows(candidate.url, within: candidate.allowedRoot)
+            var allowed = false
+            if protection == nil && info.actionable && traits.canTrash && !total.containsPhotosLibrary {
+                let rootPath = candidate.allowedRoot.path
+                let resolved: String?
+                if let cached = resolvedRoots[rootPath] {
+                    resolved = cached
+                } else {
+                    resolved = PathUtils.realPath(rootPath)
+                    resolvedRoots[rootPath] = .some(resolved)
+                }
+                if let resolved {
+                    allowed = pathGuard.allows(candidate.url, withinReal: resolved)
+                }
+            }
+            let canTrash = allowed
             // The newest file inside is the truest "last change"; the folder's own date only moves when an entry is
             // added or removed right inside it, so it's the fallback. An app's own date (Xcode's) counts too.
             let newest = total.newest > 0 ? Date(timeIntervalSince1970: TimeInterval(total.newest)) : nil

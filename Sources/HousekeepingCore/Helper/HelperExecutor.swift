@@ -42,6 +42,9 @@ public struct HelperExecutor: HelperExecuting {
                   dict["Label"] as? String == label else {
                 return .refused("The plist changed before it could be stopped; nothing was moved.")
             }
+            if HelperValidation.isSystemProtected(info.st_flags) {
+                return .refused("\(plan.name) is protected by macOS; nothing was stopped or moved.")
+            }
             let identity = (UInt64(info.st_dev), UInt64(info.st_ino))
             // Not loaded is fine: the plist still goes to the Trash.
             let bootout = await run([HelperCommands.bootout(target)])

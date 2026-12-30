@@ -70,17 +70,21 @@ final class BulkReader {
     }
 
     /// Calls `body` for every entry of the open directory `fd`. Returns 0 or an errno.
-    /// M26 (P3): `shouldStop` is asked before every batch (a batch is the 256 KiB buffer, ~2 000 entries), so a
-    /// cancelled walk leaves a million-entry folder within one batch; the result is then `ECANCELED`.
+    /// `shouldStop` is asked before every batch and every 128 entries within it, so a cancelled walk leaves a
+    /// million-entry folder promptly; the result is then `ECANCELED`.
     func forEachEntry(directoryFD fd: Int32, shouldStop: (() -> Bool)? = nil,
                       _ body: (inout BulkEntry) -> Void) -> Int32 {
         while true {
             if let shouldStop, shouldStop() { return ECANCELED }
             let count = getattrlistbulk(fd, &attributes, buffer, capacity, options)
             if count == 0 { return 0 }
-            if count < 0 { return errno }
+            if count < 0 {
+                if errno == EINTR { continue }
+                return errno
+            }
             var cursor = UnsafeRawPointer(buffer)
-            for _ in 0..<count {
+            for index in 0..<count {
+                if index > 0, index & 127 == 0, let shouldStop, shouldStop() { return ECANCELED }
                 let length = Int(cursor.loadUnaligned(as: UInt32.self))
                 var entry = Self.parse(cursor)
                 body(&entry)

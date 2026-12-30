@@ -3,7 +3,7 @@ import Testing
 @testable import HousekeepingCore
 
 /// M26 P19 bench: 100 checkbox toggles on a 2 000-item result, read the way the review screens read them.
-/// `HK_BENCH=1 swift test --filter SelectionBench` prints µs per toggle, before (flatten per read) and after (cached).
+/// `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --filter SelectionBench` prints µs per toggle, before (flatten per read) and after (cached).
 @Suite("SelectionBench", .enabled(if: ProcessInfo.processInfo.environment["HK_BENCH"] == "1"))
 struct SelectionBenchTests {
     static let groupCount = 4

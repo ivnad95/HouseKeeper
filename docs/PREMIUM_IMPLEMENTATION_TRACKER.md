@@ -199,7 +199,11 @@ cleanup -> performance
 module switch bench done
 ```
 
-`ModuleSwitchBench` records when each switch occurs, not how long rendering takes. The intervals between those log entries are the benchmark's programmed 1.5-second delays.
+On `main` (`0362430`), `ModuleSwitchBench` recorded when each switch occurred and did not measure rendering duration. The intervals between those log entries are the benchmark's programmed 1.5-second delays. There is therefore no rendering-duration baseline from `main` for module switches.
+
+In the Phase 6 development build, `HK_SWITCH_BENCH=1` also records `P6SWITCH` lines and `module.switch` signposts. Each duration runs from navigation until the main run loop has laid out and displayed the window; it does not measure when the display presents a frame. Set `HK_SWITCH_BENCH_OUTPUT` to save the lines to a file. The development budgets are 250 ms for a first visit and 100 ms for a return visit.
+
+Optimised benchmark tests require `-Xswiftc -DHOUSEKEEPER_DEV`, for example `HK_BENCH=1 swift test -c release -Xswiftc -DHOUSEKEEPER_DEV --no-parallel --filter BaselineBenchTests`. Without this flag, release builds omit the development fixture APIs and the tests fail to compile.
 
 ### Screenshot appendix — main (0362430)
 
