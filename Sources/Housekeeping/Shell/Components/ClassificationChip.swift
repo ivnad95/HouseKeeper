@@ -53,8 +53,9 @@ struct TierBreakdown: View {
                     }
                 }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Selection by classification")
+            .accessibilityValue(ordered.map { "\($0.title), \(Format.items(counts[$0] ?? 0))" }.joined(separator: "; "))
         }
     }
 }

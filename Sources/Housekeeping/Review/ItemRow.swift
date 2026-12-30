@@ -13,9 +13,8 @@ struct ItemRow: View {
     @State private var expanded = false
 #endif
 
-    private var tier: CleaningTier { flow.classification(for: item) }
-
     var body: some View {
+        let tier = flow.classification(for: item) // once per render: the chip, tooltip and spoken value share it
         VStack(alignment: .leading, spacing: 0) {
             ListRow(title: item.title, subtitle: subtitle,
                     value: Format.bytes(item.allocatedSize),
@@ -45,7 +44,7 @@ struct ItemRow: View {
             // One element per item; the checkbox and chevron become actions.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.title)
-            .accessibilityValue(spokenValue)
+            .accessibilityValue(spokenValue(tier: tier))
             .accessibilityAddTraits(flow.isSelected(item) ? .isSelected : [])
             .accessibilityAction(.default) { flow.toggle(item) }
             .accessibilityAction(named: item.canTrash ? (flow.isSelected(item) ? "Deselect" : "Select") : "Locked") {
@@ -77,7 +76,7 @@ struct ItemRow: View {
             .joined(separator: " · ")
     }
 
-    private var spokenValue: String {
+    private func spokenValue(tier: CleaningTier) -> String {
         var parts = [Format.bytes(item.allocatedSize)]
         if let sharedNote { parts.append("\(sharedNote) with other files, so emptying the \(TrashWording.name) frees less") }
         parts.append(item.canTrash ? (flow.isSelected(item) ? "selected" : "not selected") : "list only")
