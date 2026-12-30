@@ -77,7 +77,7 @@ struct ClutterReviewView: View {
             .help("Selecting never includes every copy of a set: one always stays.")
             .accessibilityLabel("Select files")
         }
-        .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
+        .padding(.horizontal, -Metrics.page + Metrics.section) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
     private var lensColumn: some View {

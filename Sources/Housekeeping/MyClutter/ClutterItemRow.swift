@@ -27,7 +27,8 @@ struct ClutterItemRow: View {
         VStack(alignment: .leading, spacing: 0) {
         ListRow(title: item.title, subtitle: item.detail ?? Format.path(item.url.path, roots: model.roots),
                 icon: thumbnail ? nil : .tile(symbol(facet), IconTile.neutral), iconSize: 26,
-                minHeight: thumbnail ? 50 : Metrics.rowHeight, titleTruncation: .middle, titleSymbol: glyph(facet)) {
+                minHeight: thumbnail ? 50 : Metrics.rowHeight, titleTruncation: .middle, titleSymbol: glyph(facet),
+                classification: compact && isKeeper ? clutterTier(facet) : nil) { // a narrow keeper: under its name
             HStack(spacing: Metrics.compact) {
                 TriCheckbox(state: selected ? .all : .none, enabled: item.canTrash, label: item.title) {
                     model.toggle(item, flow: flow)

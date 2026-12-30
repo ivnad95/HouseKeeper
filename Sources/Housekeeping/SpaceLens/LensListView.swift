@@ -242,7 +242,7 @@ private struct SmallFileRows: View {
                         .foregroundStyle(Palette.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Metrics.compact)
                     Text(Format.bytes(file.allocatedSize))
                         .font(TypeScale.caption)
                         .foregroundStyle(Palette.tertiary)

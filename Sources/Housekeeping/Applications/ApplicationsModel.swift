@@ -45,6 +45,7 @@ final class ApplicationsModel {
                                    isInstalledElsewhere: { overridden ? false : LaunchServicesLookup.isInstalled(bundleID: $0) })
                 .scan(progress: progress)
         }
+        leftovers.style = Self.leftoversStyle
         trashOffer = TrashOfferController(model: self)
         // Sidebar badge (design v2): how many updates the last check found; hidden before a check and when none.
         // A count, not the leftovers' size: "Applications" plus a size badge is wider than the sidebar row.
@@ -52,6 +53,17 @@ final class ApplicationsModel {
             self?.host?.moduleBadges[.applications] = BadgeText.count(report.updates.count)
         }
     }
+
+    /// The Leftovers tab reuses App Manager's flow with its own title, claim and features.
+    private static let leftoversStyle: ModuleStyle = {
+        let base = ModuleStyle.of(.applications)
+        return ModuleStyle(title: "Leftovers", symbol: "puzzlepiece.extension", accent: base.accent,
+                           claim: "Find what removed apps left behind.",
+                           features: [("folder", "Support files of removed apps"),
+                                      ("shippingbox", "Old installers in Downloads"),
+                                      ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)")],
+                           isAvailable: base.isAvailable)
+    }()
 
     /// One click lists the apps (≤ 3 s budget) and scans for leftovers alongside.
     func startScan() {

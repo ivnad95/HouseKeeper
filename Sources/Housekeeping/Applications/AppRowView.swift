@@ -20,7 +20,7 @@ struct AppRow: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ListRow(title: app.name, subtitle: subtitle, minHeight: 52) {
+            ListRow(title: app.name, subtitle: subtitle, minHeight: 52, classification: app.cleaningTier) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: Binding(get: { expanded }, set: { _ in model.toggleExpanded(app) }),
                                       visible: true, label: app.name)
@@ -73,7 +73,7 @@ struct AppRow: View, Equatable {
     }
 
     private func accessibilityValue(selected: Bool, expanded: Bool) -> String {
-        var parts = [Format.bytes(app.allocatedSize), detail]
+        var parts = [Format.bytes(app.allocatedSize), app.cleaningTier.title, detail]
         if running { parts.append("running") }
         if app.isAppStore { parts.append("from the App Store") }
         if app.signing.status == .unsigned { parts.append("unsigned") } else if app.signing.status == .adHoc { parts.append("ad-hoc signed") }
@@ -201,11 +201,10 @@ private struct ComponentRow: View {
     var body: some View {
         let selectable = app.canUninstall && (component.kind == .binaries || component.canTrash || component.packageID != nil)
         let selected = model.isComponentSelected(component, of: app)
+        let tier = component.cleaningTier(of: app)
         ListRow(title: component.title, subtitle: component.detail, value: sizeText,
                 icon: .tile(component.kind.symbol, IconTile.neutral), iconSize: 24, minHeight: 40,
-                titleTruncation: .middle,
-                titleSymbol: component.risk == .review && selectable
-                    ? ("hand.raised.fill", Palette.warning.opacity(0.85), "Not preselected: check before removing") : nil) {
+                titleTruncation: .middle, classification: tier) {
             TriCheckbox(state: selected ? .all : .none, enabled: selectable, label: component.title) {
                 model.toggle(component, of: app)
             }
@@ -220,7 +219,7 @@ private struct ComponentRow: View {
         .accessibilityAddTraits(.isToggle) // clicking toggles; VoiceOver gets the same default action (M22 VO-4)
         .accessibilityAction { model.toggle(component, of: app) }
         .accessibilityLabel(component.title)
-        .accessibilityValue(accessibilityValue(selectable: selectable))
+        .accessibilityValue(accessibilityValue(selectable: selectable, tier: tier))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityActions {
             if selectable {
@@ -235,13 +234,14 @@ private struct ComponentRow: View {
         return component.isMeasured ? Format.bytes(component.allocatedSize) : "…"
     }
 
-    private func accessibilityValue(selectable: Bool) -> String {
+    private func accessibilityValue(selectable: Bool, tier: CleaningTier?) -> String {
         var parts: [String] = []
         if component.url == nil {
             parts.append(component.kind == .receipts ? "package receipt" : "information only")
         } else if component.isMeasured {
             parts.append(Format.bytes(component.allocatedSize))
         }
+        if let tier { parts.append(tier.title) }
         if component.risk == .review && selectable { parts.append("review before removing") }
         parts.append(selectable ? (model.isComponentSelected(component, of: app) ? "selected" : "not selected") : "locked")
         if let detail = component.detail { parts.append(detail) }

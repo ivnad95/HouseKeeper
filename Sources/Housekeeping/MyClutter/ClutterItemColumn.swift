@@ -176,7 +176,7 @@ private struct SetHeader: View {
                      accent: ModuleStyle.of(.myClutter).accent, size: 20)
             Text(name).font(TypeScale.rowTitle).lineLimit(1).truncationMode(.middle)
             Badge(text: kind == .duplicates ? (items.count == 1 ? "1 copy" : "\(items.count) copies") : "\(items.count) similar")
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             Text("Up to \(Format.bytes(section.group.reclaimable))")
                 .font(TypeScale.rowTitle)
                 .foregroundStyle(Palette.secondary)

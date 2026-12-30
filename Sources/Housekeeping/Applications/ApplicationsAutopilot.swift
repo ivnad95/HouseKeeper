@@ -5,7 +5,7 @@ import os
 import SwiftUI
 
 /// `HK_AUTOPILOT=applications:<step>` for screenshots: `list`, `suspicious`, `expanded`, `confirm`,
-/// `summary`, `updates`, `leftovers`, `leftoversReview`, `trashOffer`, `trashOfferReview`, and the read-only
+/// `summary`, `updates`, `leftovers`, `leftoversLanding`, `leftoversReview`, `trashOffer`, `trashOfferReview`, and the read-only
 /// previews `scanning` (the listing screen, which is normally gone in milliseconds), `updatesIntro`,
 /// `loading` (an app opened before its related files are found: placeholder rows), `search` and `updatesChecking`.
 /// Steps that act or read feeds refuse to run unless HK_ROOT points at a fixture; `summary` undoes itself.
@@ -73,6 +73,11 @@ enum ApplicationsAutopilot {
             // Preview only: the progress screen at a fixed point; no feed is read.
             apps.tab = .updates
             apps.updates.state = .checking(done: 1, total: 3)
+        case "leftoversLanding":
+            // The tab's landing, as Start Over shows it (the app list starts the first scan by itself).
+            apps.tab = .leftovers
+            guard await Autopilot.waitUntil({ apps.leftovers.phase == .results }) else { return }
+            apps.leftovers.startOver()
         case "leftovers", "leftoversReview":
             apps.tab = .leftovers
             guard await Autopilot.waitUntil({ apps.leftovers.phase == .results }) else { return }

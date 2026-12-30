@@ -211,11 +211,11 @@ private struct LensSelectionBar: View {
                         .accessibilityValue(count == 0 ? "Nothing selected" : "\(Format.items(count)), \(Format.bytes(model.selectedSize))")
                     if count > 0 {
                         Button("Clear") { Motion.perform(reduceMotion, Motion.snappy) { model.selection.removeAll() } }
-                            .buttonStyle(LensQuietButtonStyle())
+                            .buttonStyle(QuietButtonStyle())
                             .accessibilityLabel("Clear selection")
                             .transition(.blurFade)
                     }
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Metrics.compact)
                     Group {
                         if count == 0 {
                             Text(mappedText)
@@ -333,7 +333,7 @@ private struct StorageAtlasLandscapeView: View {
                         tint: LensColors.accent,
                         title: candidates.isEmpty ? "No cleanup candidates yet" : "No cleanup candidates here",
                         message: candidates.isEmpty
-                            ? "Run a scan in Reclaim (Smart Care) first. The map then marks items from that scan when you choose Cleanup candidates."
+                            ? "Run a scan in Reclaim first. The map then marks items from that scan when you choose Cleanup candidates."
                             : "None of the items in this folder were marked by your last Reclaim scan. Switch to All files to see everything."
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -359,7 +359,7 @@ private struct StorageAtlasLandscapeView: View {
                     ? Self.layout(nodes: children, totalBytes: totalBytes, in: mapRect)
                         .filter { $0.rect.width >= 48 && $0.rect.height >= 44 }
                     : initial
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     ZStack(alignment: .topLeading) {
                         ForEach(tiles) { tile in
                             tileView(tile, canvasSize: geo.size, isOpaque: isOpaque, isHighContrast: isHighContrast)
@@ -374,7 +374,7 @@ private struct StorageAtlasLandscapeView: View {
                         Text("\(Format.items(hidden.count)) too small for the map (\(Format.bytes(hiddenBytes))) are in the list")
                             .font(TypeScale.caption)
                             .foregroundStyle(Palette.secondary)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, Metrics.inner)
                             .allowsHitTesting(false)
                     }
                 }
@@ -424,7 +424,7 @@ private struct StorageAtlasLandscapeView: View {
 
         return Group {
             if isHero {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Metrics.inset) {
                     HStack(alignment: .center) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -439,7 +439,7 @@ private struct StorageAtlasLandscapeView: View {
                         }
                         .frame(width: 28, height: 28)
 
-                        Spacer(minLength: 6)
+                        Spacer(minLength: Metrics.inset)
 
                         Text("\(pct)%")
                             .font(TypeScale.badge)
@@ -451,7 +451,7 @@ private struct StorageAtlasLandscapeView: View {
                             .overlay(Capsule().strokeBorder(tile.tint.opacity(0.38), lineWidth: 0.7))
                     }
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: Metrics.inset)
 
                     Text(node.displayName)
                         .font(TypeScale.headline)
@@ -480,14 +480,14 @@ private struct StorageAtlasLandscapeView: View {
                     }
                     .frame(height: 3.5)
                 }
-                .padding(14)
+                .padding(Metrics.gap)
             } else {
                 VStack(alignment: .leading, spacing: 3) {
                     Image(systemName: glyph)
                         .font(.system(size: showSize ? 13 : 11, weight: .semibold))
                         .foregroundStyle(tile.tint)
                         .accessibilityHidden(true)
-                    Spacer(minLength: 2)
+                    Spacer(minLength: Metrics.pair)
                     Text(node.displayName)
                         .font(TypeScale.captionStrong)
                         .foregroundStyle(Palette.cream)
@@ -502,7 +502,7 @@ private struct StorageAtlasLandscapeView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                .padding(showSize ? 10 : 7)
+                .padding(showSize ? Metrics.control : 7)
             }
         }
         .allowsHitTesting(false)
@@ -511,6 +511,8 @@ private struct StorageAtlasLandscapeView: View {
     private func tileView(_ tile: Tile, canvasSize: CGSize, isOpaque: Bool, isHighContrast: Bool) -> some View {
         let node = tile.node
         let isSelected = model.selection.contains(node.id)
+        let protection = model.protection(of: node.id)
+        let tier = CleaningTierClassifier.tier(spaceProtection: protection)
         let isHovered = model.hovered == node.id
         let isHero = tile.rect.width >= 156 && tile.rect.height >= 110
         let showLabel = tile.rect.width >= 64 && tile.rect.height >= 48
@@ -586,6 +588,12 @@ private struct StorageAtlasLandscapeView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(Metrics.compact)
                     .accessibilityHidden(true)
+            } else if tier == .protected {
+                protectedBadge(isHero: isHero)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isHero ? .top : .topTrailing)
+                    .padding(isHero ? Metrics.gap : Metrics.inset)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.bottom, depth)
@@ -599,7 +607,8 @@ private struct StorageAtlasLandscapeView: View {
         .motionAnimation(Motion.snappy, value: isHovered)
         .motionAnimation(Motion.snappy, value: isSelected)
         .contentShape(shape)
-        .help("\(node.displayName) · \(Format.bytes(node.size))")
+        .help(["\(node.displayName) · \(Format.bytes(node.size))", protection.map { "\(tier.title): \($0.explanation)" }]
+            .compactMap { $0 }.joined(separator: "\n"))
         .onHover { hovering in
             if hovering {
                 model.hovered = node.id
@@ -619,13 +628,26 @@ private struct StorageAtlasLandscapeView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(node.displayName)
-        .accessibilityValue(Format.bytes(node.size))
+        .accessibilityValue([Format.bytes(node.size), tier.title,
+                             protection.map { "locked: \($0.explanation)" } ?? (isSelected ? "selected" : "not selected")]
+            .joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction {
-            if model.protection(of: node.id) == nil { model.toggle(node.id) }
+            if protection == nil { model.toggle(node.id) }
         }
         .accessibilityAction(named: "Open folder") {
             if node.isDirectory && node.status == .complete { openFolder(node.id, anchor: .center) }
+        }
+    }
+
+    /// Marks a tile that can't be selected: the shared chip on a large tile, its lock alone on a small one.
+    @ViewBuilder private func protectedBadge(isHero: Bool) -> some View {
+        if isHero {
+            ClassificationChip(tier: .protected, compact: true)
+        } else {
+            Image(systemName: CleaningTier.protected.symbol)
+                .font(TypeScale.fine)
+                .foregroundStyle(CleaningTier.protected.colour)
         }
     }
 

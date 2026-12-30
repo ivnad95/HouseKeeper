@@ -82,7 +82,8 @@ struct UninstallConfirmSheet: View {
                     HStack(spacing: Metrics.control) {
                         AppBundleIcon(url: plan.app.url, size: 24)
                         Text(plan.app.name).lineLimit(1)
-                        Spacer()
+                        Spacer(minLength: Metrics.compact)
+                        ClassificationChip(tier: plan.app.cleaningTier, compact: true)
                         routeBadge(check?.apps.first { $0.id == plan.id }, plan: plan)
                         Text(Format.bytes(plan.estimatedBytes))
                             .font(TypeScale.bodyEmphasis)
@@ -249,7 +250,7 @@ private struct LogRow: View {
                 .accessibilityHidden(true)
             Text((result.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
             Text(result.appName).foregroundStyle(Palette.tertiary).lineLimit(1)
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             Text(look.text).foregroundStyle(look.tint == Palette.tertiary ? Palette.tertiary : Palette.secondary).monospacedDigit()
         }
         .font(TypeScale.caption)
@@ -265,29 +266,11 @@ struct QuitFailedView: View {
     let names: [String]
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            StatusDisc(symbol: "exclamationmark", tint: Palette.warning)
-            Text("\(names.joined(separator: ", ")) didn't quit")
-                .font(TypeScale.display)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .shakeOnArrival()
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Metrics.stateTop)
-            Text("Nothing was moved. Quit \(names.count == 1 ? "it" : "them") yourself (check for unsaved documents), then try again.")
-                .font(TypeScale.subtitle)
-                .foregroundStyle(Palette.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 500)
-                .padding(.top, Metrics.compact)
-            Button("Back to Apps") { model.finish() }
-                .buttonStyle(PrimaryButtonStyle())
-                .keyboardShortcut(.defaultAction)
-                .padding(.top, Metrics.block)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
-        .padding(Metrics.stateInset)
+        StatePanel(symbol: "exclamationmark.triangle", tint: Palette.warning,
+                   title: "\(names.joined(separator: ", ")) didn't quit",
+                   message: "Nothing was moved. Quit \(names.count == 1 ? "it" : "them") yourself (check for unsaved documents), then try again.",
+                   layout: .page, actionTitle: "Back to Apps", prominent: true) { model.finish() }
+            .keyboardShortcut(.defaultAction)
+            .shakeOnArrival()
     }
 }

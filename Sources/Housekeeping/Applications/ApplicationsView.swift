@@ -7,14 +7,13 @@ import SwiftUI
 /// screen's slot on a tab change. Screens without a header (an intro, a progress view) keep it at the top right.
 struct ApplicationsView: View {
     @Bindable var model: ApplicationsModel
-    @State private var tabsSize = CGSize.zero
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         ZStack {
             switch model.phase {
             case .landing: ApplicationsLanding(model: model).transition(.blurFade)
-            case .scanning: ApplicationsScanning(path: model.scanPath).transition(.blurFade)
+            case .scanning: ApplicationsScanning(model: model).transition(.blurFade)
             case .ready: ready.transition(.blurFade)
             }
         }
@@ -35,10 +34,7 @@ struct ApplicationsView: View {
         .overlayPreferenceValue(HeaderSwitcherSlot.self) { slot in
             GeometryReader { proxy in
                 let centre = slot.map { CGPoint(x: proxy[$0].midX, y: proxy[$0].midY) }
-                    ?? CGPoint(x: proxy.size.width - Metrics.page - tabsSize.width / 2, y: Metrics.gap + tabsSize.height / 2)
-                AppsSectionTabs(tab: $model.tab)
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { tabsSize = $0 }
-                    .position(centre)
+                SectionTabsPlacement(centre: centre) { AppsSectionTabs(tab: $model.tab) }
                     .motionAnimation(Motion.screen, value: centre)
             }
         }
@@ -46,93 +42,66 @@ struct ApplicationsView: View {
     }
 }
 
+/// Centres the tabs on the header's slot, or puts them at the top right on a screen without one. The tabs are measured
+/// in the same layout pass and kept a page margin inside the window, so they can't run off its right edge.
+private struct SectionTabsPlacement: Layout {
+    let centre: CGPoint?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            let furthest = bounds.width - Metrics.inner - size.width / 2
+            let point = centre.map { CGPoint(x: min($0.x, furthest), y: $0.y) }
+                ?? CGPoint(x: bounds.width - Metrics.page - size.width / 2, y: Metrics.gap + size.height / 2)
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), anchor: .center,
+                          proposal: ProposedViewSize(size))
+        }
+    }
+}
+
 private struct ApplicationsLanding: View {
     let model: ApplicationsModel
 
-    /// Short landing pills (design v2: less text). Kept here rather than in the shared `ModuleStyle.pills(of:)`.
-    private static let pills: [(symbol: String, text: String)] = [
-        ("trash.square", "Complete uninstall"), ("arrow.down.app", "Update check"),
-        ("puzzlepiece.extension", "Leftovers & installers"), ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)"),
-    ]
-
     var body: some View {
-        let style = ModuleStyle.of(.applications)
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            AppsHero(symbol: style.symbol, behind: ["trash.square", "arrow.down.app"], title: style.title,
-                     claim: style.claim, pills: Self.pills) {
-                ScanButton { model.startScan() }
-                    .padding(.top, Metrics.section)
+        ScrollView {
+            ModuleLanding(style: .of(.applications), pills: ModuleStyle.pills(of: .applications)) {
+                LandingPromise()
+                LandingScanButton { model.startScan() }
             }
-            Spacer(minLength: 16)
         }
-        .padding(.horizontal, Metrics.page)
-        .padding(.vertical, Metrics.block)
     }
 }
 
 private struct ApplicationsScanning: View {
-    let path: String
-    @Environment(\.reduceMotionEffective) private var reduceMotion
+    let model: ApplicationsModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            WorkingHero(symbol: ModuleStyle.of(.applications).symbol, tint: ModuleStyle.of(.applications).accent)
-            Text("Listing apps…")
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 30) // tuned: between stateTop and stateInset
-            Group {
-                if path.isEmpty { Text("Preparing").workingText() } else { Text(path).contentTransition(.opacity) }
-            }
-                .motionAnimation(Motion.quick, value: path)
-                .font(TypeScale.mono)
-                .foregroundStyle(Palette.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 520)
-                .padding(.top, Metrics.control)
-                .accessibilityLabel("Current app")
-                .accessibilityValue(path)
-            Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            LoadingStateView(title: "Listing apps…", rows: 5)
+            ScanPathLabel(roots: model.roots, read: { model.scanPath })
+                .padding(.horizontal, Metrics.section)
+                .padding(.bottom, Metrics.section)
         }
-        .padding(Metrics.stateInset)
-        .frame(maxWidth: .infinity)
+        .glassSurface(cornerRadius: Metrics.cardRadius)
+        .frame(maxWidth: 640)
+        .padding(Metrics.page)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-/// Leftovers and unused installers: the standard results → review → Trash flow.
+/// Leftovers and unused installers: the standard landing → results → review → Bin flow, in its own words
+/// (`ApplicationsModel.leftoversStyle`).
 private struct LeftoversTab: View {
     let flow: ModuleFlow
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if flow.phase == .landing {
-                intro.transition(.blurFade)
-            } else {
-                ModuleFlowView(flow: flow).transition(.blurFade)
-            }
-        }
-        .motionAnimation(Motion.screen, value: flow.phase == .landing)
-    }
-
-    private var intro: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 16)
-            AppsHero(symbol: "puzzlepiece.extension", behind: ["folder", "shippingbox"], tileSize: 76,
-                     title: "Find leftovers", titleFont: TypeScale.title,
-                     claim: "Support files of removed apps, and installers in Downloads you no longer need.",
-                     pills: [("folder", "Support files"), ("shippingbox", "Old installers"),
-                             ("arrow.uturn.backward.circle", "Undo from the \(TrashWording.name)")]) {
-                Button("Scan for Leftovers") { flow.startScan() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .padding(.top, Metrics.page)
-            }
-            Spacer(minLength: 16)
-        }
-        .padding(.horizontal, Metrics.page)
+        ModuleFlowView(flow: flow)
+            // The shared landing has no page header, so it starts below the section tabs.
+            .padding(.top, flow.phase == .landing ? Metrics.stateInset : 0)
     }
 }
 
