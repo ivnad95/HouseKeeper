@@ -27,6 +27,7 @@ struct HousekeepingApp: App {
         WindowGroup("HouseKeeper", id: "main") {
             RootView()
                 .environment(model)
+                .ambientActivity(reduceMotion: model.settings.reduceMotion)
                 .frame(minWidth: 980, minHeight: 640)
                 .preferredColorScheme(.dark)
         }
@@ -37,6 +38,7 @@ struct HousekeepingApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .ambientActivity(reduceMotion: model.settings.reduceMotion)
                 .preferredColorScheme(.dark)
         }
 
