@@ -153,7 +153,6 @@ Custom button styles outside `Shell/Components/Tokens.swift` and `Shell/Glass.sw
 | `Sources/Housekeeping/Shell/SidebarDisk.swift:197` | `SidebarTrashLinkStyle` |
 | `Sources/Housekeeping/MenuBar/CompanionControls.swift:16`, `:54`, `:106` | `CompanionPillButtonStyle`, `CompanionPrimaryButtonStyle`, `PressScaleStyle` |
 | `Sources/Housekeeping/Shell/HomeProCard.swift:177` | `ProTealGlassButtonStyle` |
-| `Sources/Housekeeping/Shell/OpticalDock.swift:529` | `DockButtonStyle` |
 | `Sources/Housekeeping/MyClutter/ClutterFilters.swift:34`, `:100` | `QuietChipStyle`, `FilterChipButtonStyle` |
 
 The shared styles are `PrimaryButtonStyle`, `SecondaryButtonStyle` and `LinkButtonStyle` in `Sources/Housekeeping/Shell/Glass.swift`. There are also 52 uses of `.buttonStyle(.plain)` and one use of `.buttonStyle(.borderless)`.

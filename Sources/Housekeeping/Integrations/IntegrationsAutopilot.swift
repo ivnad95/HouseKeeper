@@ -6,7 +6,7 @@ import HousekeepingCore
 /// Services request (a private pasteboard through the provider's Objective-C entry point) for a
 /// fixture folder or app, so the shot shows exactly what Finder would open. None of them acts, and
 /// they refuse to run without a development root.
-///   integrations:space-lens   Show in Space Lens        ~/Library
+///   integrations:space-lens   Show in Storage Atlas        ~/Library
 ///   integrations:duplicates   Find Duplicates in …      ~/Developer/site
 ///   integrations:uninstall    Uninstall with …          /Applications/Inkwell.app
 ///   integrations:refused      Uninstall with …          ~/Documents (not an app: alert)

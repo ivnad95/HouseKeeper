@@ -9,7 +9,7 @@
 	<array>
 		<dict>
 			<key>NSMenuItem</key>
-			<dict><key>default</key><string>Show in Space Lens</string></dict>
+			<dict><key>default</key><string>Show in Storage Atlas</string></dict>
 			<key>NSMessage</key><string>handleFinderService</string>
 			<key>NSPortName</key><string>Housekeeper</string>
 			<key>NSUserData</key><string>space-lens</string>

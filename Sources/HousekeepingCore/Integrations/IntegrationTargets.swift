@@ -22,7 +22,7 @@ public enum FinderService: String, CaseIterable, Sendable {
     /// The Services menu title (`NSMenuItem.default`).
     public var menuTitle: String {
         switch self {
-        case .spaceLens: "Show in Space Lens"
+        case .spaceLens: "Show in Storage Atlas"
         case .duplicates: "Find Duplicates in HouseKeeper"
         case .uninstall: "Uninstall with HouseKeeper"
         }

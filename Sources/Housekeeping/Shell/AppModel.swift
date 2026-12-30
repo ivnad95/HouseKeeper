@@ -76,8 +76,6 @@ final class AppModel {
         navigate(to: destination)
     }
     private(set) var flows: [ModuleID: ModuleFlow] = [:]
-    /// Written by two module views for the old sidebar, which collapsed on their screens. Nothing reads it now.
-    var collapsedSidebarModules: Set<ModuleID> = []
 
     // M2 state:
     var spaceLens: SpaceLensModel?

@@ -12,11 +12,9 @@ enum Motion {
     static let magneticHover = Animation.spring(response: 0.24, dampingFraction: 0.84)
     /// Camera-inspired zoom transitions in Storage Atlas and Automation Studio.
     static let portalZoom = Animation.timingCurve(0.18, 0.82, 0.24, 1.0, duration: 0.34)
-    /// Optical lens entry/exit and dock indicator gliding: crisp responsive spring.
-    static let dockLens = Animation.spring(Spring(duration: 0.22, bounce: 0.14))
     /// Small immediate changes (a toggle, a rolling digit): quick custom ease-out.
     static let snappy = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.14)
-    /// Continuous pointer follow in the dock; short enough not to lag the cursor.
+    /// Continuous pointer follow in the sidebar; short enough not to lag the cursor.
     static let dockFollow = Animation.interactiveSpring(response: 0.10, dampingFraction: 0.90)
     /// Phase changes inside a module (`blurFade`), sidebar collapse, progress fractions.
     static let screen = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.24)

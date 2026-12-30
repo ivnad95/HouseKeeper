@@ -10,7 +10,7 @@ struct FinderIntegrationSection: View {
         SettingsCard("Finder and Shortcuts") {
             VStack(alignment: .leading, spacing: Metrics.compact) {
                 SettingsToggle("Finder integration",
-                               detail: "Adds “Show in Space Lens” and “Find Duplicates in HouseKeeper” for folders, and “Uninstall with HouseKeeper” for apps, to Finder’s right-click menu under Services. They only open HouseKeeper there; nothing is removed until you confirm.",
+                               detail: "Adds “Show in Storage Atlas” and “Find Duplicates in HouseKeeper” for folders, and “Uninstall with HouseKeeper” for apps, to Finder’s right-click menu under Services. They only open HouseKeeper there; nothing is removed until you confirm.",
                                isOn: Binding(
                                    get: { model.settings.finderIntegration },
                                    set: { value in model.updateSettings { $0.finderIntegration = value } }))
@@ -28,7 +28,7 @@ struct FinderIntegrationSection: View {
             }
             SettingsHairline()
             SettingsRow("Shortcuts actions",
-                        detail: "Uninstall App, Run Smart Care and Get Free Space. Uninstall App only opens the uninstaller with the app selected; you confirm there.") {
+                        detail: "Uninstall App, System Overview and Get Free Space. Uninstall App only opens the uninstaller with the app selected; you confirm there.") {
                 ShortcutsStatus()
             }
         }
