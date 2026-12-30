@@ -1,4 +1,4 @@
-<!-- For suspected vulnerabilities or exposed credentials, stop here and follow https://github.com/ivnad95/HK/blob/main/SECURITY.md privately. -->
+<!-- For suspected vulnerabilities or exposed credentials, stop here and follow https://github.com/ivnad95/HouseKeeper/blob/main/SECURITY.md privately. -->
 
 ## What changes and why?
 
@@ -16,7 +16,7 @@
 
 <!-- Remove this section for unrelated changes. Describe the changed interaction in words. Redact any screenshots or recordings. -->
 
-[Accessibility checks](https://github.com/ivnad95/HK/blob/main/ACCESSIBILITY.md#accessibility-checks-for-contributors)
+[Accessibility checks](https://github.com/ivnad95/HouseKeeper/blob/main/ACCESSIBILITY.md#accessibility-checks-for-contributors)
 
 - Keyboard navigation, focus and cancellation:
 - VoiceOver labels, states and warnings:
@@ -25,6 +25,6 @@
 
 ## Contributor checks
 
-- [ ] I have read the [contribution guide](https://github.com/ivnad95/HK/blob/main/CONTRIBUTING.md) and can submit this work under the [licence](https://github.com/ivnad95/HK/blob/main/LICENSE).
+- [ ] I have read the [contribution guide](https://github.com/ivnad95/HouseKeeper/blob/main/CONTRIBUTING.md) and can submit this work under the [licence](https://github.com/ivnad95/HouseKeeper/blob/main/LICENSE).
 - [ ] I have identified any third-party material and its licence, or used none.
 - [ ] I checked the diff and attachments for personal data, credentials, signing material and private Pro code.

@@ -6,12 +6,12 @@
 
 | What do you need? | Where to go |
 | --- | --- |
-| Install Free or check a download | [Latest official release](https://github.com/ivnad95/HK/releases/latest) · [Installation and checksum instructions](README.md#install-housekeeper-free) |
+| Install Free or check a download | [Latest official release](https://github.com/ivnad95/HouseKeeper/releases/latest) · [Installation and checksum instructions](README.md#install-housekeeper-free) |
 | Understand a permission prompt or a skipped folder | [Getting started and troubleshooting](docs/Getting-Started.md) |
 | Navigate with the keyboard or change motion settings | [Accessibility guide](ACCESSIBILITY.md) |
-| Ask how something works | [Community discussions](https://github.com/ivnad95/HK/discussions) |
-| Report a public bug, suggest an improvement or flag a documentation problem | [Choose an issue form](https://github.com/ivnad95/HK/issues/new/choose) |
-| Report an accessibility barrier | [Accessibility form](https://github.com/ivnad95/HK/issues/new?template=03-accessibility.yml) or [email](mailto:info@hubseo.dev?subject=Housekeeper%20accessibility) |
+| Ask how something works | [Community discussions](https://github.com/ivnad95/HouseKeeper/discussions) |
+| Report a public bug, suggest an improvement or flag a documentation problem | [Choose an issue form](https://github.com/ivnad95/HouseKeeper/issues/new/choose) |
+| Report an accessibility barrier | [Accessibility form](https://github.com/ivnad95/HouseKeeper/issues/new?template=03-accessibility.yml) or [email](mailto:info@hubseo.dev?subject=Housekeeper%20accessibility) |
 | Report a vulnerability, an exposed secret or unexpected access to files | [Private security reporting](SECURITY.md) |
 | Report harassment or other misconduct | [Private conduct reporting](CODE_OF_CONDUCT.md#report-a-concern-privately) |
 | Get help with Pro, a receipt or a licence | [Licence and billing](https://housekeeper-mac.pages.dev/#pro-licence) or [email support](mailto:info@hubseo.dev) |

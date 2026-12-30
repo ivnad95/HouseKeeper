@@ -36,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'ivnad95/HK'
+    if: github.repository == 'ivnad95/HouseKeeper'
     runs-on: macos-26
     timeout-minutes: 120
     environment: ${{ (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_preview) && 'free-release' || 'free-ci' }}
@@ -198,7 +198,7 @@ jobs:
           retention-days: 14
   publish:
     # Manual, main only, and only when the build above produced a notarised, stapled, Gatekeeper-accepted DMG.
-    if: github.repository == 'ivnad95/HK' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_preview && needs.build.outputs.notarised == 'true'
+    if: github.repository == 'ivnad95/HouseKeeper' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish_preview && needs.build.outputs.notarised == 'true'
     needs: build
     runs-on: macos-26
     timeout-minutes: 20
@@ -212,7 +212,7 @@ jobs:
       - name: Publish only notarised and increasing public Free builds
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ivnad95/HK
+          GH_REPO: ivnad95/HouseKeeper
         run: |
           set -euo pipefail
           cd release

@@ -7,8 +7,8 @@ body:
     attributes:
       value: |
         **This report is public.** Remove personal file names, paths, account details and keys.
-        For vulnerabilities, exposed credentials or unsafe file access, [report privately](https://github.com/ivnad95/HK/blob/main/SECURITY.md).
-        Please follow our [code of conduct](https://github.com/ivnad95/HK/blob/main/CODE_OF_CONDUCT.md).
+        For vulnerabilities, exposed credentials or unsafe file access, [report privately](https://github.com/ivnad95/HouseKeeper/blob/main/SECURITY.md).
+        Please follow our [code of conduct](https://github.com/ivnad95/HouseKeeper/blob/main/CODE_OF_CONDUCT.md).
   - type: textarea
     id: problem
     attributes:

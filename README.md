@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ivnad95/HK/releases/download/free-0.1.0-build-172/Housekeeper.dmg"><strong>Download Free for Mac</strong></a> ·
+  <a href="https://github.com/ivnad95/HouseKeeper/releases/download/free-0.1.0-build-172/Housekeeper.dmg"><strong>Download Free for Mac</strong></a> ·
   <a href="https://housekeeper-mac.pages.dev/#pro"><strong>Explore Pro</strong></a> ·
   <a href="docs/Getting-Started.md">First scan</a> ·
   <a href="SUPPORT.md">Get help</a> ·
@@ -78,7 +78,7 @@ Free scans run locally without an account. In the latest source build, choose **
 
 ## Install HouseKeeper Free
 
-**Recommended:** [Latest published Free release](https://github.com/ivnad95/HK/releases/latest). Choose `Housekeeper.dmg` from its assets and check the release notes for its build, supported architectures and signing status. HouseKeeper requires macOS 14 or later; the packaged app does not require Xcode.
+**Recommended:** [Latest published Free release](https://github.com/ivnad95/HouseKeeper/releases/latest). Choose `Housekeeper.dmg` from its assets and check the release notes for its build, supported architectures and signing status. HouseKeeper requires macOS 14 or later; the packaged app does not require Xcode.
 
 **First installation:** Open the disk image, drag Housekeeper to Applications and launch it there. Download installers from the official release assets. When the release includes a SHA-256 checksum, compare it with the output of `shasum -a 256 "$HOME/Downloads/Housekeeper.dmg"` for that exact file and build. If the values differ or macOS warns that the download is damaged, stop and [get help](SUPPORT.md). Leave macOS protections enabled.
 
@@ -92,13 +92,13 @@ Free scans run locally without an account. In the latest source build, choose **
   cd "$workdir"
   curl --fail --show-error --location --proto '=https' --proto-redir '=https' \
     --output Housekeeper.dmg \
-    'https://github.com/ivnad95/HK/releases/download/free-0.1.0-build-172/Housekeeper.dmg'
+    'https://github.com/ivnad95/HouseKeeper/releases/download/free-0.1.0-build-172/Housekeeper.dmg'
   printf '%s  %s\n' '97df505d3394faea4c33c95e5c47b8c323b8ebf69188fcc3557f361673099e20' Housekeeper.dmg | shasum -a 256 -c
   open Housekeeper.dmg
 )
 ```
 
-Drag **Housekeeper** to **Applications**, then open it from there. The Terminal command does not replace an existing installation. See the [release notes and checksum](https://github.com/ivnad95/HK/releases/tag/free-0.1.0-build-172).
+Drag **Housekeeper** to **Applications**, then open it from there. The Terminal command does not replace an existing installation. See the [release notes and checksum](https://github.com/ivnad95/HouseKeeper/releases/tag/free-0.1.0-build-172).
 
 </details>
 
@@ -119,7 +119,7 @@ Open **Terminal**, paste this entire block, and press **Return**. The first buil
     exit 1
   fi
   workdir="$(mktemp -d)"
-  git clone https://github.com/ivnad95/HK.git "$workdir/HK"
+  git clone https://github.com/ivnad95/HouseKeeper.git "$workdir/HK"
   cd "$workdir/HK"
   ./scripts/bundle.sh
   codesign --verify --deep --strict build/Housekeeper.app
@@ -145,11 +145,11 @@ For setup and troubleshooting, see [Getting started](docs/Getting-Started.md). F
 
 ## Check for Free updates
 
-Open **Settings → Updates → Check for Updates**. If there is a newer verified Free preview, choose **View release on GitHub** to review and download it on GitHub. Free does not install a downloaded preview automatically.
+Open **Settings → Updates → Check for Updates**. If there is a newer Free release, choose **View release on GitHub** to review and download it on GitHub. Free does not download or install a release by itself.
 
 Turn on update notifications in Settings if you want HouseKeeper to check periodically while it is running. macOS must also allow notifications for HouseKeeper; a new build is offered once. The app sends no analytics, and there are no email or device subscriptions.
 
-A merge does not count as an update until its Free build passes testing and the universal preview is published. Free does not look for Pro updates.
+A merge does not count as an update until its Free build passes testing and is published as a release. Free does not look for Pro updates.
 
 ## How cleanup stays in your hands
 
@@ -176,10 +176,10 @@ This repository contains Housekeeper Free only. **Housekeeper Pro** is an option
 
 ## Support and contribute
 
-- [Accessibility guide and keyboard shortcuts](ACCESSIBILITY.md) · [Report an accessibility issue](https://github.com/ivnad95/HK/issues/new?template=03-accessibility.yml)
-- [Report a bug, suggest a feature or flag a documentation issue](https://github.com/ivnad95/HK/issues/new/choose).
+- [Accessibility guide and keyboard shortcuts](ACCESSIBILITY.md) · [Report an accessibility issue](https://github.com/ivnad95/HouseKeeper/issues/new?template=03-accessibility.yml)
+- [Report a bug, suggest a feature or flag a documentation issue](https://github.com/ivnad95/HouseKeeper/issues/new/choose).
 - Please follow the [code of conduct](CODE_OF_CONDUCT.md) in project discussions.
-- [Star the repository](https://github.com/ivnad95/HK) if Housekeeper helped you.
+- [Star the repository](https://github.com/ivnad95/HouseKeeper) if Housekeeper helped you.
 - [Support HouseKeeper Free with a one-off contribution](https://buy.stripe.com/9B66oI3SZ2q1bAycOHa7C00). Choose your amount at checkout. This is voluntary, does not renew, and does not include a Pro licence.
 - [Ask about business sponsorship](mailto:info@hubseo.dev?subject=Sponsor%20Housekeeper). Business sponsorship is arranged separately.
 - Before submitting a fix, read [CONTRIBUTING.md](CONTRIBUTING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Forks and pull requests must stay non-commercial; mark unofficial builds as unofficial.

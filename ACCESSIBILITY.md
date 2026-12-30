@@ -1,6 +1,6 @@
 # Accessibility in Housekeeper Free
 
-Housekeeper Free aims to make it possible to scan a Mac, review individual files, cancel an action and find recovery options using a keyboard or assistive technology. If a control gets in your way, [report an accessibility issue](https://github.com/ivnad95/HK/issues/new?template=03-accessibility.yml) or [email the maintainers](mailto:info@hubseo.dev?subject=Housekeeper%20Free%20accessibility).
+Housekeeper Free aims to make it possible to scan a Mac, review individual files, cancel an action and find recovery options using a keyboard or assistive technology. If a control gets in your way, [report an accessibility issue](https://github.com/ivnad95/HouseKeeper/issues/new?template=03-accessibility.yml) or [email the maintainers](mailto:info@hubseo.dev?subject=Housekeeper%20Free%20accessibility).
 
 ## Keyboard and display options
 
@@ -13,7 +13,7 @@ For VoiceOver, Zoom, contrast and keyboard options, open **Apple menu → System
 
 ## Tell us about a barrier
 
-The [accessibility issue form](https://github.com/ivnad95/HK/issues/new?template=03-accessibility.yml) is public. If the form is difficult to use or you prefer a private conversation, email [info@hubseo.dev](mailto:info@hubseo.dev?subject=Housekeeper%20Free%20accessibility). You can send a short text description. No GitHub account, screenshot, recording or medical information is needed to report by email.
+The [accessibility issue form](https://github.com/ivnad95/HouseKeeper/issues/new?template=03-accessibility.yml) is public. If the form is difficult to use or you prefer a private conversation, email [info@hubseo.dev](mailto:info@hubseo.dev?subject=Housekeeper%20Free%20accessibility). You can send a short text description. No GitHub account, screenshot, recording or medical information is needed to report by email.
 
 Tell us which task you were trying to complete, where you got stuck and what you expected instead. If convenient, include the app and macOS versions and any relevant settings. For example, “When I close the file details panel, keyboard focus goes back to the top of the list. I expected to return to the file I selected.”
 

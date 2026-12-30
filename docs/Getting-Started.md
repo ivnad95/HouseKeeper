@@ -2,11 +2,11 @@
 
 HouseKeeper Free is a native macOS cleaner. It shows what it finds before you choose what to move to Trash. You can restore supported moves while the files are still in Trash.
 
-[Visit HouseKeeper](https://housekeeper-mac.pages.dev/) · [Source and README](https://github.com/ivnad95/HK) · [Releases](https://github.com/ivnad95/HK/releases) · [Discussions](https://github.com/ivnad95/HK/discussions)
+[Visit HouseKeeper](https://housekeeper-mac.pages.dev/) · [Source and README](https://github.com/ivnad95/HouseKeeper) · [Releases](https://github.com/ivnad95/HouseKeeper/releases) · [Discussions](https://github.com/ivnad95/HouseKeeper/discussions)
 
 ## Get started
 
-**Install the signed app.** [Download Housekeeper.dmg](https://github.com/ivnad95/HK/releases/download/free-0.1.0-build-172/Housekeeper.dmg), open it and drag Housekeeper into Applications. If you downloaded the withdrawn build 1028 ZIP, discard it and replace its extracted app with this signed copy.
+**Install the signed app.** [Download Housekeeper.dmg](https://github.com/ivnad95/HouseKeeper/releases/download/free-0.1.0-build-172/Housekeeper.dmg), open it and drag Housekeeper into Applications. If you downloaded the withdrawn build 1028 ZIP, discard it and replace its extracted app with this signed copy.
 
 ## Your first clean
 
@@ -25,13 +25,13 @@ Full Disk Access is optional. Without it, protected locations can be skipped. Em
 
 ## Report a problem or contribute
 
-- [Open an issue](https://github.com/ivnad95/HK/issues/new) with your macOS version, Intel or Apple silicon, the app build or source commit, and the steps to reproduce. Remove private paths, account information, and licence keys from screenshots and logs.
-- [Read the contribution guide](https://github.com/ivnad95/HK/blob/main/CONTRIBUTING.md) before opening a pull request.
+- [Open an issue](https://github.com/ivnad95/HouseKeeper/issues/new) with your macOS version, Intel or Apple silicon, the app build or source commit, and the steps to reproduce. Remove private paths, account information, and licence keys from screenshots and logs.
+- [Read the contribution guide](https://github.com/ivnad95/HouseKeeper/blob/main/CONTRIBUTING.md) before opening a pull request.
 - Run `swift test --no-parallel` before submitting code. Some tests move disposable fixtures through the system Trash; use a disposable macOS account or VM if necessary.
 - For a security issue or an accidentally exposed credential, email [info@hubseo.dev](mailto:info@hubseo.dev) privately rather than opening a public issue.
 
 ## Free, Pro and support
 
-The public repository contains the **Free edition** under the [non-commercial source-available licence](https://github.com/ivnad95/HK/blob/main/LICENSE). HouseKeeper Pro is separate and proprietary; its source and licence services are not included here.
+The public repository contains the **Free edition** under the [non-commercial source-available licence](https://github.com/ivnad95/HouseKeeper/blob/main/LICENSE). HouseKeeper Pro is separate and proprietary; its source and licence services are not included here.
 
 For Pro or licence help, use the [HouseKeeper Pro page](https://housekeeper-mac.pages.dev/#pro). To [sponsor or support HouseKeeper](https://housekeeper-mac.pages.dev/#support-project), use the options on the official site.

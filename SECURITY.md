@@ -10,7 +10,7 @@ If a file operation appears unsafe, stop using that action. Leave the Bin intact
 
 ## Versions and scope
 
-This policy covers the Free app, its source, helper, build scripts and official distribution through this repository. The [latest published Free release](https://github.com/ivnad95/HK/releases/latest) and the current `main` branch are the reference versions for reviewing reports. Reports about older builds are welcome. There is no guaranteed backport schedule.
+This policy covers the Free app, its source, helper, build scripts and official distribution through this repository. The [latest published Free release](https://github.com/ivnad95/HouseKeeper/releases/latest) and the current `main` branch are the reference versions for reviewing reports. Reports about older builds are welcome. There is no guaranteed backport schedule.
 
 For a fork or local build, identify the revision and relevant differences if known. You do not need to reproduce a potentially harmful issue on another version. For a Pro or billing concern, use the same private email address and identify the product without sending a licence key or payment details.
 
@@ -25,6 +25,6 @@ Remove account names, personal paths, file contents, tokens, signing material an
 
 ## Review and disclosure
 
-Maintainers assess the impact privately and may ask for clarification or a safe test case. Please coordinate public disclosure with the maintainers so affected users have an opportunity to update. When a fix is available, check the [release notes](https://github.com/ivnad95/HK/releases) and [security advisories](https://github.com/ivnad95/HK/security/advisories) for public guidance.
+Maintainers assess the impact privately and may ask for clarification or a safe test case. Please coordinate public disclosure with the maintainers so affected users have an opportunity to update. When a fix is available, check the [release notes](https://github.com/ivnad95/HouseKeeper/releases) and [security advisories](https://github.com/ivnad95/HouseKeeper/security/advisories) for public guidance.
 
-For an ordinary bug that can be described safely in public, [choose an issue form](https://github.com/ivnad95/HK/issues/new/choose).
+For an ordinary bug that can be described safely in public, [choose an issue form](https://github.com/ivnad95/HouseKeeper/issues/new/choose).

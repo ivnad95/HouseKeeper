@@ -1,7 +1,7 @@
 #!/bin/bash
 # Owner-run setup for the public Free repository. Never run this from CI.
 set -euo pipefail
-repo=repos/ivnad95/HK
+repo=repos/ivnad95/HouseKeeper
 name='Protect Housekeeper Free main'
 api() { gh api --hostname github.com "$@"; }
 if [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" ]]; then
@@ -14,7 +14,7 @@ if [[ $# -gt 1 || ( $# -eq 1 && $1 != --apply ) ]]; then
 fi
 [[ "$(api user --jq .login)" == ivnad95 ]] || { echo "Expected owner ivnad95." >&2; exit 1; }
 info=$(api "$repo")
-jq -e '.id == 1479913560 and .full_name == "ivnad95/HK" and .permissions.admin and .visibility == "public" and .default_branch == "main"' <<<"$info" >/dev/null || {
+jq -e '.id == 1479913560 and .full_name == "ivnad95/HouseKeeper" and .permissions.admin and .visibility == "public" and .default_branch == "main"' <<<"$info" >/dev/null || {
   echo "Repository identity, visibility, branch or admin permission mismatch." >&2
   exit 1
 }

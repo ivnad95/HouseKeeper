@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ivnad95/HK/main/docs/screens/housekeeper-logo-transparent.png" width="86" alt="">
+  <img src="https://raw.githubusercontent.com/ivnad95/HouseKeeper/main/docs/screens/housekeeper-logo-transparent.png" width="86" alt="">
 </p>
 
 <h1 align="center">Housekeeper Free</h1>
@@ -9,10 +9,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ivnad95/HK/releases/latest"><strong>Download Free</strong></a> ·
-  <a href="https://github.com/ivnad95/HK/blob/main/ACCESSIBILITY.md">Accessibility</a> ·
-  <a href="https://github.com/ivnad95/HK/discussions">Ask a question</a> ·
-  <a href="https://github.com/ivnad95/HK/issues/new/choose">Report a problem</a>
+  <a href="https://github.com/ivnad95/HouseKeeper/releases/latest"><strong>Download Free</strong></a> ·
+  <a href="https://github.com/ivnad95/HouseKeeper/blob/main/ACCESSIBILITY.md">Accessibility</a> ·
+  <a href="https://github.com/ivnad95/HouseKeeper/discussions">Ask a question</a> ·
+  <a href="https://github.com/ivnad95/HouseKeeper/issues/new/choose">Report a problem</a>
 </p>
 
 **New here?** Start with [installation](#install-housekeeper-free) and [your first scan](#run-your-first-scan). If you moved something by mistake, **leave the Bin intact** and go straight to [recovery](#restore-a-file).
@@ -33,7 +33,7 @@
 ## Install Housekeeper Free
 
 1. Check **Apple menu → About This Mac**. Housekeeper Free requires macOS 14 or later. Check the release notes for support for your Mac’s processor.
-2. Open the [latest Free release](https://github.com/ivnad95/HK/releases/latest). Under **Assets**, download **Housekeeper.dmg**. The source archives are for developers.
+2. Open the [latest Free release](https://github.com/ivnad95/HouseKeeper/releases/latest). Under **Assets**, download **Housekeeper.dmg**. The source archives are for developers.
 3. Open the disk image, drag **Housekeeper** to **Applications** and eject the disk image.
 4. Open **Housekeeper** from **Applications**. You can use Free without an account, a subscription or Xcode.
 
@@ -60,9 +60,9 @@ Recovery depends on the item still being in the Bin, its history being available
 
 **Why did a scan skip some folders?** Full Disk Access is optional. Without it, some locations may be unreadable. If you choose to grant access, check **System Settings → Privacy & Security → Full Disk Access** for the copy in Applications. Quit and reopen Housekeeper, then use **Settings → General → Full Disk Access → Check Again**.
 
-**Why won’t the app open?** Check whether the warning appeared when you opened the disk image or launched the installed app. Compare the download with the checks listed in its [release notes](https://github.com/ivnad95/HK/releases). Keep macOS protections enabled. Full Disk Access does not resolve a launch warning. See the [installation troubleshooting guide](https://github.com/ivnad95/HK/blob/main/docs/Getting-Started.md).
+**Why won’t the app open?** Check whether the warning appeared when you opened the disk image or launched the installed app. Compare the download with the checks listed in its [release notes](https://github.com/ivnad95/HouseKeeper/releases). Keep macOS protections enabled. Full Disk Access does not resolve a launch warning. See the [installation troubleshooting guide](https://github.com/ivnad95/HouseKeeper/blob/main/docs/Getting-Started.md).
 
-**How can I navigate without a pointer?** Press **Command + K** to open the command palette. The **Go** menu lists shortcuts. **Settings → General → Reduce motion** reduces transitions. See [keyboard and accessibility guidance](https://github.com/ivnad95/HK/blob/main/ACCESSIBILITY.md).
+**How can I navigate without a pointer?** Press **Command + K** to open the command palette. The **Go** menu lists shortcuts. **Settings → General → Reduce motion** reduces transitions. See [keyboard and accessibility guidance](https://github.com/ivnad95/HouseKeeper/blob/main/ACCESSIBILITY.md).
 
 **Do my files leave my Mac?** Free scans run locally. The app may keep file hashes in its own data folder. Free does not upload scan results or send telemetry. Update checks use the network.
 
@@ -72,7 +72,7 @@ Free includes the tools listed above. [Housekeeper Pro](https://housekeeper-mac.
 
 ## Get help or contribute
 
-- **Questions** — [Ask the community](https://github.com/ivnad95/HK/discussions). For general help by email, contact [info@hubseo.dev](mailto:info@hubseo.dev).
-- **Public feedback** — [Report a bug](https://github.com/ivnad95/HK/issues/new?template=01-bug.yml), [suggest a feature](https://github.com/ivnad95/HK/issues/new?template=02-feature.yml), [flag an accessibility barrier](https://github.com/ivnad95/HK/issues/new?template=03-accessibility.yml) or [correct the documentation](https://github.com/ivnad95/HK/issues/new?template=04-docs.yml). Remove personal paths and account details from screenshots.
-- **Security or unexpected file access** — Stop the affected action and follow the [private reporting instructions](https://github.com/ivnad95/HK/blob/main/SECURITY.md). You do not need to repeat a potentially harmful operation.
-- **Contributions** — Read the [contribution guide](https://github.com/ivnad95/HK/blob/main/CONTRIBUTING.md), [code of conduct](https://github.com/ivnad95/HK/blob/main/CODE_OF_CONDUCT.md) and [non-commercial source licence](https://github.com/ivnad95/HK/blob/main/LICENSE). Developers can also [build Free from source](https://github.com/ivnad95/HK#build-from-source).
+- **Questions** — [Ask the community](https://github.com/ivnad95/HouseKeeper/discussions). For general help by email, contact [info@hubseo.dev](mailto:info@hubseo.dev).
+- **Public feedback** — [Report a bug](https://github.com/ivnad95/HouseKeeper/issues/new?template=01-bug.yml), [suggest a feature](https://github.com/ivnad95/HouseKeeper/issues/new?template=02-feature.yml), [flag an accessibility barrier](https://github.com/ivnad95/HouseKeeper/issues/new?template=03-accessibility.yml) or [correct the documentation](https://github.com/ivnad95/HouseKeeper/issues/new?template=04-docs.yml). Remove personal paths and account details from screenshots.
+- **Security or unexpected file access** — Stop the affected action and follow the [private reporting instructions](https://github.com/ivnad95/HouseKeeper/blob/main/SECURITY.md). You do not need to repeat a potentially harmful operation.
+- **Contributions** — Read the [contribution guide](https://github.com/ivnad95/HouseKeeper/blob/main/CONTRIBUTING.md), [code of conduct](https://github.com/ivnad95/HouseKeeper/blob/main/CODE_OF_CONDUCT.md) and [non-commercial source licence](https://github.com/ivnad95/HouseKeeper/blob/main/LICENSE). Developers can also [build Free from source](https://github.com/ivnad95/HouseKeeper#build-from-source).
