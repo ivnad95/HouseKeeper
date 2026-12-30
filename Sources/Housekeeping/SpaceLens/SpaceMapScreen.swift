@@ -268,7 +268,7 @@ private struct StorageAtlasLandscapeView: View {
         Palette.turquoise,
         Palette.amber,
         Palette.mint,
-        Color(hex: 0x569DAA),
+        LensColors.slate,
     ]
 
     /// A stable fallback tint per name, independent of ordering or launch, so tiles keep their
@@ -287,7 +287,7 @@ private struct StorageAtlasLandscapeView: View {
         case "photos & videos", "photos", "pictures", "movies", "documents": Palette.amber
         case "system", "downloads", "desktop": Palette.mint
         case "users": Palette.pool
-        case "other": Color(hex: 0x569DAA)
+        case "other": LensColors.slate
         default: tints[stableIndex(for: name)]
         }
     }
@@ -548,7 +548,7 @@ private struct StorageAtlasLandscapeView: View {
 
                 // Soft upper-left optical light catch
                 shape.fill(LinearGradient(
-                    colors: [.white.opacity(isHovered || isSelected ? 0.14 : 0.08), .clear],
+                    colors: [Palette.gloss.opacity(isHovered || isSelected ? 0.14 : 0.08), .clear],
                     startPoint: .topLeading,
                     endPoint: .center
                 ))
@@ -564,9 +564,9 @@ private struct StorageAtlasLandscapeView: View {
                     ? AnyShapeStyle(Palette.cream.opacity(isSelected ? 0.95 : 0.65))
                     : AnyShapeStyle(LinearGradient(
                         colors: [
-                            isSelected ? Palette.cream.opacity(0.92) : .white.opacity(isHovered ? 0.65 : 0.34),
+                            isSelected ? Palette.cream.opacity(0.92) : Palette.gloss.opacity(isHovered ? 0.65 : 0.34),
                             tile.tint.opacity(isSelected ? 0.72 : 0.36),
-                            .white.opacity(0.08)
+                            Palette.gloss.opacity(0.08)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -599,7 +599,7 @@ private struct StorageAtlasLandscapeView: View {
         .padding(.bottom, depth)
         .scaleEffect(reduceMotion ? 1 : (isHovered ? 1.018 : (isSelected ? 0.99 : 1)))
         .shadow(
-            color: (isSelected || isHovered) && !isOpaque ? tile.tint.opacity(0.32) : .black.opacity(0.24),
+            color: (isSelected || isHovered) && !isOpaque ? tile.tint.opacity(0.32) : Palette.shadow.opacity(0.24),
             radius: isHovered ? 14 : 8,
             y: isHovered ? 6 : 4
         )

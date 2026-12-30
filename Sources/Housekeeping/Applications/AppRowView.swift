@@ -27,7 +27,7 @@ struct AppRow: View, Equatable {
                     TriCheckbox(state: selected ? .all : .none, enabled: app.canUninstall,
                                 label: app.name) { model.toggle(app) }
                     AppBundleIcon(url: app.url, size: 32)
-                        .shadow(color: .black.opacity(0.28), radius: 3, y: 1.5)
+                        .shadow(color: Palette.shadow.opacity(0.28), radius: 3, y: 1.5)
                         .padding(.leading, Metrics.pair)
                 }
             } trailing: {

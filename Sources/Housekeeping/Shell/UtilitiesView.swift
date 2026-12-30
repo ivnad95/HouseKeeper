@@ -186,7 +186,7 @@ struct UtilitiesView: View {
                                     .frame(width: geometry.size.width * disk.usedFraction)
                             }
                             .clipShape(Capsule())
-                            .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.8))
+                            .overlay(Capsule().strokeBorder(Palette.gloss.opacity(0.32), lineWidth: 0.8))
                     }
                     .frame(height: 12)
                     .accessibilityHidden(true)

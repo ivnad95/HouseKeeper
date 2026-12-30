@@ -16,13 +16,11 @@ final class ApplicationsModel {
     let trash: TrashService
     let history: HistoryStore
     let commands: any CommandRunning
-    /// The app shell, for switching modules and collapsing the sidebar. Set at registration.
+    /// The app shell, for switching modules. Set at registration.
     @ObservationIgnored weak var host: AppModel?
 
     var phase: Phase = .landing
-    var tab: Tab = .uninstaller {
-        didSet { updateSidebar() }
-    }
+    var tab: Tab = .uninstaller
     /// The listing scan, read by the scanning screen at its own pace. New for every scan.
     private(set) var scanProgress = ScanProgress()
     private(set) var scanStarted = Date()
@@ -79,7 +77,6 @@ final class ApplicationsModel {
             let listing = await runBlocking { AppLister(roots: roots).list(progress: progress) }
             uninstaller.load(listing)
             phase = .ready
-            updateSidebar()
             if leftovers.phase == .landing { leftovers.startScan() }
         }
     }
@@ -116,16 +113,6 @@ final class ApplicationsModel {
         uninstaller.facet = .selected
         for app in apps where !uninstaller.expanded.contains(app.id) { uninstaller.toggleExpanded(app) }
         return apps
-    }
-
-    /// The tabs are review screens, so the sidebar collapses to icons on all of them (switching tabs doesn't jump).
-    func updateSidebar() {
-        guard let host else { return }
-        if phase == .ready {
-            host.collapsedSidebarModules.insert(.applications)
-        } else {
-            host.collapsedSidebarModules.remove(.applications)
-        }
     }
 }
 

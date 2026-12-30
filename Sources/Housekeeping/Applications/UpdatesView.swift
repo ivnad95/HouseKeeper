@@ -210,7 +210,7 @@ private struct UpdateRow: View {
     @ViewBuilder private var icon: some View {
         if let path = update.appPath {
             AppBundleIcon(url: URL(fileURLWithPath: path), size: 34)
-                .shadow(color: .black.opacity(0.28), radius: 3, y: 1.5)
+                .shadow(color: Palette.shadow.opacity(0.28), radius: 3, y: 1.5)
         } else {
             IconTile(symbol: "shippingbox", accent: IconTile.neutral, size: 34)
         }

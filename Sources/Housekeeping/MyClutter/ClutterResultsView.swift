@@ -253,7 +253,7 @@ private struct ThumbnailPeek: View {
                 ClutterThumbnail(path: path, size: 30)
                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Palette.cream.opacity(0.35), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .shadow(color: Palette.shadow.opacity(0.3), radius: 4, y: 2)
                     .rotationEffect(.degrees(Double(index - (paths.count - 1) / 2) * 6))
                     .zIndex(Double(paths.count - index))
             }

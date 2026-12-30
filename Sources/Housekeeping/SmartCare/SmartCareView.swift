@@ -232,20 +232,3 @@ struct SystemOverviewDashboard: View {
         return "Last run " + date.formatted(.relative(presentation: .named))
     }
 }
-
-/// One enabled part as a pill.
-struct PartChip: View {
-    let part: SmartCarePart
-
-    var body: some View {
-        HStack(spacing: Metrics.inset) {
-            Image(systemName: part.symbol).foregroundStyle(part.accent)
-            Text(part.title).foregroundStyle(Palette.cream.opacity(0.86))
-        }
-        .font(TypeScale.label)
-        .chipSurface(tint: Palette.cream)
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Checks \(part.title)")
-    }
-}

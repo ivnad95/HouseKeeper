@@ -42,7 +42,7 @@ struct BrandMark: View {
                     .scaledToFill()
                     .frame(width: disc, height: disc)
                     .clipShape(Circle())
-                    .overlay { IconTile.rim(Circle(), accent: .white, size: side) }
+                    .overlay { IconTile.rim(Circle(), accent: Palette.gloss, size: side) }
             } else {
                 IconTile(symbol: "house.and.flag", accent: Palette.freeAction, size: disc)
             }

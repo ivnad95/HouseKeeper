@@ -47,7 +47,6 @@ struct ApplicationsView: View {
                     .motionAnimation(Motion.screen, value: centre)
             }
         }
-        .onAppear { model.updateSidebar() }
     }
 }
 
