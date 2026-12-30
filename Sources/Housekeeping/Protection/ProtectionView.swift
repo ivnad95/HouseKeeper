@@ -11,10 +11,15 @@ struct ProtectionView: View {
         ZStack {
             switch model.phase {
             case .landing:
-                M5Landing(module: .protection) { model.scan() }
-                    .transition(.blurFade)
+                ModuleLanding(style: .of(.protection), pills: ModuleStyle.pills(of: .protection)) {
+                    LandingPromise(text: "Nothing changes until you confirm.")
+                    LandingScanButton { model.scan() }
+                }
+                .transition(.blurFade)
             case .scanning:
-                M5Scanning(module: .protection, path: model.currentPath).transition(.blurFade)
+                ProgressScanPage(style: .of(.protection), title: "Checking privacy traces and permissions", progress: model.scanProgress,
+                                 startedAt: model.scanStarted, roots: model.roots)
+                    .transition(.blurFade)
             case .results:
                 ProtectionResultsView(model: model).transition(.blurFade)
             }

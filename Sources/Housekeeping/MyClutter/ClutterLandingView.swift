@@ -8,11 +8,9 @@ struct ClutterLandingView: View {
 
     var body: some View {
         let style = ModuleStyle.of(.myClutter)
-        ScrollView {
-            ModuleLanding(style: style, pills: ModuleStyle.pills(of: .myClutter)) {
-                target(accent: style.accent)
-                LandingScanButton { flow.startScan() }
-            }
+        ModuleLanding(style: style, pills: ModuleStyle.pills(of: .myClutter)) {
+            target(accent: style.accent)
+            LandingScanButton { flow.startScan() }
         }
     }
 

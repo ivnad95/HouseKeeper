@@ -11,10 +11,15 @@ struct PerformanceView: View {
         ZStack {
             switch model.phase {
             case .landing:
-                M5Landing(module: .performance) { model.scan() }
-                    .transition(.blurFade)
+                ModuleLanding(style: .of(.performance), pills: ModuleStyle.pills(of: .performance)) {
+                    LandingPromise(text: "Nothing changes until you confirm.")
+                    LandingScanButton { model.scan() }
+                }
+                .transition(.blurFade)
             case .scanning:
-                M5Scanning(module: .performance, path: model.currentPath).transition(.blurFade)
+                ProgressScanPage(style: .of(.performance), title: "Checking what runs on your Mac", progress: model.scanProgress,
+                                 startedAt: model.scanStarted, roots: model.roots)
+                    .transition(.blurFade)
             case .results:
                 PerformanceResultsView(model: model).transition(.blurFade)
             }

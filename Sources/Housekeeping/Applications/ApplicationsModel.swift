@@ -23,7 +23,9 @@ final class ApplicationsModel {
     var tab: Tab = .uninstaller {
         didSet { updateSidebar() }
     }
-    var scanPath = ""
+    /// The listing scan, read by the scanning screen at its own pace. New for every scan.
+    private(set) var scanProgress = ScanProgress()
+    private(set) var scanStarted = Date()
     let uninstaller: UninstallerModel
     let updates: UpdatesModel
     /// Leftovers + unused installers use the standard scan → results → review → Trash flow.
@@ -41,9 +43,10 @@ final class ApplicationsModel {
         let overridden = roots.isOverridden
         leftovers = ModuleFlow(module: .applications, trash: trash, history: history) { progress in
             // Launch Services knows apps outside the standard folders; fixtures must not see the real Mac.
-            await LeftoversScanner(roots: roots, runner: commands, ignore: settings.settings.ignoreRules,
-                                   isInstalledElsewhere: { overridden ? false : LaunchServicesLookup.isInstalled(bundleID: $0) })
-                .scan(progress: progress)
+            var scanner = LeftoversScanner(roots: roots, runner: commands, ignore: settings.settings.ignoreRules,
+                                           isInstalledElsewhere: { overridden ? false : LaunchServicesLookup.isInstalled(bundleID: $0) })
+            scanner.reportsSteps = true
+            return await scanner.scan(progress: progress)
         }
         leftovers.style = Self.leftoversStyle
         trashOffer = TrashOfferController(model: self)
@@ -68,18 +71,12 @@ final class ApplicationsModel {
     /// One click lists the apps (≤ 3 s budget) and scans for leftovers alongside.
     func startScan() {
         phase = .scanning
-        scanPath = ""
         let roots = roots
         let progress = ScanProgress()
+        scanProgress = progress
+        scanStarted = Date()
         Task {
-            let poller = Task { @MainActor in
-                while !Task.isCancelled {
-                    scanPath = progress.currentPath
-                    try? await Task.sleep(for: .milliseconds(100))
-                }
-            }
             let listing = await runBlocking { AppLister(roots: roots).list(progress: progress) }
-            poller.cancel()
             uninstaller.load(listing)
             phase = .ready
             updateSidebar()

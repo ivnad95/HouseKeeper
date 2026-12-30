@@ -12,6 +12,8 @@ public struct LeftoversScanner: Sendable {
     public let pathGuard: PathGuard
     public var now = Date()
     public var ownBundleID = AppIdentity.bundleID
+    /// Reports each check to `progress` as it finishes. Off when the progress is shared (System Overview).
+    public var reportsSteps = false
 
     public init(roots: Roots, runner: (any CommandRunning)?, ignore: [IgnoreRule] = [],
                 pathGuard: PathGuard? = nil, isInstalledElsewhere: @escaping @Sendable (String) -> Bool = { _ in false }) {
@@ -22,14 +24,27 @@ public struct LeftoversScanner: Sendable {
         self.isInstalledElsewhere = isInstalledElsewhere
     }
 
+    static let steps = [
+        ScanCategoryStatus(step: "leftovers", title: "Files of removed apps", symbol: "puzzlepiece.extension", unit: ("item", "items")),
+        ScanCategoryStatus(step: "installers", title: "Old installers", symbol: "shippingbox", unit: ("installer", "installers")),
+    ]
+
     public func scan(progress: ScanProgress = ScanProgress()) async -> ModuleResult {
         let started = Date()
+        let steps = reportsSteps ? progress : nil
+        steps?.beginSteps(Self.steps)
+        steps?.startCategory("leftovers")
         var mounted: Set<String>?
         if let runner { mounted = await MountedImages.paths(runner: runner) }
         let categories = await runBlocking { [self, mounted] in
             let snapshot = LibrarySnapshot.read(roots)
             let index = AppIndex.scan(roots, deep: true)
-            return leftovers(snapshot, index: index, progress: progress) + installers(mounted: mounted, progress: progress)
+            let left = leftovers(snapshot, index: index, progress: progress)
+            steps?.finishStep("leftovers", items: left.reduce(0) { $0 + $1.items.count })
+            steps?.startCategory("installers")
+            let old = installers(mounted: mounted, progress: progress)
+            steps?.finishStep("installers", items: old.reduce(0) { $0 + $1.items.count })
+            return left + old
         }
         return ModuleResult(module: .applications, categories: categories, startedAt: started, finishedAt: Date(),
                             wasCancelled: progress.isCancelled)

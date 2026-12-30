@@ -9,16 +9,7 @@ struct ReclaimLandingView: View {
         let style = ModuleStyle.of(.cleanup)
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.section) {
-                VStack(alignment: .leading, spacing: Metrics.inset) {
-                    Text(style.title)
-                        .font(TypeScale.page)
-                        .tracking(-0.4)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Find caches, logs and build data, then choose what to remove.")
-                        .font(TypeScale.lead)
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                LandingHeading(title: style.title, claim: "Find caches, logs and build data, then choose what to remove.")
 
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: Metrics.block) {
@@ -99,14 +90,7 @@ struct ReclaimLandingView: View {
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if let flow {
-                Button {
-                    flow.startScan()
-                } label: {
-                    Label("Start Scan", systemImage: "scope")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .keyboardShortcut(.defaultAction)
-                .accessibilityHint("Scanning only reads. Nothing changes until you confirm.")
+                LandingScanButton { flow.startScan() }
             }
             Label("Scanning only reads your files.", systemImage: "eye")
                 .font(TypeScale.caption)
@@ -142,102 +126,19 @@ struct ReclaimScanningView: View {
     @State private var startedAt = Date()
 
     var body: some View {
-        let style = ModuleStyle.of(.cleanup)
         let statuses = flow.categoryStatuses
-        let done = statuses.finishedCategoryCount
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.section) {
-                VStack(alignment: .leading, spacing: Metrics.gap) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: Metrics.card) {
-                            scanSummary(done: done, total: statuses.count)
-                                .frame(minWidth: 280, maxWidth: .infinity, alignment: .leading)
-                            OpticalWaveScanner(symbol: style.symbol, tint: style.accent,
-                                               progress: statuses.isEmpty ? nil : Double(done) / Double(statuses.count),
-                                               side: 120)
-                                .frame(width: 282)
-                        }
-                        scanSummary(done: done, total: statuses.count)
-                    }
-                    if statuses.isEmpty {
-                        ProgressView()
-                            .progressViewStyle(.linear)
-                            .accessibilityLabel("Preparing the scan")
-                    } else {
-                        ProgressView(value: Double(done), total: Double(statuses.count))
-                            .tint(style.accent)
-                            .accessibilityLabel("Completed categories")
-                            .accessibilityValue("\(done) of \(statuses.count)")
-                    }
-                    ScanPathLabel(roots: model.roots) { flow.currentPath }
-                }
-                .padding(Metrics.card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassSurface(cornerRadius: Metrics.cardRadius, tint: style.accent.opacity(0.10))
-
-                VStack(alignment: .leading, spacing: Metrics.control) {
-                    Text("Categories")
-                        .font(TypeScale.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    if statuses.isEmpty {
-                        LoadingStateView(title: "Preparing categories…",
-                                         message: "Reading installed apps and checking for active projects.", rows: 3)
-                    } else {
-                        LiveScanCategories(statuses: statuses)
-                    }
-                }
-                .padding(Metrics.section)
-                .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .rest)
-            }
-            .padding(.horizontal, Metrics.page)
-            .padding(.vertical, Metrics.section)
-            .frame(maxWidth: 1040)
-            .frame(maxWidth: .infinity)
-        }
-        .pageFooter {
-            HStack {
-                Label("Nothing changes until you confirm.", systemImage: "checkmark.shield")
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-                Spacer()
-                ScanStopButton(flow: flow) { confirmStop = true }
-            }
-            .padding(.horizontal, Metrics.page)
-            .padding(.vertical, Metrics.inner)
+        ScanPage(stage: ScanStage(style: .of(.cleanup), title: "Scanning for files to review", roots: model.roots,
+                                  startedAt: startedAt, stopping: flow.stoppingScan,
+                                  headline: .bytes("found so far") { flow.categoryStatuses.foundBytes },
+                                  completed: statuses.completed, unit: "categories", step: statuses.currentStep,
+                                  discoveries: statuses.discoveryCount, items: { flow.itemsVisited },
+                                  path: { flow.currentPath }),
+                 stop: { confirmStop = true }) {
+            ScanChecks(title: "Categories", statuses: statuses, preparing: "Preparing categories…",
+                       message: "Reading installed apps and checking for active projects.")
         }
         .onAppear { startedAt = Date() }
         .scanStopDialog(flow: flow, isPresented: $confirmStop)
-    }
-
-    private func scanSummary(done: Int, total: Int) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.compact) {
-            Text("Reclaim")
-                .font(TypeScale.captionStrong)
-                .foregroundStyle(Palette.secondary)
-            Text(flow.stoppingScan ? "Stopping the scan…" : "Scanning for files to review")
-                .font(TypeScale.title)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            if total > 0 {
-                Text("\(done) of \(total) categories finished")
-                    .font(TypeScale.body)
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.secondary)
-            }
-            HStack(spacing: Metrics.control) {
-                Sampled({ flow.itemsVisited }) { found in
-                    Text("\(found.formatted()) items checked")
-                }
-                TimelineView(.periodic(from: startedAt, by: 1)) { context in
-                    let elapsed = max(0, Int(context.date.timeIntervalSince(startedAt)))
-                    Text("\(elapsed) s elapsed")
-                        .accessibilityLabel("Elapsed \(elapsed) seconds")
-                }
-            }
-            .font(TypeScale.caption)
-            .monospacedDigit()
-            .foregroundStyle(Palette.secondary)
-        }
     }
 }
 
@@ -245,6 +146,7 @@ struct ReclaimScanningView: View {
 struct LiveScanCategories: View {
     let statuses: [ScanCategoryStatus]
     var compact = false
+    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         if compact {
@@ -274,6 +176,7 @@ struct LiveScanCategories: View {
             Image(systemName: symbol(status))
                 .font(TypeScale.captionStrong)
                 .foregroundStyle(tint(status))
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .frame(width: 16)
                 .accessibilityHidden(true)
             Text(status.title)
@@ -285,10 +188,11 @@ struct LiveScanCategories: View {
                 Text(status.label)
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.secondary)
-                if status.state == .finished && status.itemCount > 0 {
+                if status.state == .finished && status.bytes > 0 {
                     Text(Format.bytes(status.bytes))
                         .font(TypeScale.captionStrong)
                         .foregroundStyle(Palette.textPrimary)
+                        .transition(.blurFade)
                 }
             }
             .monospacedDigit()
@@ -299,9 +203,10 @@ struct LiveScanCategories: View {
         .frame(maxWidth: .infinity, minHeight: compact ? 28 : 44, alignment: .leading)
         .insetSurface(cornerRadius: Metrics.panelRowRadius,
                       tint: status.state == .scanning ? Palette.freeAction.opacity(0.08) : nil)
+        .motionAnimation(Motion.screen, value: status.state)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(status.title)
-        .accessibilityValue(status.state == .finished && status.itemCount > 0
+        .accessibilityValue(status.state == .finished && status.bytes > 0
                             ? "Finished, \(status.label), \(Format.bytes(status.bytes))" : status.label)
     }
 
@@ -320,20 +225,6 @@ struct LiveScanCategories: View {
         case .scanning: Palette.freeAction
         case .finished: status.needsPermission ? Palette.warning : Palette.mint
         }
-    }
-}
-
-struct ScanStopButton: View {
-    let flow: ModuleFlow
-    let action: () -> Void
-
-    var body: some View {
-        Button(flow.stoppingScan ? "Stopping…" : "Stop Scan", action: action)
-            .buttonStyle(SecondaryButtonStyle())
-            .keyboardShortcut(.cancelAction)
-            .disabled(flow.stoppingScan)
-            .accessibilityLabel(flow.stoppingScan ? "Stopping scan" : "Stop scan")
-            .accessibilityHint("Lets you keep completed categories or discard this scan.")
     }
 }
 

@@ -35,6 +35,8 @@ final class SpaceLensModel {
 
     var currentPath = ""
     var itemsVisited = 0
+    /// Space taken by the files read so far.
+    var bytesMeasured: Int64 = 0
     var scanStarted = Date()
     private var progress: ScanProgress?
 
@@ -133,7 +135,7 @@ final class SpaceLensModel {
         panel.allowsMultipleSelection = false
         panel.directoryURL = roots.home
         panel.prompt = "Choose"
-        panel.message = "Choose a folder for Space Lens to map. Nothing is changed by scanning."
+        panel.message = "Choose a folder for Storage Atlas to map. Nothing is changed by scanning."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         useFolder(url)
     }
@@ -160,6 +162,7 @@ final class SpaceLensModel {
         self.target = target
         currentPath = target.url.path
         itemsVisited = 0
+        bytesMeasured = 0
         scanStarted = Date()
         discardResults()
         phase = .scanning
@@ -182,6 +185,7 @@ final class SpaceLensModel {
                 while !Task.isCancelled {
                     self.currentPath = progress.currentPath
                     self.itemsVisited = progress.itemsVisited
+                    self.bytesMeasured = progress.bytesMeasured
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }

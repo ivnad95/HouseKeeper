@@ -1,57 +1,22 @@
-import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// Read-only mapping workspace. All counters come from the live scanner; no invented percentage.
+/// Mapping a folder: the shared scanning page. How much is left can't be known before the walk ends, so it shows
+/// what has been measured and never a fraction.
 struct SpaceScanningView: View {
     let model: SpaceLensModel
     @State private var confirmStop = false
     @State private var stopping = false
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @State private var appActive = NSApp.isActive
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.block) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Storage Atlas").font(TypeScale.page).accessibilityAddTraits(.isHeader)
-                    Text("Explore what is using your storage.")
-                        .font(TypeScale.lead).foregroundStyle(Palette.secondary)
-                }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Metrics.page) {
-                        sculpture.frame(width: 280, height: 300)
-                        scanDetails.frame(minWidth: 260, maxWidth: .infinity, alignment: .leading)
-                    }
-                    VStack(spacing: Metrics.card) {
-                        sculpture.frame(width: 240, height: 240)
-                        scanDetails
-                    }
-                }
-                .padding(Metrics.block)
-                .background {
-                    let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    shape.fill(Palette.backgroundInk)
-                    if !opaque {
-                        shape.fill(LinearGradient(colors: [Palette.pool.opacity(0.32), .clear, Palette.amber.opacity(0.16)],
-                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-                    }
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .strokeBorder(Palette.cream.opacity(0.23), lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
-                Label("Read-only scan. Nothing will be moved or deleted.", systemImage: "lock.shield")
-                    .font(TypeScale.body).foregroundStyle(Palette.secondary)
-            }
-            .padding(Metrics.block)
-            .frame(maxWidth: 1040, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .center)
+        ScanPage(stage: ScanStage(style: .of(.spaceLens), title: "Mapping \(model.target.name)", roots: model.roots,
+                                  startedAt: model.scanStarted, stopping: stopping,
+                                  headline: .bytes("measured so far") { model.bytesMeasured },
+                                  items: { model.itemsVisited }, path: { model.currentPath }),
+                 promise: "Read-only scan. Nothing is moved or deleted.",
+                 stop: { confirmStop = true }) {
+            EmptyView()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in appActive = true }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in appActive = false }
         .confirmationDialog("Stop mapping?", isPresented: $confirmStop) {
             Button("Stop and Show Results") {
                 stopping = true
@@ -61,60 +26,5 @@ struct SpaceScanningView: View {
         } message: {
             Text("You'll see everything found so far. Folders that weren't reached are marked, and can't be selected.")
         }
-    }
-
-    private var sculpture: some View {
-        OpticalWaveScanner(
-            symbol: "square.stack.3d.up.fill",
-            tint: Palette.turquoise,
-            side: 176
-        )
-    }
-
-    private var scanDetails: some View {
-        VStack(alignment: .leading, spacing: Metrics.section) {
-            HStack(spacing: Metrics.compact) {
-                WorkingSpinner(size: 16, tint: Palette.amber)
-                Text(stopping ? "Stopping…" : "Mapping \(model.target.name)…")
-                    .font(TypeScale.title).accessibilityAddTraits(.isHeader)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text("Reading folder sizes and building your storage landscape.")
-                .font(TypeScale.body).foregroundStyle(Palette.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Sampled({ model.itemsVisited }) { found in
-                TimelineView(.animation(minimumInterval: 0.5, paused: !appActive)) { context in
-                    let seconds = max(0.1, context.date.timeIntervalSince(model.scanStarted))
-                    VStack(alignment: .leading, spacing: 13) {
-                        metric("Items inspected", value: found.formatted(), icon: "folder")
-                        metric("Items per second", value: Int(Double(found) / seconds).formatted(), icon: "speedometer")
-                        metric("Elapsed", value: "\(Int(seconds)) s", icon: "clock")
-                    }
-                    .transaction { $0.animation = nil }
-                }
-            }
-            VStack(alignment: .leading, spacing: Metrics.inset) {
-                Text("Current folder").font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                ScanPathLabel(roots: model.roots, read: { model.currentPath }, maxWidth: 420)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .clipped()
-            }
-            ProgressView().progressViewStyle(.linear).tint(Palette.amber)
-                .accessibilityLabel("Scan in progress")
-            Button("Stop scan") { confirmStop = true }
-                .buttonStyle(SecondaryButtonStyle())
-                .keyboardShortcut(.cancelAction)
-                .disabled(stopping)
-        }
-    }
-
-    private func metric(_ label: String, value: String, icon: String) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: icon).foregroundStyle(Palette.amber).frame(width: 20)
-            Text(label).font(TypeScale.body).foregroundStyle(Palette.secondary)
-            Spacer(minLength: Metrics.compact)
-            Text(value).font(TypeScale.title).monospacedDigit().foregroundStyle(Palette.cream)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

@@ -25,7 +25,9 @@ final class ProtectionModel {
 
     var phase: Phase = .landing
     var section: Section = .privacy
-    var currentPath = ""
+    /// The running scan, read by the scanning screen at its own pace. New for every scan.
+    private(set) var scanProgress = ScanProgress()
+    private(set) var scanStarted = Date()
     var report: ProtectionReport? {
         didSet { onBadgeChange?(badge); if let report { onReport?(report) } }
     }
@@ -84,11 +86,14 @@ final class ProtectionModel {
 
     func scan() {
         phase = .scanning
-        currentPath = roots.home("Library/Safari").path
         refreshRunning()
-        let scanner = ProtectionScanner(roots: roots, runner: reader, ignore: ignoreRules())
-        Task {
-            report = await scanner.scan()
+        var scanner = ProtectionScanner(roots: roots, runner: reader, ignore: ignoreRules())
+        scanner.reportsSteps = true
+        let progress = ScanProgress()
+        scanProgress = progress
+        scanStarted = Date()
+        Task { [scanner] in
+            report = await scanner.scan(progress: progress)
             let validTraces = Set(report?.traces.filter(\.canSelect).map(\.id) ?? [])
             selectedTraces.formIntersection(validTraces)
             selectedRecent = selectedRecent.filter { kind in report?.recentItems.lists.first { $0.kind == kind }?.canSelect ?? false }

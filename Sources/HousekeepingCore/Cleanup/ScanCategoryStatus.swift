@@ -1,6 +1,6 @@
 import Foundation
 
-/// Live state of one category in a parallel Cleanup scan. Display only: it never authorises a removal.
+/// Live state of one category in a parallel Reclaim scan, or of one check in another module's scan. Display only: it never authorises a removal.
 public struct ScanCategoryStatus: Sendable, Identifiable, Equatable {
     public enum State: Sendable, Equatable {
         case waiting, scanning, finished, cancelled
@@ -13,12 +13,24 @@ public struct ScanCategoryStatus: Sendable, Identifiable, Equatable {
     public var itemCount = 0
     public var bytes: Int64 = 0
     public var needsPermission = false
+    private var unitOne = "item"
+    private var unitMany = "items"
 
     public init(info: CategoryInfo, state: State = .waiting) {
         id = info.id
         title = info.title
         symbol = info.symbol
         self.state = state
+    }
+
+    /// One check of a module that isn't split into cleaning categories. `unit` names what it counts.
+    init(step id: String, title: String, symbol: String, unit: (one: String, many: String)) {
+        self.id = id
+        self.title = title
+        self.symbol = symbol
+        state = .waiting
+        unitOne = unit.one
+        unitMany = unit.many
     }
 
     public var label: String {
@@ -29,13 +41,18 @@ public struct ScanCategoryStatus: Sendable, Identifiable, Equatable {
         case .finished:
             if needsPermission { "Needs access" }
             else if itemCount == 0 { "Nothing found" }
-            else { itemCount == 1 ? "1 item" : "\(itemCount) items" }
+            else { itemCount == 1 ? "1 \(unitOne)" : "\(itemCount.formatted()) \(unitMany)" }
         }
     }
 }
 
 extension Array where Element == ScanCategoryStatus {
     public var finishedCategoryCount: Int { filter { $0.state == .finished }.count }
+    /// What the finished categories found. Categories still running add nothing until they report.
+    public var foundBytes: Int64 { reduce(0) { $0 + ($1.state == .finished ? $1.bytes : 0) } }
+    public var foundItems: Int { reduce(0) { $0 + ($1.state == .finished ? $1.itemCount : 0) } }
+    /// Finished categories that found something; it grows by one per real discovery.
+    public var discoveryCount: Int { filter { $0.state == .finished && $0.itemCount > 0 }.count }
 }
 
 extension ModuleResult {

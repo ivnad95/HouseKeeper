@@ -78,7 +78,7 @@ enum M5Autopilot {
     static func run(_ model: PerformanceModel, step: String) async {
         if step == "landing" { return }
         if step == "scanning" {
-            model.currentPath = model.roots.home("Library/LaunchAgents").path
+            model.scanProgress.record(path: model.roots.home("Library/LaunchAgents").path, items: 0)
             model.phase = .scanning
             return
         }
@@ -122,7 +122,7 @@ enum M5Autopilot {
     static func run(_ model: ProtectionModel, step: String) async {
         if step == "landing" { return }
         if step == "scanning" {
-            model.currentPath = model.roots.home("Library/Safari").path
+            model.scanProgress.record(path: model.roots.home("Library/Safari").path, items: 0)
             model.phase = .scanning
             return
         }

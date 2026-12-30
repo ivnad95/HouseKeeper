@@ -30,20 +30,19 @@ struct UpdatesView: View {
     private var intro: some View {
         let feeds = apps.filter { !$0.isAppStore && $0.sparkleFeed != nil }.count
         let store = apps.filter(\.isAppStore).count
-        return ScrollView {
-            ModuleLanding(style: .of(.applications), title: "Check for updates",
-                          claim: "Asks each developer's update feed and Homebrew, then links you to the update.",
-                          symbol: "arrow.down.app",
-                          pills: [("dot.radiowaves.up.forward", "\(feeds) with an update feed"),
-                                  ("bag", "\(store) from the App Store"),
-                                  ("mug", model.homebrewInstalled ? "Homebrew found" : "No Homebrew")]) {
-                LandingPromise(text: "Nothing is downloaded or installed.")
-                LandingScanButton(title: "Check for Updates", symbol: "arrow.clockwise",
-                                  hint: "Contacts the update feeds and Homebrew. Nothing is downloaded or installed.") {
-                    model.check(apps)
-                }
+        // The top inset keeps the page below the section tabs: it has no header.
+        return ModuleLanding(style: .of(.applications), title: "Check for updates",
+                             claim: "Asks each developer's update feed and Homebrew, then links you to the update.",
+                             symbol: "arrow.down.app",
+                             pills: [("dot.radiowaves.up.forward", "\(feeds) with an update feed"),
+                                     ("bag", "\(store) from the App Store"),
+                                     ("mug", model.homebrewInstalled ? "Homebrew found" : "No Homebrew")],
+                             topInset: Metrics.stateInset) {
+            LandingPromise(text: "Nothing is downloaded or installed.")
+            LandingScanButton(title: "Check for Updates", symbol: "arrow.clockwise",
+                              hint: "Contacts the update feeds and Homebrew. Nothing is downloaded or installed.") {
+                model.check(apps)
             }
-            .padding(.top, Metrics.stateInset) // below the section tabs: this page has no header
         }
     }
 

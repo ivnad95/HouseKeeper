@@ -155,7 +155,7 @@ public struct SpaceScanner: Sendable {
             }
         }
         output.folders.append(record)
-        progress.record(path: job.path, items: seen)
+        progress.record(path: job.path, items: seen, bytes: record.ownSize)
     }
 }
 

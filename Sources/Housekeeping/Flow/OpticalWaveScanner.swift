@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Horizontal optical wave field driven strictly by real measured progress and active state.
-/// Suspends animation automatically under Reduce Motion or when the application is inactive.
+/// Holds still where decorative motion is off (`ambientMotionAllowed`).
 struct OpticalWaveScanner: View {
     let symbol: String
     let tint: Color
@@ -22,19 +22,17 @@ struct OpticalWaveScanner: View {
     }
 }
 
-/// Wide sculpted glass optical viewport containing translucent harmonic waves and signal bars.
+/// Wide sculpted glass optical viewport containing translucent harmonic waves.
 struct HorizontalOpticalWaveField: View {
     let tint: Color
     var progress: Double? = nil
     var height: CGFloat = 92
     var maxWidth: CGFloat = 280
 
-    @Environment(\.reduceMotionEffective) private var reduceMotion
+    @Environment(\.ambientMotionAllowed) private var moves
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    @State private var appActive = NSApp.isActive
 
     var body: some View {
-        let active = !reduceMotion && appActive
         let clampedProgress = progress.map { min(1, max(0, $0)) }
         let cornerRadius = height * 0.28
         let viewport = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -62,9 +60,9 @@ struct HorizontalOpticalWaveField: View {
                     ))
             }
 
-            // Multi-layered harmonic waves + diagnostic signal bars (zero frames when paused)
-            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !active)) { context in
-                let phase = active ? context.date.timeIntervalSinceReferenceDate : 0
+            // Multi-layered harmonic waves (zero frames when paused)
+            TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !moves)) { context in
+                let phase = moves ? context.date.timeIntervalSinceReferenceDate : 0
                 Canvas { graphics, size in
                     drawHarmonicWaves(in: &graphics, size: size, phase: phase, progress: clampedProgress)
                     if let clampedProgress {
@@ -95,47 +93,7 @@ struct HorizontalOpticalWaveField: View {
         .frame(maxWidth: maxWidth)
         .frame(height: height)
         .motionAnimation(Motion.snappy, value: clampedProgress ?? -1)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            appActive = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            appActive = false
-        }
         .accessibilityHidden(true)
-    }
-
-    private func drawSignalBars(in context: inout GraphicsContext, size: CGSize, phase: Double, progress: Double?) {
-        let count = 28
-        let padX: CGFloat = 16
-        let usableW = max(1, size.width - padX * 2)
-        let step = usableW / CGFloat(count - 1)
-        let barW: CGFloat = max(2, min(3.2, step * 0.42))
-        let midY = size.height * 0.50
-
-        for idx in 0..<count {
-            let norm = Double(idx) / Double(count - 1)
-            let x = padX + CGFloat(idx) * step
-            // Taper gently at the viewport edges.
-            let edgeFade = sin(norm * .pi)
-            let carrier = 0.5 + 0.5 * sin(norm * .pi * 4.0 - phase * 1.65)
-            let amp = (0.14 + 0.28 * carrier) * (0.45 + 0.55 * edgeFade)
-            let barH = max(5, size.height * amp)
-            let rect = CGRect(x: x - barW * 0.5, y: midY - barH * 0.5, width: barW, height: barH)
-            let barPath = Path(roundedRect: rect, cornerRadius: barW * 0.5)
-
-            let color: Color
-            if let progress {
-                if norm <= progress {
-                    color = (idx.isMultiple(of: 2) ? Palette.pool : tint).opacity(0.55)
-                } else {
-                    color = Palette.cream.opacity(0.11)
-                }
-            } else {
-                let sweep = 0.5 + 0.5 * sin(norm * .pi * 2.0 - phase * 1.3)
-                color = (idx.isMultiple(of: 3) ? Palette.mint : Palette.pool).opacity(0.16 + 0.30 * sweep)
-            }
-            context.fill(barPath, with: .color(color))
-        }
     }
 
     private func drawHarmonicWaves(in context: inout GraphicsContext, size: CGSize, phase: Double, progress: Double?) {
@@ -288,7 +246,7 @@ struct SegmentedResultBar: View {
         let share = CGFloat(max(0.035, Double(segment.bytes) / Double(totalBytes)))
         let isHot = hoveredID == segment.id || selectedID == segment.id
         let isFocused = selectedID == segment.id
-        let strokeColor: Color = isFocused ? Palette.cream.opacity(0.90) : Color.white.opacity(isHot ? 0.78 : 0.22)
+        let strokeColor: Color = isFocused ? Palette.cream.opacity(0.90) : Palette.cream.opacity(isHot ? 0.78 : 0.22)
         let strokeWidth: CGFloat = isFocused ? 1.5 : (isHot ? 1.2 : 0.6)
         let width = max(8, availableWidth * share)
         let scale: CGFloat = isHot && !reduceMotion ? 1.18 : 1.0

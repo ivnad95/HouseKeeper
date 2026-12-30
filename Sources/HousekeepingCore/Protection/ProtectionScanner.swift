@@ -21,6 +21,8 @@ public struct ProtectionScanner: Sendable {
     public let runner: any CommandRunning
     public let ignore: [IgnoreRule]
     public let wifiSecurities: @Sendable (String) -> [Int]?
+    /// Reports each check to `progress` as it finishes. Off when the progress is shared (System Overview).
+    public var reportsSteps = false
 
     public init(roots: Roots, runner: any CommandRunning, ignore: [IgnoreRule] = [],
                 wifiSecurities: @escaping @Sendable (String) -> [Int]? = WiFiScanner.coreWLANSecurities) {
@@ -35,10 +37,26 @@ public struct ProtectionScanner: Sendable {
         let roots = roots
         let ignore = ignore
         progress.record(path: roots.home("Library/Safari").path, items: 0)
-        async let browsers = runBlocking { BrowserTraceBuilder(roots: roots).reports() }
-        async let recent = runBlocking { RecentItemsScanner.scan(roots: roots) }
-        async let wifi = WiFiScanner(roots: roots, runner: runner, securities: wifiSecurities).scan()
-        async let permissions = runBlocking { TCCReader.report(roots: roots, apps: AppIndex.scan(roots)) }
+        let steps = reportsSteps ? progress : nil
+        steps?.beginSteps(Self.steps)
+        for step in Self.steps { steps?.startCategory(step.id) } // all four run at once
+        async let browsers = runBlocking {
+            let found = BrowserTraceBuilder(roots: roots).reports()
+            steps?.finishStep("browsers", items: found.reduce(0) { $0 + $1.traces.count },
+                              needsPermission: found.contains(where: \.needsFullDiskAccess))
+            return found
+        }
+        async let recent = runBlocking {
+            let found = RecentItemsScanner.scan(roots: roots)
+            steps?.finishStep("recent", items: found.lists.count, needsPermission: found.needsFullDiskAccess)
+            return found
+        }
+        async let wifi = scanWiFi(steps)
+        async let permissions = runBlocking {
+            let found = TCCReader.report(roots: roots, apps: AppIndex.scan(roots))
+            steps?.finishStep("permissions", items: found.apps.count, needsPermission: found.needsFullDiskAccess)
+            return found
+        }
         var reports = await browsers
         progress.record(path: roots.home("Library/Application Support/com.apple.sharedfilelist").path, items: reports.count)
         for index in reports.indices {
@@ -50,6 +68,19 @@ public struct ProtectionScanner: Sendable {
         progress.record(path: roots.path("/Library/Application Support/com.apple.TCC").path, items: recentReport.lists.count)
         return ProtectionReport(browsers: reports, recentItems: recentReport, wifi: await wifi,
                                 permissions: await permissions, startedAt: started, finishedAt: Date())
+    }
+
+    static let steps = [
+        ScanCategoryStatus(step: "browsers", title: "Browser traces", symbol: "globe", unit: ("trace", "traces")),
+        ScanCategoryStatus(step: "recent", title: "Recent items", symbol: "clock.arrow.circlepath", unit: ("list", "lists")),
+        ScanCategoryStatus(step: "wifi", title: "Wi-Fi networks", symbol: "wifi", unit: ("network", "networks")),
+        ScanCategoryStatus(step: "permissions", title: "App permissions", symbol: "hand.raised", unit: ("app", "apps")),
+    ]
+
+    private func scanWiFi(_ steps: ScanProgress?) async -> WiFiReport {
+        let found = await WiFiScanner(roots: roots, runner: runner, securities: wifiSecurities).scan()
+        steps?.finishStep("wifi", items: found.networks.count)
+        return found
     }
 }
 
