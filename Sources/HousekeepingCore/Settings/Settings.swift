@@ -63,6 +63,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
     /// M11: the sidebar's chevron button. On, the sidebar keeps its labels everywhere; off, it collapses to icons
     /// while reviewing.
     public var keepSidebarExpanded = false
+    /// How the navigation sidebar behaves. Files written before this setting take it from `keepSidebarExpanded`.
+    public var navigationMode = NavigationMode.automatic
+    public var appearance = AppearancePreference.system
     /// M22: Cleanup's ages and project folders (Settings › Scanning).
     public var cleanup = CleanupSettings()
 
@@ -85,6 +88,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         autoCheckUpdates = try container.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates) ?? false
         lastUpdateCheck = try container.decodeIfPresent(Date.self, forKey: .lastUpdateCheck)
         keepSidebarExpanded = try container.decodeIfPresent(Bool.self, forKey: .keepSidebarExpanded) ?? false
+        navigationMode = try container.decodePreference(NavigationMode.self, forKey: .navigationMode)
+            ?? (keepSidebarExpanded ? .expanded : .automatic)
+        appearance = try container.decodePreference(AppearancePreference.self, forKey: .appearance) ?? .system
         cleanup = try container.decodeIfPresent(CleanupSettings.self, forKey: .cleanup) ?? CleanupSettings()
     }
 }
