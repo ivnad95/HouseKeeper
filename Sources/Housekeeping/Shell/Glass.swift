@@ -181,6 +181,13 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     let elevation: Elevation?
 
     @Environment(\.onGlass) private var onGlass
+    @Environment(\.colorScheme) private var scheme
+
+    /// A wash that glows on a dark card greys a white one, so the light appearance takes half of it.
+    private var wash: Color? { scheme == .light ? tint?.opacity(0.5) : tint }
+
+    /// Shapes without depth are clear glass, except a tinted one in the light, which needs the body under its half wash.
+    private var hasBody: Bool { elevation != nil || (scheme == .light && tint != nil) }
 
     func body(content: Content) -> some View {
         if rendering.isSolid {
@@ -197,7 +204,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
             content
                 .background {
                     shape.fill(Palette.panel)
-                    if let tint { shape.fill(tint) }
+                    if let wash { shape.fill(wash) }
                 }
                 .overlay(shape.strokeBorder(Palette.hairline, lineWidth: 0.75).allowsHitTesting(false))
         } else if GlassSupport.isLiquid, #available(macOS 26.0, *) {
@@ -205,7 +212,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
             // adds the thickness the material can't show on an even backdrop, plus the grain that dithers gradients.
             content
                 .environment(\.onGlass, true)
-                .background(shape.fill(Palette.surface).opacity(elevation == nil ? 0 : 1))
+                .background(shape.fill(Palette.surface).opacity(hasBody ? 1 : 0))
                 .glassEffect(glass, in: shape)
                 .glassGloss(shape, tint: tint, intensity: 0.55)
                 .elevated(elevation ?? .rest, visible: elevation != nil)
@@ -217,7 +224,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
                     ZStack {
                         shape.fill(.ultraThinMaterial)
                         shape.fill(Palette.surface)
-                        if let tint { shape.fill(tint.opacity(0.85)) }
+                        if let wash { shape.fill(wash.opacity(0.85)) }
                     }
                 }
                 .glassGloss(shape, tint: tint, intensity: 0.55)
@@ -228,7 +235,7 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
     @available(macOS 26.0, *)
     private var glass: Glass {
         var glass = Glass.regular
-        if let tint { glass = glass.tint(tint) }
+        if let wash { glass = glass.tint(wash) }
         if interactive && !reduceMotion { glass = glass.interactive() }
         return glass
     }
