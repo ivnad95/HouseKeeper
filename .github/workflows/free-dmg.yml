@@ -1,7 +1,7 @@
 name: Build and release HouseKeeper Free
 # Every Free DMG this workflow can publish is signed with Developer ID, notarised by Apple, stapled and checked by
-# Gatekeeper. An ad-hoc or unnotarised build is never uploaded as a release and never reaches the in-app Updates
-# notice, which only reads published "· Universal Preview" releases of this repository.
+# Gatekeeper. An ad-hoc or unnotarised build is never uploaded as a release. The previews it publishes are prereleases,
+# which the in-app update check ignores: it reads only full releases tagged `free-X.Y.Z-build-N`.
 #
 # Signing secrets live in the `free-release` environment (restrict it to the main branch in Settings → Environments):
 #   HK_SIGN_P12_BASE64    Developer ID Application certificate and private key (.p12), base64-encoded
