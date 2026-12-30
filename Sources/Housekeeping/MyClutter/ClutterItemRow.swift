@@ -101,7 +101,7 @@ struct ClutterItemRow: View {
     private var isKeeper: Bool { if case .keeper = role { true } else { false } }
 
     private func clutterTier(_ facet: ClutterFacet?) -> CleaningTier {
-        let tier = flow.cleaningTier(of: item)
+        let tier = flow.classification(for: item)
         if tier == .recommended, facet?.neverPreselected != nil || facet?.isPlaceholder == true {
             return .reviewRequired
         }

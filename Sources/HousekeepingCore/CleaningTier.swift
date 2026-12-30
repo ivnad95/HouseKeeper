@@ -239,3 +239,52 @@ extension ModuleResult {
         return Double(finished) / Double(categories.count)
     }
 }
+
+/// Path refusals recorded outside view rendering. Each path and allowed root is checked separately.
+public struct CleaningPathValidation: Sendable, Equatable {
+    private struct Key: Hashable, Sendable {
+        let url: URL
+        let allowedRoot: URL
+
+        init(_ item: ScanItem) {
+            url = item.url
+            allowedRoot = item.allowedRoot
+        }
+    }
+
+    private var refusals: [Key: PathGuardError] = [:]
+
+    public init() {}
+
+    /// Checks the items themselves without walking their descendants. Removal validates them again.
+    public init(items: [ScanItem], pathGuard: PathGuard) {
+        var resolvedRoots: [URL: String?] = [:]
+        var checked: Set<Key> = []
+        for item in items where item.canTrash {
+            let key = Key(item)
+            guard checked.insert(key).inserted else { continue }
+            let root: String?
+            if let cached = resolvedRoots[item.allowedRoot] {
+                root = cached
+            } else {
+                root = PathUtils.realPath(item.allowedRoot.path)
+                resolvedRoots.updateValue(root, forKey: item.allowedRoot)
+            }
+            guard let root else {
+                refusals[key] = .allowedRootUnavailable(item.allowedRoot.path)
+                continue
+            }
+            do {
+                _ = try pathGuard.validate(item.url, withinReal: root, checkDescendants: false)
+            } catch {
+                refusals[key] = error
+            }
+        }
+    }
+
+    public func tier(for item: ScanItem, category: CategoryResult?, work: WorkSignals,
+                     openApps: Set<String>? = nil, block: TrashBlock? = nil) -> CleaningTier {
+        if refusals[Key(item)] != nil { return .protected }
+        return CleaningTierClassifier.tier(for: item, category: category, work: work, openApps: openApps, block: block)
+    }
+}

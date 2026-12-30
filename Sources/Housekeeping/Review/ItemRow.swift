@@ -13,7 +13,7 @@ struct ItemRow: View {
     @State private var expanded = false
 #endif
 
-    private var tier: CleaningTier { flow.cleaningTier(of: item) }
+    private var tier: CleaningTier { flow.classification(for: item) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

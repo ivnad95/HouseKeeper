@@ -11,11 +11,6 @@ extension ModuleFlow {
 
     func isSelected(_ item: ScanItem) -> Bool { selection.contains(item.id) }
 
-    func cleaningTier(of item: ScanItem) -> CleaningTier {
-        let category = result?.categories.first { $0.id == item.category }
-        return CleaningTierClassifier.tier(for: item, category: category, work: pendingWork)
-    }
-
     func toggle(_ item: ScanItem) {
         guard item.canTrash else { return }
         if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }

@@ -55,6 +55,9 @@ struct ReviewView: View {
                 .padding(.horizontal, Metrics.inner)
                 .padding(.vertical, Metrics.inner)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            flow.refreshClassificationPaths()
+        }
     }
 
     private var header: some View {

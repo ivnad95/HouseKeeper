@@ -191,9 +191,19 @@ struct ConfirmTrashSheet: View {
         let openApps = Set((check?.openApps ?? []).map(\.bundleID))
         let categories = Dictionary((flow.result?.categories ?? []).map { ($0.id, $0) },
                                     uniquingKeysWith: { first, _ in first })
+        // The confirmation pre-check also walks descendants, which can reveal protected content inside a folder.
+        var refused: Set<String> = []
+        for blocked in flow.pendingCheck?.blocked ?? [] {
+            switch blocked.block {
+            case .guarded, .protectedByMacOS, .gone: refused.insert(blocked.item.id)
+            default: break
+            }
+        }
         for item in items {
-            var tier = CleaningTierClassifier.tier(for: item, category: categories[item.category],
-                                                   work: flow.pendingWork, openApps: openApps, block: blocks[item.id])
+            var tier = refused.contains(item.id)
+                ? .protected
+                : flow.classification(for: item, category: categories[item.category],
+                                      openApps: openApps, block: blocks[item.id])
             if working[item.id] != nil { tier = tier.combining(.reviewRequired) }
             counts[tier, default: 0] += 1
         }
