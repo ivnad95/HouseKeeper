@@ -433,7 +433,7 @@ private struct CommandPaletteOverlay: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color.black.opacity(rendering.isSolid ? 0.72 : 0.52)
+                Palette.shadow.opacity(rendering.isSolid ? 0.72 : 0.52)
                     .ignoresSafeArea()
                     .onTapGesture { isPresented = false }
                     .accessibilityHidden(true)

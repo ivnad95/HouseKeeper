@@ -48,11 +48,13 @@ struct SidebarRow: View {
     let isOpen: Bool
     @Environment(\.reduceMotionEffective) private var reduceMotion
     @GlassRendering private var rendering
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         SidebarLine(height: column.pitch, width: width, shift: shift, isOpen: isOpen) {
             SidebarArtwork(target: target, size: column.itemSize * column.maxScale, selected: selected)
-                .equatable(by: [AnyHashable(target), selected, column.itemSize, rendering.isSolid, rendering == .highContrast])
+                .equatable(by: [AnyHashable(target), selected, column.itemSize, rendering.isSolid, rendering == .highContrast,
+                                scheme])
                 .overlay {
                     if working {
                         CometRing(color: Palette.cream, lineWidth: 2.5, period: 1.6)
@@ -86,7 +88,7 @@ struct SidebarRow: View {
                 }
             }
         }
-        .motionAnimation(Motion.quick, value: highlighted)
+        .motionAnimation(Motion.hover, value: highlighted)
         .motionAnimation(Motion.snappy, value: working)
     }
 }

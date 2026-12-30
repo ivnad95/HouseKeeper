@@ -69,10 +69,12 @@ struct SidebarHoverLight: View {
     let accent: Color
 
     private static let size: CGFloat = 132
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        // What glows on a dark sidebar greys a white one, so the light appearance takes half of it.
         Circle()
-            .fill(RadialGradient(colors: [accent.opacity(0.42), accent.opacity(0)], center: .center,
+            .fill(RadialGradient(colors: [accent.opacity(scheme == .light ? 0.21 : 0.42), accent.opacity(0)], center: .center,
                                  startRadius: 0, endRadius: Self.size / 2))
             .frame(width: Self.size, height: Self.size)
             .offset(x: (SidebarLayout.railWidth - Self.size) / 2, y: lens.pointer - Self.size / 2)

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The sculpted glass medallion for one destination. Drawn once at `size`, the largest it is ever shown; the sidebar
 /// scales the result, so following the pointer never lays it out or draws it again.
+///
+/// The glyph and the light are white in both appearances, so the body under them has a dark foot in both.
 struct SidebarArtwork: View {
     @GlassRendering private var rendering
     let target: SidebarTarget
@@ -12,18 +14,18 @@ struct SidebarArtwork: View {
         let accent = target.accent
         let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
         ZStack {
-            shape.fill(Palette.backgroundInk)
-            shape.fill(LinearGradient(colors: [accent.opacity(selected ? 0.58 : 0.34), Palette.backgroundDeep.opacity(0.70)],
+            shape.fill(Palette.sculptureShade)
+            shape.fill(LinearGradient(colors: [accent.opacity(selected ? 0.58 : 0.34), Palette.sculptureShade.opacity(0.70)],
                                       startPoint: .topLeading, endPoint: .bottomTrailing))
             // The light comes from the top left, as on every other glass surface.
-            shape.fill(LinearGradient(colors: [Palette.cream.opacity(selected ? 0.34 : 0.18), .clear],
+            shape.fill(LinearGradient(colors: [Palette.gloss.opacity(selected ? 0.34 : 0.18), .clear],
                                       startPoint: .topLeading, endPoint: .center))
             if let emblem {
                 OpticalUtilityEmblem(kind: emblem, accent: accent, size: size * 0.86)
             } else {
                 Image(systemName: symbol)
                     .font(.system(size: size * 0.44, weight: .semibold))
-                    .foregroundStyle(Palette.cream)
+                    .foregroundStyle(Palette.gloss)
             }
             rim(shape, accent: accent)
         }
@@ -38,9 +40,9 @@ struct SidebarArtwork: View {
         if rendering == .highContrast {
             shape.strokeBorder(Palette.cream.opacity(selected ? 0.95 : 0.65), lineWidth: 2.4)
         } else {
-            shape.strokeBorder(LinearGradient(colors: [Palette.cream.opacity(selected ? 0.90 : 0.42),
+            shape.strokeBorder(LinearGradient(colors: [Palette.gloss.opacity(selected ? 0.90 : 0.42),
                                                        accent.opacity(selected ? 0.75 : 0.34),
-                                                       Palette.cream.opacity(selected ? 0.36 : 0.14)],
+                                                       Palette.gloss.opacity(selected ? 0.36 : 0.14)],
                                               startPoint: .topLeading, endPoint: .bottomTrailing),
                                lineWidth: selected ? 2 : 1.4)
         }
