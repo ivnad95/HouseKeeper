@@ -8,22 +8,27 @@ struct PremiumProtectionFixtureTests {
   @Test func protectedProjectTreeIsNeverPreselected() async throws {
     let fx = try Fixture()
     defer { fx.remove() }
-    try fx.file("~/Projects/SampleApp/.git/HEAD", contents: Data("ref: refs/heads/main\n".utf8))
-    try fx.file("~/Projects/SampleApp/src/App.swift", contents: Data("import SwiftUI\n".utf8))
-    try fx.file("~/Projects/SampleApp/DerivedData/build.log", contents: Data("log".utf8))
-    let roots = fx.roots
-    let work = WorkSignals(workplaces: [.init(path: fx.resolve("~/Projects/SampleApp").path, reason: "Open in Xcode")])
-    let options = CleanupOptions(now: Date(), work: work)
-    let scanner = CleanupScanner(roots: roots, options: options, skipping: CleanupScanner.reviewOnlySlow)
-    let progress = ScanProgress()
-    let result = await scanner.scan(progress: progress)
-  for item in result.allItems {
-      let tier = CleaningTierClassifier.tier(for: item, work: work)
-      if item.url.path.contains("SampleApp") {
-        #expect(item.selected == false, "Project paths must not be preselected: \(item.url.path)")
-        #expect(tier == .reviewRequired || tier == .protected, "Project tier for \(item.url.path)")
-      }
+    let project = "~/Projects/SampleApp"
+    try CleanupProjectTests.node(fx, project)
+    try fx.file("\(project)/.git/HEAD", contents: Data("ref: refs/heads/main\n".utf8))
+    try fx.file("\(project)/src/App.swift", contents: Data("import SwiftUI\n".utf8))
+    let derived = "~/Library/Developer/Xcode/DerivedData/SampleApp-abcdefghijkl"
+    try fx.file("\(derived)/Build/app.o", bytes: 9_000)
+    _ = try fx.plist("\(derived)/info.plist", ["WorkspacePath": fx.resolve(project).path])
+    for path in [project, derived] { try CleanupProjectTests.ageTree(fx, path, days: 90) }
+
+    let work = WorkSignals(workplaces: [.init(path: fx.resolve(project).path, reason: "Open in Xcode")])
+    let scanner = CleanupScanner(roots: fx.roots, options: CleanupOptions(now: Date(), work: work))
+    let result = await scanner.scan(progress: ScanProgress())
+    let found = result.allItems.filter { $0.url.path.contains("SampleApp") }
+    // Without these the checks below would pass on an empty scan.
+    let expected = ["\(project)/node_modules", derived].map { fx.resolve($0).path }
+    try #require(Set(found.map(\.url.path)).isSuperset(of: expected), "Found: \(found.map(\.url.path))")
+    for item in found {
+      #expect(!item.selected, "Project paths must not be preselected: \(item.url.path)")
+      #expect(CleaningTierClassifier.tier(for: item, work: work) != .recommended, "\(item.url.path)")
     }
+    #expect(result.preselectedIDs.isDisjoint(with: found.map(\.id)))
   }
 
   @Test func pathGuardRefusesSymlinkEscape() throws {
@@ -36,8 +41,8 @@ struct PremiumProtectionFixtureTests {
     let guardrail = PathGuard(roots: fx.roots)
     let root = fx.resolve("~/Library/Caches/allowed")
     let link = fx.resolve("~/Library/Caches/allowed/link")
-    let allowed = guardrail.allows(link, within: root)
-    #expect(allowed == false)
+    #expect(guardrail.allows(fx.resolve("~/Library/Caches/allowed/cache.bin"), within: root))
+    #expect(!guardrail.allows(link, within: root))
   }
 }
 private struct ProtectedDataset {
@@ -215,7 +220,9 @@ extension PremiumProtectionFixtureTests {
         }
 
         let result = await f.scanner(options: CleanupOptions(work: data.work)).scan()
-        for item in result.allItems where !item.canTrash {
+        let listOnly = result.allItems.filter { !$0.canTrash }
+        try #require(listOnly.contains { $0.url.path == f.fx.resolve("~/Library/Caches/photo-holder").path })
+        for item in listOnly {
             #expect(!item.selected, "\(item.url.path)")
             #expect(CleaningTierClassifier.tier(for: item) == .protected, "\(item.url.path)")
         }
@@ -442,7 +449,9 @@ extension PremiumProtectionFixtureTests {
     let parent = fx.resolve("~/Projects")
     #expect(!guardrail.allows(parent, within: fx.home))
     let scan = await CleanupDeveloperTests.scan(fx)
-    #expect(scan.allItems.filter { $0.url.path.hasPrefix(project + "/") }.allSatisfy { !$0.canTrash && !$0.selected })
+    let inProject = scan.allItems.filter { $0.url.path.hasPrefix(project + "/") }
+    try #require(inProject.contains { $0.url.path == project + "/node_modules" })
+    #expect(inProject.allSatisfy { !$0.canTrash && !$0.selected })
 
     store.update { $0.protectedLocations = [] }
     let dependencies = fx.resolve(ProjectProtectionFixture.project + "/node_modules")

@@ -323,13 +323,15 @@ extension CleanupContext {
         var unreadable = 0
         // Resolve each category root once for this batch, as the File Explorer does.
         var resolvedRoots: [String: String?] = [:]
+        let memo = ProtectionScanMemo()
         for (candidate, total) in zip(kept, totals) {
             guard !progress.isCancelled else { return CategoryResult(info: info) }
             unreadable += total.unreadable + (PathUtils.isPermissionError(total.rootError) ? 1 : 0)
             if total.rootError != 0 { continue }
             if dropEmpty && total.allocated == 0 { continue }
             let traits = candidate.traits
-            var protection = ProjectProtection.directReason(for: candidate.url.path, roots: roots, project: traits.project)
+            var protection = ProjectProtection.directReason(for: candidate.url.path, roots: roots, project: traits.project,
+                                                            memo: memo)
             if protection == nil && total.keepMarker { protection = ProjectProtection.keepReason }
             let developer = info.id == CleanupCatalog.projectDependencies.id || info.id == CleanupCatalog.xcodeBuildData.id
             if protection == nil && developer && total.nestedGit { protection = ProjectProtection.gitReason }
@@ -344,7 +346,7 @@ extension CleanupContext {
                     resolvedRoots[rootPath] = .some(resolved)
                 }
                 if let resolved {
-                    allowed = pathGuard.allows(candidate.url, withinReal: resolved)
+                    allowed = pathGuard.allows(candidate.url, withinReal: resolved, memo: memo)
                 }
             }
             let canTrash = allowed

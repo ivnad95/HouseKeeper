@@ -28,10 +28,11 @@ struct SweepBand: View, Animatable {
 
 extension View {
     /// One short horizontal shake (0.35 s) each time `trigger` changes: a failure arrived. Still under Reduce Motion.
-    func shake(on trigger: some Equatable) -> some View { modifier(Shake(trigger: trigger)) }
+    func shake(on trigger: some Equatable & Sendable) -> some View { modifier(Shake(trigger: trigger)) }
 }
 
-private struct Shake<Trigger: Equatable>: ViewModifier {
+/// `Sendable` because the keyframe closures below capture the trigger's type.
+private struct Shake<Trigger: Equatable & Sendable>: ViewModifier {
     let trigger: Trigger
     @Environment(\.reduceMotionEffective) private var reduceMotion
 

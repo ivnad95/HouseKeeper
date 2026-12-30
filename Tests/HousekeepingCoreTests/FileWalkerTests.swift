@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 import Testing
 @testable import HousekeepingCore
 
@@ -153,5 +154,88 @@ struct FileWalkerTests {
         } else {
             Issue.record("expected ENOENT")
         }
+    }
+
+    // MARK: Protection flags on per-directory totals
+
+    @Test(arguments: [1, 40]) // dense and sparse worker totals
+    func protectionFlagsStayWithTheirOwnRoot(roots count: Int) throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        var walker = FileWalker()
+        walker.detectsProjectProtection = true
+        walker.detectsPhotosLibraries = true
+        let urls = try (0..<count).map { index in
+            try fx.file("~/r\(index)/a/b/data.bin", bytes: 10)
+            return fx.resolve("~/r\(index)")
+        }
+        try fx.file("~/r0/a/b/DO_NOT_DELETE")
+        try fx.file("~/r0/a/.git/HEAD")
+        try fx.dir("~/r0/a/Old.photoslibrary")
+        // An unreadable folder is still classified by its name, and doesn't lose what was found around it.
+        let closed = try fx.dir("~/r0/a/b/closed")
+        fx.lock(closed)
+        let totals = walker.measure(urls)
+        #expect(totals[0].keepMarker && totals[0].nestedGit && totals[0].containsPhotosLibrary)
+        #expect(totals[0].unreadable == 1)
+        #expect(totals.dropFirst().allSatisfy { !$0.keepMarker && !$0.nestedGit && !$0.containsPhotosLibrary })
+        #expect(totals.dropFirst().allSatisfy { $0.files == 1 })
+    }
+
+    @Test func protectionFlagsSurviveCancellationInsideAFolder() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try fx.file("~/flat/DO_NOT_DELETE")
+        for index in 0..<6_000 { try fx.dir("~/flat/d\(index)") }
+        let root = fx.resolve("~/flat")
+        // Cancel at the first folder listed after the marker.
+        let names = try #require(opendir(root.path).map { stream in
+            defer { closedir(stream) }
+            var names: [String] = []
+            while let entry = readdir(stream) {
+                names.append(withUnsafePointer(to: &entry.pointee.d_name) {
+                    $0.withMemoryRebound(to: CChar.self, capacity: 1_024) { String(cString: $0) }
+                })
+            }
+            return names
+        })
+        let marker = try #require(names.firstIndex(of: "DO_NOT_DELETE"))
+        let after = try #require(names[(marker + 1)...].first { $0.hasPrefix("d") })
+        let progress = ScanProgress()
+        let seen = OSAllocatedUnfairLock(initialState: 0)
+        var walker = FileWalker(progress: progress)
+        walker.threadCount = 1
+        walker.detectsProjectProtection = true
+        walker.directoryFilter = { name, _ in
+            seen.withLock { $0 += 1 }
+            if name == after { progress.cancel() }
+            return .skip
+        }
+        let totals = walker.measure(root)
+        #expect(seen.withLock { $0 } < 6_000, "The read must have stopped early")
+        #expect(totals.keepMarker)
+        #expect(totals.rootError == 0 && totals.unreadable == 0)
+    }
+
+    /// Mounts a 1 MB image inside the fixture, so it only runs on request.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["HK_MOUNT_TEST"] == "1"))
+    func protectionFlagsSurviveMountPoints() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        func hdiutil(_ arguments: [String]) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = arguments
+            process.standardOutput = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            try #require(process.terminationStatus == 0)
+        }
+        let mount = try fx.dir("~/r/Old.photoslibrary")
+        let image = fx.root.appendingPathComponent("volume.dmg").path
+        try hdiutil(["create", "-quiet", "-size", "1m", "-fs", "HFS+", "-volname", "HKFixture", image])
+        try hdiutil(["attach", "-quiet", "-nobrowse", "-mountpoint", mount.path, image])
+        defer { try? hdiutil(["detach", "-quiet", "-force", mount.path]) }
+        var walker = FileWalker()
+        walker.detectsPhotosLibraries = true
+        let totals = walker.measure(fx.resolve("~/r"))
+        #expect(totals.mountsSkipped == 1 && totals.containsPhotosLibrary)
     }
 }

@@ -9,7 +9,8 @@ import Foundation
 /// - The same location found by two parts is listed once, where the first part (in part order)
 ///   put it, with the most careful verdict of all of them: `review` wins over `safe`, and it can
 ///   only be moved or preselected if every part agrees.
-/// - An item inside another listed item is dropped, so no byte counts twice.
+/// - An item inside another listed item is dropped, so no byte counts twice. If it needed more care than the
+///   folder around it, that folder is no longer recommended.
 /// - Preselected = `risk == .safe && selected && canTrash`. Everything else starts unselected.
 /// - Each item keeps its own `allowedRoot` (the Trash path guard needs it).
 public enum SmartCareCombiner {
@@ -74,12 +75,22 @@ public enum SmartCareCombiner {
         }
 
         // Ancestors first: shorter keys can't be inside longer ones.
-        var keptKeys = Set<String>()
+        var keptKeys: [String: Int] = [:]
         var survivors = Set<Int>()
         var nested = 0
         for index in entries.indices.sorted(by: { entries[$0].key.count < entries[$1].key.count }) {
-            if hasAncestor(entries[index].key, in: keptKeys) { nested += 1; continue }
-            keptKeys.insert(entries[index].key)
+            if let folder = ancestor(of: entries[index].key, in: keptKeys) {
+                nested += 1
+                let inner = entries[index].item.cleaningTier
+                if inner != .recommended {
+                    // The folder itself isn't protected; the move checks protected contents again.
+                    let tier: CleaningTier = inner == .protected ? .reviewRequired : inner
+                    let current = entries[folder].item.mergedCleaningTier ?? .recommended
+                    entries[folder].item.mergedCleaningTier = current.combining(tier)
+                }
+                continue
+            }
+            keptKeys[entries[index].key] = index
             survivors.insert(index)
         }
 
@@ -124,14 +135,14 @@ public enum SmartCareCombiner {
             + rules.filter { $0.module == .smartCare }.map { IgnoreRule(module: part.module, target: $0.target) }
     }
 
-    private static func hasAncestor(_ key: String, in kept: Set<String>) -> Bool {
-        guard !kept.isEmpty else { return false }
+    private static func ancestor(of key: String, in kept: [String: Int]) -> Int? {
+        guard !kept.isEmpty else { return nil }
         var ancestor = (key as NSString).deletingLastPathComponent
         while ancestor.count > 1 {
-            if kept.contains(ancestor) { return true }
+            if let index = kept[ancestor] { return index }
             ancestor = (ancestor as NSString).deletingLastPathComponent
         }
-        return false
+        return nil
     }
 
     private static func relabel(_ entry: Entry) -> ScanItem {

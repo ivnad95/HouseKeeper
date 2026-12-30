@@ -68,8 +68,6 @@ public enum CleaningTierCatalog: Sendable {
         CleanupCatalog.simulatorCaches.id,
         CleanupCatalog.xcodeArchives.id,
         CleanupCatalog.deviceSupport.id,
-        CleanupCatalog.systemCaches.id,
-        CleanupCatalog.systemLogs.id,
     ]
 
     /// Smart Care prefixes Cleanup's category IDs with `cleanup.`.
@@ -84,6 +82,8 @@ public enum CleaningTierCatalog: Sendable {
 /// Describes an item for display. Classification never changes selection or authorises a removal.
 public enum CleaningTierClassifier: Sendable {
     /// Pure classification from what the scan recorded; safe to call while rendering.
+    /// The most cautious reason wins: protected, then advanced, then review. An advanced category stays advanced
+    /// when it also needs Full Disk Access, because granting access doesn't make its items safe to remove.
     /// `quitOwnerFirst` only says that an owner matters: it changes the tier when that owner is actually open.
     /// - Parameter activity: Why the path is in active use (`WorkInProgress`), if known.
     /// - Parameter categoryActionable: False when the whole category is list-only.
@@ -216,16 +216,33 @@ extension ScanItem {
 
 extension CategoryResult {
     public func cleaningTier(of item: ScanItem) -> CleaningTier {
-        CleaningTierClassifier.tier(for: item, categoryActionable: info.actionable)
+        CleaningTierClassifier.tier(for: item, category: self, work: WorkSignals())
     }
 }
 
 extension ModuleResult {
-    /// Initial selection across every category, excluding list-only categories.
+    /// Initial selection across every category. An item starts selected only when every category that lists it
+    /// recommends it, and a folder only when no more cautious item is listed inside it: moving it takes both.
     public var preselectedIDs: Set<String> {
         var ids = Set<String>()
-        for category in categories where category.info.actionable {
-            for item in category.items where item.isPreselected { ids.insert(item.id) }
+        var cautious: [String] = []
+        for category in categories {
+            for item in category.items {
+                if item.selected, category.cleaningTier(of: item) == .recommended {
+                    ids.insert(item.id)
+                } else {
+                    cautious.append(item.id)
+                }
+            }
+        }
+        for path in cautious where !ids.isEmpty {
+            ids.remove(path)
+            var end = path.utf8.lastIndex(of: 0x2F)
+            while let slash = end, slash > path.utf8.startIndex {
+                let folder = path[..<slash]
+                ids.remove(String(folder))
+                end = folder.utf8.lastIndex(of: 0x2F)
+            }
         }
         return ids
     }
@@ -260,6 +277,7 @@ public struct CleaningPathValidation: Sendable, Equatable {
     public init(items: [ScanItem], pathGuard: PathGuard) {
         var resolvedRoots: [URL: String?] = [:]
         var checked: Set<Key> = []
+        let memo = ProtectionScanMemo()
         for item in items where item.canTrash {
             let key = Key(item)
             guard checked.insert(key).inserted else { continue }
@@ -275,7 +293,7 @@ public struct CleaningPathValidation: Sendable, Equatable {
                 continue
             }
             do {
-                _ = try pathGuard.validate(item.url, withinReal: root, checkDescendants: false)
+                _ = try pathGuard.validate(item.url, withinReal: root, checkDescendants: false, memo: memo)
             } catch {
                 refusals[key] = error
             }

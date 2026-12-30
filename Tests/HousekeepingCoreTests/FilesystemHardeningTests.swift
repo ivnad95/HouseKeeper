@@ -85,6 +85,48 @@ struct FilesystemHardeningTests {
         #expect(set.reclaimable == (try scanned(independent)).allocatedSize)
     }
 
+    /// Reads one extended attribute on its own, so its position in a longer reply can't be mistaken.
+    private func attribute<T: FixedWidthInteger>(_ bit: Int32, of url: URL, as type: T.Type) throws -> T {
+        var list = attrlist()
+        list.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        list.forkattr = attrgroup_t(bit)
+        var buffer = [UInt8](repeating: 0, count: 64)
+        let status = buffer.withUnsafeMutableBytes {
+            getattrlist(url.path, &list, $0.baseAddress, $0.count, UInt32(FSOPT_ATTR_CMN_EXTENDED | FSOPT_NOFOLLOW))
+        }
+        try #require(status == 0)
+        return try buffer.withUnsafeBytes { raw in
+            // The reply holds only its length and the value: no attribute_set_t in between.
+            try #require(raw.loadUnaligned(as: UInt32.self) == 4 + UInt32(MemoryLayout<T>.size))
+            return raw.loadUnaligned(fromByteOffset: 4, as: T.self)
+        }
+    }
+
+    @Test func sharingMetadataIsReadFromTheRightOffsets() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        try #require(PathUtils.fileSystemType(fx.root.path) == "apfs")
+        let data = ClutterTest.random(262_144)
+        let alone = try fx.file("~/alone.bin", contents: data)
+        let original = try fx.file("~/original.bin", contents: data)
+        let clones = ["~/clone-1.bin", "~/clone-2.bin"].map { fx.resolve($0) }
+        for clone in clones { try #require(clonefile(original.path, clone.path, 0) == 0) }
+
+        for url in [alone, original] + clones {
+            let read = try #require(DuplicateSpace.sharing(of: url.path))
+            #expect(read.privateSize == (try attribute(ATTR_CMNEXT_PRIVATESIZE, of: url, as: Int64.self)))
+            #expect(read.clone == (try attribute(ATTR_CMNEXT_CLONEID, of: url, as: UInt64.self)))
+            #expect(read.flags == (try attribute(ATTR_CMNEXT_EXT_FLAGS, of: url, as: UInt64.self)))
+            #expect(read.references == (try attribute(ATTR_CMNEXT_CLONE_REFCNT, of: url, as: UInt32.self)))
+        }
+        // The values themselves are the ones these files must have.
+        let single = try #require(DuplicateSpace.sharing(of: alone.path))
+        #expect(single.privateSize == (try scanned(alone)).allocatedSize)
+        let family = try ([original] + clones).map { try #require(DuplicateSpace.sharing(of: $0.path)) }
+        #expect(Set(family.map(\.clone)).count == 1 && family[0].clone != single.clone)
+        #expect(family.allSatisfy { $0.references == 3 && $0.privateSize == 0 })
+        #expect(family.allSatisfy { $0.flags & UInt64(EF_SHARES_ALL_BLOCKS) != 0 })
+    }
+
     @Test func separateCloneFamilyIsCountedOnce() throws {
         let fx = try Fixture(); defer { fx.remove() }
         let data = ClutterTest.random(262_144)

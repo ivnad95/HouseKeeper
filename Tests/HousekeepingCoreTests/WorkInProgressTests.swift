@@ -253,6 +253,48 @@ extension WorkInProgressTests {
         #expect(signals.workplaces.count == cases.count)
     }
 
+    @Test(arguments: [
+        ("studio", "Open in Android Studio"), ("Studio", "Open in Android Studio"),
+        ("Android Studio", "Open in Android Studio"), ("Android Studio Preview", "Open in Android Studio"),
+        ("studio Helper", "Open in Android Studio"),
+        ("studiolink", "studiolink is running in it"),
+        ("idea", "Open in IntelliJ IDEA"), ("rustrover", "Open in RustRover"),
+    ])
+    func ideProcessesAreNamed(command: String, reason: String) {
+        #expect(WorkInProgress.processReason(command) == reason)
+    }
+
+    @Test func everyJetBrainsProductFolderAndEscapedPathIsRead() throws {
+        let fx = try Fixture(); defer { fx.remove() }
+        let products = [
+            ("JetBrains/IntelliJIdea2025.2", "IntelliJ IDEA"), ("JetBrains/IdeaIC2025.2", "IntelliJ IDEA"),
+            ("JetBrains/PyCharmCE2025.1", "PyCharm"), ("JetBrains/WebStorm2025.1", "WebStorm"),
+            ("JetBrains/GoLand2025.1", "GoLand"), ("JetBrains/CLion2025.1", "CLion"),
+            ("JetBrains/PhpStorm2025.1", "PhpStorm"), ("JetBrains/Rider2025.1", "Rider"),
+            ("JetBrains/RubyMine2025.1", "RubyMine"), ("JetBrains/DataGrip2025.1", "DataGrip"),
+            ("JetBrains/RustRover2025.1", "RustRover"), ("JetBrains/SomethingNew2026.1", "JetBrains"),
+            ("Google/AndroidStudio2025.1", "Android Studio"), ("Google/AndroidStudioPreview2025.2", "Android Studio"),
+            ("AndroidStudio4.1", "Android Studio"),
+        ]
+        let opened = Int64(Self.now.addingTimeInterval(-3_600).timeIntervalSince1970 * 1000)
+        for (index, product) in products.enumerated() {
+            // An ampersand, an apostrophe and a numeric character reference, as the IDEs write them.
+            try fx.dir("~/Projects/R&D 'é' \(index)")
+            try ProjectProtectionFixture.text(fx, "~/Library/Application Support/\(product.0)/options/recentProjects.xml", """
+                <application><component name="RecentProjectsManager"><option name="additionalInfo"><map>
+                <entry key="$USER_HOME$/Projects/R&amp;D &apos;&#233;&apos; \(index)"><value><RecentProjectMetaInfo>
+                <option name="activationTimestamp" value="\(opened)" /></RecentProjectMetaInfo></value></entry>
+                </map></option></component></application>
+                """)
+        }
+        let places = WorkInProgress.editorWorkplaces(roots: fx.roots, now: Self.now)
+        #expect(places.count == products.count)
+        let found = Dictionary(places.map { ($0.path, $0.reason) }, uniquingKeysWith: { first, _ in first })
+        for (index, product) in products.enumerated() {
+            #expect(found[fx.resolve("~/Projects/R&D 'é' \(index)").path] == "Opened in \(product.1) today", "\(product.0)")
+        }
+    }
+
     @Test func jetBrainsAndAndroidStudioRecentProjectsUseTheirOwnDates() throws {
         let fx = try Fixture(); defer { fx.remove() }
         func millis(_ days: Double) -> Int64 {

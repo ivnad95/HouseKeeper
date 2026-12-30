@@ -17,15 +17,13 @@ final class SafetyFixture: @unchecked Sendable {
         precondition(roots.isOverridden && roots == fx.roots)
         try fx.dir("~")
         try FileManager.default.createDirectory(at: fx.roots.appData, withIntermediateDirectories: true)
-        try fx.dir("/SafetyTrash")
+        try FixtureTrashRedirect.register(fx.root.path, trash: fx.dir("/SafetyTrash").path)
         service = TrashService(
             pathGuard: PathGuardTests.makeGuard(fx),
             ledger: TrashLedger(fileURL: fx.roots.appData.appendingPathComponent("trash-ledger.json")))
-        try FixtureTrashRedirect.register(fx.root.path)
     }
 
     deinit {
-        FixtureTrashRedirect.unregister(fx.root.path)
         fx.remove()
     }
 
@@ -84,9 +82,10 @@ final class SafetyFixture: @unchecked Sendable {
     }
 }
 
-/// Redirects the final Trash move for registered fixtures into a folder inside that same fixture.
+/// Redirects the final Trash move for every fixture into that fixture's own Bin, so no test puts anything in
+/// the user's. `Fixture` registers its root with a Bin beside it; `SafetyFixture` keeps the Bin inside.
 /// All validation, measuring, ledger writes and Undo still run through the real TrashService.
-private enum FixtureTrashRedirect {
+enum FixtureTrashRedirect {
     private typealias Implementation = @convention(c) (
         AnyObject, Selector,
         NSURL,
@@ -95,7 +94,7 @@ private enum FixtureTrashRedirect {
     ) -> Bool
 
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var roots: Set<String> = []
+    nonisolated(unsafe) private static var bins: [String: String] = [:]
     nonisolated(unsafe) private static var original: Implementation?
 
     private static let installed: Bool = {
@@ -109,17 +108,18 @@ private enum FixtureTrashRedirect {
             AutoreleasingUnsafeMutablePointer<NSError?>?
         ) -> Bool = { manager, url, resulting, error in
             let path = url.path ?? ""
-            let root = lock.withLock {
-                roots.first { path == $0 || path.hasPrefix($0 + "/") }
+            let match = lock.withLock {
+                bins.first { path == $0.key || path.hasPrefix($0.key + "/") }
             }
-            guard let root else { return previous(manager, selector, url, resulting, error) }
+            guard let (root, bin) = match else { return previous(manager, selector, url, resulting, error) }
             do {
                 let source = URL(fileURLWithPath: path)
                 let parent = PathUtils.realPath(source.deletingLastPathComponent().path) ?? ""
                 guard PathUtils.isInside(parent, root) else { throw POSIXError(.EPERM) }
-                let destination = URL(fileURLWithPath: root)
-                    .appendingPathComponent("SafetyTrash")
+                let destination = URL(fileURLWithPath: bin)
                     .appendingPathComponent(UUID().uuidString + "-" + source.lastPathComponent)
+                try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
+                                                        withIntermediateDirectories: true)
                 try FileManager.default.moveItem(at: source, to: destination)
                 resulting?.pointee = destination as NSURL
                 return true
@@ -132,12 +132,12 @@ private enum FixtureTrashRedirect {
         return true
     }()
 
-    static func register(_ root: String) throws {
+    static func register(_ root: String, trash: String) throws {
         try #require(installed, "Could not redirect Trash moves into the fixture")
-        lock.withLock { _ = roots.insert(root) }
+        lock.withLock { bins[root] = trash }
     }
 
     static func unregister(_ root: String) {
-        lock.withLock { _ = roots.remove(root) }
+        lock.withLock { _ = bins.removeValue(forKey: root) }
     }
 }

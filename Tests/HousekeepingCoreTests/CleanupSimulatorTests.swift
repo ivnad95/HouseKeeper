@@ -57,7 +57,7 @@ struct CleanupSimulatorTests {
 
     static func items(_ fx: Fixture) async throws -> [String: ScanItem] {
         let category = try CleanupDeveloperTests.category(await CleanupDeveloperTests.scan(fx), CleanupCatalog.simulatorCaches)
-        return Dictionary(uniqueKeysWithValues: category.items.map { ($0.title ?? $0.url.lastPathComponent, $0) })
+        return Dictionary(uniqueKeysWithValues: category.items.map { ($0.title, $0) })
     }
 
     @Test func unavailableShutdownDevicesAreOfferedForReview() async throws {
