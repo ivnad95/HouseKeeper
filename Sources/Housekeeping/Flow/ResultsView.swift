@@ -158,7 +158,7 @@ struct ResultsView: View {
     }
 
     private func groupList(_ result: ModuleResult, groups: [CategoryGroup], proxy: ScrollViewProxy) -> some View {
-        let palette: [Color] = [Palette.pool, Palette.turquoise, Palette.amber, Palette.mint, Color(hex: 0x5D8B92)]
+        let palette: [Color] = [Palette.pool, Palette.turquoise, Palette.accentCyan, Palette.mint, Color(hex: 0x5D8B92)]
         let segments = groups.enumerated().map { idx, group in
             let bytes = result.categories(in: group).reduce(Int64(0)) { $0 + $1.totalSize }
             return SegmentedResultBar.Segment(id: group.id, title: group.title, bytes: bytes, tint: palette[idx % palette.count])
@@ -339,7 +339,7 @@ private struct GroupCard: View {
                               systemImage: isExpanded ? "chevron.up" : "chevron.down")
                             .font(TypeScale.caption.weight(.medium))
                             .foregroundStyle(isExpanded ? Palette.cream : Palette.secondary)
-                            .padding(.horizontal, 9)
+                            .padding(.horizontal, Metrics.control)
                             .padding(.vertical, Metrics.tight)
                             .frame(minHeight: flow.usesScanExperience ? Metrics.minimumTarget : nil)
                             .background(Capsule().fill(isExpanded ? Palette.pool.opacity(0.20) : Palette.cream.opacity(0.08)))
@@ -416,7 +416,7 @@ private struct GroupCard: View {
                 HStack(spacing: Metrics.compact) {
                     Image(systemName: category.info.symbol)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Palette.amber)
+                        .foregroundStyle(Palette.accentCyan)
                         .frame(width: 16)
                     Text(category.info.title)
                         .font(TypeScale.captionStrong)
@@ -447,7 +447,7 @@ private struct GroupCard: View {
             .accessibilityValue(flow.usesScanExperience ? categoryAccessibility(category) : "")
         }
         .padding(.horizontal, Metrics.compact)
-        .padding(.vertical, 5)
+        .padding(.vertical, Metrics.inset)
     }
 
     private func categoryAccessibility(_ category: CategoryResult) -> String {

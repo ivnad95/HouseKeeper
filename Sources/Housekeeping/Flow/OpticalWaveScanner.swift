@@ -230,7 +230,7 @@ struct SegmentedResultBar: View {
         Button {
             onSelect?(seg.id)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: Metrics.tight) {
                 Circle().fill(seg.tint).frame(width: 7, height: 7)
                 Text(seg.title).font(TypeScale.caption)
                     .foregroundStyle(isFocused ? Palette.cream : Palette.secondary)
@@ -264,7 +264,7 @@ struct SegmentedResultBar: View {
             VStack(alignment: .leading, spacing: Metrics.compact) {
                 GeometryReader { geo in
                     let availableWidth = geo.size.width - CGFloat(nonZero.count - 1) * 3
-                    HStack(spacing: 3) {
+                    HStack(spacing: Metrics.tight) {
                         ForEach(nonZero) { seg in
                             segmentCapsule(seg, availableWidth: availableWidth)
                         }

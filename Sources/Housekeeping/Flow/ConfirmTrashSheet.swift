@@ -30,8 +30,8 @@ struct ConfirmTrashSheet: View {
         let heldBytes = folded.reduce(Int64(0)) { $0 + $1.allocatedSize } - total
         VStack(alignment: .leading, spacing: Metrics.header) {
             HStack(spacing: Metrics.gap) {
-                IconTile(symbol: "trash", accent: Palette.amber, size: 48, prominent: true)
-                VStack(alignment: .leading, spacing: 3) {
+                IconTile(symbol: "trash", accent: Palette.accentCyan, size: 48, prominent: true)
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text(flow.pendingCheck == nil ? "Checking what can move…" : movable.isEmpty ? "Nothing can move as is" : "Move up to \(Format.items(movable.count)) to the \(TrashWording.name)?")
                         .font(TypeScale.title)
                         .accessibilityAddTraits(.isHeader)
@@ -45,7 +45,8 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(0)
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.header) {
-                    let counts = tierCounts(folded)
+                    // Both breakdowns cover what the headline promises; held items are listed below with their reasons.
+                    let counts = tierCounts(movable)
                     VStack(alignment: .leading, spacing: Metrics.compact) {
                         TierBreakdown(counts: counts)
                         if (counts[.advanced] ?? 0) > 0 {
@@ -56,8 +57,10 @@ struct ConfirmTrashSheet: View {
                         }
                     }
                     .staggeredAppear(1)
-                    CategoryBreakdown(flow: flow, items: folded)
-                .staggeredAppear(2)
+                    if !movable.isEmpty {
+                        CategoryBreakdown(flow: flow, items: movable)
+                            .staggeredAppear(2)
+                    }
             if let check = flow.pendingCheck {
                 if !check.openApps.isEmpty { OpenAppsNote(flow: flow, apps: check.openApps) }
                 if !working.isEmpty { WorkingNote(working: working) }
@@ -189,8 +192,6 @@ struct ConfirmTrashSheet: View {
         let blocks = Dictionary((check?.blocked ?? []).map { ($0.item.id, $0.block) }, uniquingKeysWith: { first, _ in first })
         let working = Dictionary((check?.working ?? []).map { ($0.item.id, $0.reason) }, uniquingKeysWith: { first, _ in first })
         let openApps = Set((check?.openApps ?? []).map(\.bundleID))
-        let categories = Dictionary((flow.result?.categories ?? []).map { ($0.id, $0) },
-                                    uniquingKeysWith: { first, _ in first })
         // The confirmation pre-check also walks descendants, which can reveal protected content inside a folder.
         var refused: Set<String> = []
         for blocked in flow.pendingCheck?.blocked ?? [] {
@@ -202,7 +203,7 @@ struct ConfirmTrashSheet: View {
         for item in items {
             var tier = refused.contains(item.id)
                 ? .protected
-                : flow.classification(for: item, category: categories[item.category],
+                : flow.classification(for: item, category: flow.categoriesByID[item.category],
                                       openApps: openApps, block: blocks[item.id])
             if working[item.id] != nil { tier = tier.combining(.reviewRequired) }
             counts[tier, default: 0] += 1
@@ -250,7 +251,7 @@ private struct CategoryBreakdown: View {
     var body: some View {
         let byCategory = Dictionary(grouping: items, by: \.category)
             .map { id, items in
-                (title: flow.result?.categories.first { $0.id == id }?.info.title ?? id,
+                (title: flow.categoriesByID[id]?.info.title ?? id,
                  count: items.count, size: items.reduce(Int64(0)) { $0 + $1.allocatedSize })
             }
             .sorted { $0.size > $1.size }
@@ -373,7 +374,7 @@ private struct SkippedList: View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: Metrics.compact) {
                 ForEach(byStepAndReason, id: \.key) { group in
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: Metrics.pair) {
                         Text(group.items[0].block.nextStep)
                             .font(TypeScale.captionStrong)
                             .foregroundStyle(Palette.warning)

@@ -7,6 +7,8 @@ import SwiftUI
 final class SmartCareModel {
     enum PartState: Equatable {
         case waiting, scanning
+        /// The user stopped the scan before this check finished; nothing from it is kept.
+        case stopped
         case done(SmartCarePartSummary)
     }
 
@@ -91,13 +93,7 @@ final class SmartCareModel {
             self.report = report
             host?.updateSettings { $0.lastSmartCare = report.result.finishedAt }
         } else if id == runID {
-            for summary in report.summaries {
-                if summary.note == "Stopped before this check finished." {
-                    partStates[summary.part] = .waiting
-                } else {
-                    partStates[summary.part] = .done(summary)
-                }
-            }
+            for summary in report.summaries { partStates[summary.part] = settledState(summary) }
             self.report = report
         }
         return report.result
@@ -111,8 +107,16 @@ final class SmartCareModel {
             if case .done = partStates[part] { return }
             partStates[part] = .scanning
         case .finished(let summary):
-            partStates[summary.part] = .done(summary)
+            partStates[summary.part] = settledState(summary)
         }
+    }
+
+    /// An interrupted check also reports an end, but it must never show a tick or "Nothing found".
+    /// Reclaim keeps its finished categories after Stop, but the check as a whole didn't finish either.
+    private func settledState(_ summary: SmartCarePartSummary) -> PartState {
+        let reclaimCutShort = summary.part == .cleanup && flow.stoppingScan
+            && flow.categoryStatuses.finishedCategoryCount < flow.categoryStatuses.count
+        return summary.wasStopped || reclaimCutShort ? .stopped : .done(summary)
     }
 
     func state(_ part: SmartCarePart) -> PartState { partStates[part] ?? .waiting }
@@ -170,6 +174,12 @@ final class SmartCareModel {
         flow.previewScanning(path: roots.home("Library/Caches/com.marble.browser/Cache_Data/f_000001").path, items: 31_408)
     }
 #endif
+}
+
+extension SmartCarePartSummary {
+    /// The note the orchestrator leaves on a check the user interrupted.
+    static let stoppedNote = "Stopped before this check finished."
+    var wasStopped: Bool { note == Self.stoppedNote }
 }
 
 extension SmartCarePart {

@@ -148,8 +148,6 @@ struct ModuleBadge: View {
 struct ScanButton: View {
     var target: String? = nil
     let action: () -> Void
-    @State private var hovering = false
-    @FocusState private var focused: Bool
 
     var body: some View {
         Button {
@@ -165,63 +163,11 @@ struct ScanButton: View {
                 }
             }
         }
-        .buttonStyle(ScanButtonStyle(compact: target != nil, hovering: hovering, focused: focused))
-        .onHover { hovering = $0 }
-        .focused($focused)
+        .buttonStyle(PrimaryButtonStyle(size: target != nil ? .large : .hero))
+        .contentShape(.focusEffect, Capsule())
         .keyboardShortcut(.defaultAction)
         .accessibilityLabel(target.map { "Scan \($0)" } ?? "Start scan")
         .accessibilityHint("Scanning only reads. Nothing changes until you confirm.")
-    }
-}
-
-private struct ScanButtonStyle: ButtonStyle {
-    let compact: Bool
-    let hovering: Bool
-    let focused: Bool
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func makeBody(configuration: Configuration) -> some View {
-        control(configuration)
-    }
-
-    private func control(_ configuration: Configuration) -> some View {
-        let shape = Capsule(style: .continuous)
-        let accent = Palette.freeAction
-        return configuration.label
-            .font((compact ? TypeScale.lead : TypeScale.title).weight(.bold))
-            .fontDesign(.rounded)
-            .padding(.horizontal, compact ? 25 : 34)
-            .frame(height: compact ? 45 : 58)
-            .foregroundStyle(Palette.onAccent)
-            .background {
-                shape.fill(LinearGradient(colors: [Palette.pool, accent], startPoint: .top, endPoint: .bottom))
-            }
-            .overlay {
-                if !reduceMotion && !reduceTransparency {
-                    GeometryReader { proxy in
-                        LinearGradient(colors: [.clear, .white.opacity(0.24), .clear],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .frame(width: proxy.size.width * 0.55, height: proxy.size.height * 1.7)
-                            .rotationEffect(.degrees(24))
-                            .offset(x: hovering ? proxy.size.width * 1.35 : -proxy.size.width * 0.9,
-                                    y: -proxy.size.height * 0.35)
-                            .animation(hovering ? Motion.scanSheen : nil, value: hovering)
-                    }
-                    .clipShape(shape)
-                    .allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(hovering || focused ? 0.85 : 0.45), .white.opacity(0.08)],
-                                                  startPoint: .top, endPoint: .bottom),
-                                   lineWidth: focused ? 2 : 1)
-                    .allowsHitTesting(false)
-            }
-            .brightness(configuration.isPressed && reduceMotion ? -0.09 : hovering ? 0.045 : 0)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .motionAnimation(Motion.scanPress, value: configuration.isPressed)
-            .contentShape(shape)
     }
 }
 

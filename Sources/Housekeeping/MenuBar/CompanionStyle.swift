@@ -7,7 +7,7 @@ import SwiftUI
 /// - cards are dark tinted fills (teal-black with a few % cream), never system glass that samples what's behind;
 /// - text uses three fixed inks with their contrast measured on the card fill (scripts/contrast.swift, docs/log/M13.md).
 
-/// Card identities (amber stays for actions).
+/// Card identities (`accentCyan` stays for actions).
 enum CompanionTint {
     // Every colour comes from `Palette` or a module accent (M22 P2-19, M23): one change reaches the window and the panel.
     static let disk = ModuleStyle.of(.spaceLens).accent
@@ -22,7 +22,7 @@ enum CompanionTint {
     // M20 Live tab
     static let cpu = Palette.cpu
     static let gpu = Palette.gpu
-    static let heat = Palette.amber
+    static let heat = Palette.accentCyan
     static let battery = Palette.battery
     static let efficiency = Palette.mint
 
@@ -47,7 +47,7 @@ enum CompanionInk {
     static let primary = Palette.cream
     static let secondary = Palette.secondary
     static let muted = Palette.tertiary
-    /// Dark text on amber and mint fills.
+    /// Dark text on cyan and mint fills.
     static let onAccent = Palette.onAccent
 }
 
@@ -67,7 +67,7 @@ struct CompanionBackdrop: View {
                     .position(x: size.width * 0.10, y: min(size.height * 0.16, 190))
                 pool(Palette.mint, opacity: 0.07, radius: size.width * 0.6)
                     .position(x: size.width * 0.05, y: size.height * 0.70)
-                pool(Palette.amber, opacity: 0.08, radius: size.width * 0.5)
+                pool(Palette.accentCyan, opacity: 0.08, radius: size.width * 0.5)
                     .position(x: size.width * 0.92, y: size.height * 1.0)
             }
         }
@@ -144,7 +144,7 @@ struct CompanionDivider: View {
 /// carries the state, so the symbol is hidden from accessibility.
 struct CompanionWorkingSymbol: View {
     let symbol: String
-    var tint: Color = Palette.amber
+    var tint: Color = Palette.accentCyan
     var size: CGFloat = 30
     @Environment(\.reduceMotionEffective) private var reduceMotion
 

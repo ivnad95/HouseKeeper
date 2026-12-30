@@ -144,7 +144,7 @@ private struct Legend: View {
     }
 
     private func item(_ title: String, _ bytes: UInt64, _ color: Color) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Metrics.tight) {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(title)
             Spacer(minLength: 4)
@@ -206,7 +206,7 @@ struct MemoryAppRow: View {
     var body: some View {
         let state = live.quitStates[app.pid]
         VStack(alignment: .leading, spacing: Metrics.tight) {
-            HStack(spacing: 9) {
+            HStack(spacing: Metrics.control) {
                 Group {
                     if let icon = live.icon(for: app) {
                         Image(nsImage: icon).resizable().interpolation(.high)
@@ -216,7 +216,7 @@ struct MemoryAppRow: View {
                 }
                 .frame(width: 22, height: 22)
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     HStack(spacing: Metrics.inset) {
                         Text(app.name).font(TypeScale.label.weight(.semibold)).foregroundStyle(CompanionInk.primary)
                             .lineLimit(1).truncationMode(.middle)
@@ -248,8 +248,8 @@ struct MemoryAppRow: View {
                 if state == .asked { text.workingText().transition(.blurFade) } else { text.transition(.blurFade) }
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
+        .padding(.horizontal, Metrics.control)
+        .padding(.vertical, Metrics.inset)
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.cream.opacity(hovering ? 0.09 : 0.045))) // tuned
         .onHover { inside in Motion.perform(reduceMotion, Motion.snappy) { hovering = inside } }
         .shake(on: Self.quitFailed(state)) // M25: a quit that didn't take nudges the row once
@@ -287,7 +287,7 @@ struct MemoryAppRow: View {
             } label: {
                 Text(armed ? "Quit?" : "Quit").frame(minWidth: 30)
             }
-            .buttonStyle(CompanionPillButtonStyle(tint: armed ? Palette.accentCyan : Palette.cream, prominent: armed))
+            .buttonStyle(PillButtonStyle(tint: armed ? Palette.accentCyan : Palette.cream, prominent: armed))
             .help(armed ? "Click again to ask \(app.name) to quit." : "Asks \(app.name) to quit, like choosing Quit in its menu.")
             .accessibilityLabel(armed ? "Confirm quit \(app.name)" : "Quit \(app.name)")
         }

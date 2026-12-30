@@ -137,7 +137,7 @@ struct CompanionPopoverView: View {
                         .foregroundStyle(CompanionInk.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Button("Open Settings") { companion.openSettingsPage() }
-                        .buttonStyle(CompanionPillButtonStyle())
+                        .buttonStyle(PillButtonStyle())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -227,8 +227,9 @@ private struct CompanionFooter: View {
                 } icon: {
                     Image(systemName: "sparkles").symbolEffect(.bounce, value: reduceMotion ? 0 : taps)
                 }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(CompanionPrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle())
             .help("Opens HouseKeeper and starts a System Overview scan. Nothing is removed without your review.")
             Text(lastRun)
                 .font(TypeScale.caption.weight(.medium))

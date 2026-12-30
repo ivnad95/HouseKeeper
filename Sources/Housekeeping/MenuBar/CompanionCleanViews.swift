@@ -68,11 +68,11 @@ private struct CleanIdleRow: View {
                     Label(cleaner.scanWasCancelled ? "Scan Again" : "Scan", systemImage: "scope")
                         .symbolEffect(.bounce, value: reduceMotion ? 0 : taps)
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+                .buttonStyle(PillButtonStyle(tint: Palette.freeAction, prominent: true))
                 .accessibilityLabel("Scan for recommended items")
                 .help("Looks for recommended items. Nothing moves until you confirm.")
                 Button("Open Reclaim") { cleaner.companion?.openCleanup() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
             }
         }
@@ -120,12 +120,12 @@ private struct CleanScanningRow: View {
             }
             HStack(spacing: Metrics.compact) {
                 Button("Stop and Review") { cleaner.stopAndKeepResults() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .disabled(done == 0 || cleaner.scanWasCancelled)
                     .help("Keeps completed categories and discards unfinished ones.")
                 Spacer(minLength: 0)
                 Button("Cancel Scan") { cleaner.cancelScan() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .help("Stops looking and discards this scan. Nothing has been moved.")
             }
@@ -193,9 +193,9 @@ private struct CleanFoundView: View {
         } label: {
             Label("Review \(Format.bytes(plan.bytes))…", systemImage: "trash")
         }
-        .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+        .buttonStyle(PillButtonStyle(tint: Palette.freeAction, prominent: true))
         Button("Open Reclaim") { cleaner.companion?.openCleanup() }
-            .buttonStyle(CompanionPillButtonStyle())
+            .buttonStyle(PillButtonStyle())
             .help("Opens Reclaim in the main window, with every category to review.")
     }
 }
@@ -210,12 +210,12 @@ private struct CategoryRow: View {
         HStack(spacing: Metrics.compact) {
             Image(systemName: category.symbol)
                 .font(TypeScale.micro)
-                .foregroundStyle(Palette.amber.opacity(0.9))
+                .foregroundStyle(Palette.accentCyan.opacity(0.9))
                 .frame(width: 16)
                 .accessibilityHidden(true)
             Text(category.title).font(TypeScale.label.weight(.regular)).foregroundStyle(CompanionInk.primary).lineLimit(1)
             Spacer(minLength: 6)
-            Capsule().fill(Palette.amber.opacity(0.55))
+            Capsule().fill(Palette.accentCyan.opacity(0.55))
                 .frame(width: 44 * (grown || reduceMotion ? max(share, 0.04) : 0.04), height: 4)
                 .frame(width: 44, alignment: .leading)
                 .accessibilityHidden(true)
@@ -224,7 +224,7 @@ private struct CategoryRow: View {
                 .frame(minWidth: 58, alignment: .trailing)
         }
         .padding(.horizontal, Metrics.compact)
-        .padding(.vertical, 5)
+        .padding(.vertical, Metrics.inset)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.cream.opacity(0.05)))
         .onAppear { Motion.perform(reduceMotion, Motion.chart.delay(0.25)) { grown = true } }
         .accessibilityElement(children: .combine)
@@ -242,9 +242,9 @@ private struct CleanConfirmView: View {
             HStack(alignment: .top, spacing: Metrics.control) {
                 Image(systemName: "trash.circle.fill")
                     .font(TypeScale.title.weight(.regular))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accentCyan)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text("Move \(Format.items(plan.count)) (\(Format.bytes(plan.bytes))) to the \(TrashWording.name)?")
                         .font(TypeScale.bodyStrong)
                         .fixedSize(horizontal: false, vertical: true)
@@ -307,7 +307,7 @@ private struct CleanConfirmView: View {
             HStack(spacing: Metrics.compact) {
                 Spacer(minLength: 0)
                 Button("Cancel") { cleaner.cancelConfirmation() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button {
                     NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
@@ -315,14 +315,14 @@ private struct CleanConfirmView: View {
                 } label: {
                     Label("Move to \(TrashWording.name)", systemImage: "trash")
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+                .buttonStyle(PillButtonStyle(tint: Palette.freeAction, prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(cleaner.confirmationHeld == nil || cleaner.confirmationHeld?.count == plan.count)
             }
         }
         .padding(Metrics.inner)
-        .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.amber.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).strokeBorder(Palette.amber.opacity(0.35), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.accentCyan.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).strokeBorder(Palette.accentCyan.opacity(0.35), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm moving \(Format.items(plan.count)) to the \(TrashWording.name)")
     }
@@ -392,14 +392,14 @@ private struct CleanDoneView: View {
                         Label("Undo", systemImage: "arrow.uturn.backward")
                             .symbolEffect(.bounce, value: reduceMotion ? 0 : undoTaps)
                     }
-                    .buttonStyle(CompanionPillButtonStyle(tint: Palette.mint))
+                    .buttonStyle(PillButtonStyle(tint: Palette.mint))
                     .help("Puts everything back where it was.")
                 }
                 Button("Open \(TrashWording.name)") { model.openTrash() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
                 Button("Done") { cleaner.done() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
             }
         }
     }
@@ -422,7 +422,7 @@ private struct CleanRestoredView: View {
                 }
                 Spacer(minLength: 0)
                 Button("Done") { cleaner.done() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
             }
             Failures(failures: failures, verb: "couldn't be put back")
         }
@@ -443,7 +443,7 @@ private struct CleanNothingFound: View {
             }
             Spacer(minLength: 0)
             Button("Done") { cleaner.done() }
-                .buttonStyle(CompanionPillButtonStyle())
+                .buttonStyle(PillButtonStyle())
         }
     }
 }

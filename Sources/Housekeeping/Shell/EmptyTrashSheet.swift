@@ -27,7 +27,7 @@ struct EmptyTrashSheet: View {
                 IconTile(symbol: "trash", accent: Palette.warning, size: 48, prominent: true)
                     .symbolEffect(.pulse, isActive: working && !reduceMotion) // M25: Finder is at work
                     .symbolEffectsRemoved(reduceMotion)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text("Empty the \(TrashWording.name)?")
                         .font(TypeScale.title)
                         .accessibilityAddTraits(.isHeader)

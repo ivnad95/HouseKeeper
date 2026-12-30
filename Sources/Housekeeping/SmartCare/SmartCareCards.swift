@@ -42,7 +42,7 @@ struct PartCard: View {
             Spacer(minLength: 8)
             if !selected.isEmpty {
                 Button(cleanTitle) { flow.requestTrash(selected) }
-                    .buttonStyle(SecondaryButtonStyle()) // amber is for the one page action in the header (M22 P2-6)
+                    .buttonStyle(SecondaryButtonStyle()) // the filled style is for the one page action in the header (M22 P2-6)
                     .lineLimit(1)
                     .fixedSize()
                     .accessibilityLabel("Clean \(cleanSize ?? Format.bytes(selectedSize)) from \(part.title)")

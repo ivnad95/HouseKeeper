@@ -158,7 +158,7 @@ struct ReviewView: View {
                 HStack(spacing: Metrics.inner) {
                     Image(systemName: count == 0 ? "circle.dashed" : "checkmark.circle.fill")
                         .font(TypeScale.lead)
-                        .foregroundStyle(count == 0 ? Palette.tertiary : Palette.amber)
+                        .foregroundStyle(count == 0 ? Palette.tertiary : Palette.accentCyan)
                         .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         .accessibilityHidden(true)
                     Text(summary)
@@ -326,7 +326,7 @@ struct TriCheckbox: View {
                 .font(TypeScale.lead)
                 .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 .symbolEffect(.bounce, value: reduceMotion ? ModuleFlow.SelectionState.none : state)
-                .foregroundStyle(enabled ? (state == .none ? Palette.secondary : Palette.amber) : Palette.tertiary)
+                .foregroundStyle(enabled ? (state == .none ? Palette.secondary : Palette.accentCyan) : Palette.tertiary)
                 .frame(width: 24, height: 24) // hit target (M22 HT-1)
                 .contentShape(Rectangle())
         }

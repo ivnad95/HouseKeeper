@@ -27,7 +27,7 @@ struct CompanionDiskCard: View {
         CompanionCard(spacing: Metrics.gap, padding: 16, cornerRadius: Self.cornerRadius, glow: tint) {
             HStack(spacing: Metrics.section) {
                 ring(disk, tint: tint)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     HStack(spacing: Metrics.inset) {
                         Text(disk?.name ?? "Startup disk")
                             .font(TypeScale.captionStrong)
@@ -43,7 +43,7 @@ struct CompanionDiskCard: View {
                         if low { CompanionBadge(text: "Low", tint: Palette.warning) }
                     }
                     if let disk {
-                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        HStack(alignment: .firstTextBaseline, spacing: Metrics.tight) {
                             RollingDiskBytes(bytes: disk.available, countUp: true)
                                 .font(TypeScale.display)
                                 .foregroundStyle(low ? Palette.warning : CompanionInk.primary)
@@ -91,7 +91,7 @@ struct CompanionDiskCard: View {
         let purgeable = space.purgeableNote
         let trash = showsCleanResult ? nil : space.trashNote
         if purgeable != nil || trash != nil {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: Metrics.tight) {
                 if let purgeable {
                     DiskNote(symbol: "arrow.triangle.2.circlepath", text: purgeable, tint: CompanionInk.muted)
                         .help("Finder counts this space as available: macOS frees it (local snapshots, caches it manages) as soon as something needs it.")

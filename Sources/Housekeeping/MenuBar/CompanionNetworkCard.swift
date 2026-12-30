@@ -37,7 +37,7 @@ private struct RateColumn: View {
     @Environment(\.companionOpenCount) private var openCount
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
             HStack(spacing: Metrics.compact) {
                 IconTile(symbol: symbol, accent: tint, size: 24)
                 VStack(alignment: .leading, spacing: -1) {
@@ -51,7 +51,7 @@ private struct RateColumn: View {
                 .frame(height: 24)
                 .id(openCount)
         }
-        .padding(9)
+        .padding(Metrics.control)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous).fill(Palette.cream.opacity(0.045)))
         .accessibilityElement(children: .ignore)
@@ -70,7 +70,7 @@ struct LiveBadge: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Metrics.tight) {
             ZStack {
                 if !reduceMotion {
                     PulseRing(color: Palette.mint).id(pulses)
@@ -81,7 +81,7 @@ struct LiveBadge: View {
             Text("Live").font(TypeScale.caption.weight(.semibold)).foregroundStyle(Palette.mint)
         }
         .padding(.horizontal, Metrics.compact)
-        .padding(.vertical, 3)
+        .padding(.vertical, Metrics.tight)
         .background(Capsule().fill(Palette.mint.opacity(0.12)))
         .onChange(of: rate) { _, new in
             guard let new, new.differsMaterially(from: pulsed) else { return }

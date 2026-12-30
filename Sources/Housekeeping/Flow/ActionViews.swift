@@ -8,7 +8,7 @@ struct ActingView: View {
         if flow.usesScanExperience {
             ScrollView {
                 VStack(spacing: Metrics.section) {
-                    StatusDisc(symbol: "trash", tint: Palette.amber)
+                    StatusDisc(symbol: "trash", tint: Palette.accentCyan)
                     Text("Moving to the \(TrashWording.name)…")
                         .font(TypeScale.title)
                         .multilineTextAlignment(.center)
@@ -51,7 +51,7 @@ struct ActingView: View {
     private var standardActing: some View {
         VStack(spacing: 0) {
             Spacer()
-            StatusDisc(symbol: "trash", tint: Palette.amber)
+            StatusDisc(symbol: "trash", tint: Palette.accentCyan)
             Text("Moving to the \(TrashWording.name)…")
                 .font(TypeScale.title)
                 .accessibilityAddTraits(.isHeader)
@@ -251,7 +251,7 @@ struct FailureLine: Identifiable {
 }
 
 /// "3 items couldn't be moved", opened to the paths and reasons. Shakes once after the screen has settled (M25: a
-/// failure arrived), then holds still; the amber does the rest under Reduce Motion.
+/// failure arrived), then holds still; the colour does the rest under Reduce Motion.
 struct FailureDisclosure: View {
     let failures: [FailureLine]
     let verb: String
@@ -262,7 +262,7 @@ struct FailureDisclosure: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.inset) {
                     ForEach(failures) { failure in
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Metrics.pair) {
                             Text(Format.path(failure.path, roots: roots)).font(TypeScale.caption).lineLimit(1).truncationMode(.middle)
                             Text(failure.reason).font(TypeScale.fine).foregroundStyle(Palette.tertiary)
                         }
@@ -334,7 +334,7 @@ struct GlassProgressBar: View {
             let clampedFraction = min(max(fraction, 0), 1)
             let width = max(14, geometry.size.width * clampedFraction)
             let done = fraction >= 1
-            let tint = done ? Palette.mint : Palette.amber
+            let tint = done ? Palette.mint : Palette.accentCyan
 
             ZStack(alignment: .leading) {
                 // Liquid fill
@@ -362,7 +362,7 @@ struct GlassProgressBar: View {
                         if !reduceMotion {
                             SweepBand(phase: Double(sweeps))
                                 .clipShape(Capsule())
-                                .animation(Motion.screen, value: sweeps)
+                                .motionAnimation(Motion.screen, value: sweeps)
                         }
                     }
                     .shadow(color: tint.opacity(0.70), radius: 10)

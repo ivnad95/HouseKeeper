@@ -149,7 +149,7 @@ struct PartProgressRow: View {
         .accessibilityValue(accessibilityValue)
     }
 
-    private var isWaiting: Bool { state == .waiting }
+    private var isWaiting: Bool { state == .waiting || state == .stopped }
 
     private var icon: some View {
         IconTile(symbol: part.symbol, accent: part.accent, size: 32)
@@ -161,6 +161,8 @@ struct PartProgressRow: View {
         switch state {
         case .waiting:
             Text("Waiting").font(TypeScale.body).foregroundStyle(Palette.secondary)
+        case .stopped:
+            Text("Stopped").font(TypeScale.body).foregroundStyle(Palette.secondary)
         case .scanning:
             Text("Scanning…").font(TypeScale.body).foregroundStyle(Palette.cream)
         case .done(let summary):
@@ -186,6 +188,7 @@ struct PartProgressRow: View {
     private var accessibilityValue: String {
         switch state {
         case .waiting: "Waiting"
+        case .stopped: "Stopped before it finished"
         case .scanning: "Scanning"
         case .done(let summary):
             (["Finished", summary.valueText] + [summary.needsFullDiskAccess ? "Needs Full Disk Access" : nil]).compactMap { $0 }

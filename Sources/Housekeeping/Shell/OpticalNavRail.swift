@@ -141,7 +141,7 @@ struct OpticalNavRail: View {
             HStack(spacing: 10) {
                 BrandMark(side: 32)
                 if !collapsed {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: Metrics.pair) {
                         Text("HouseKeeper")
                             .font(TypeScale.headline)
                             .foregroundStyle(Palette.cream)
@@ -353,7 +353,7 @@ private struct OpticalNavRow: View {
         let accent = Palette.freeAction
         let highContrast = contrast == .increased || GlassSupport.forceHighContrast
         Button(action: action) {
-            HStack(spacing: 11) {
+            HStack(spacing: Metrics.inner) {
                 Image(systemName: item.symbol)
                     .font(.system(size: 15, weight: selected ? .semibold : .regular))
                     .accessibilityHidden(true)

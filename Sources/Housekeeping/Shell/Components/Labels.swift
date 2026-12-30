@@ -19,7 +19,7 @@ struct Badge: View {
             .motionAnimation(Motion.snappy, value: text)
             // Accent text on a fill of the same accent fails contrast; the fill carries the tint (M22 CT-3).
             .foregroundStyle(tint == Palette.cream ? Palette.secondary : Palette.cream)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, Metrics.inset)
             .padding(.vertical, 2.5) // tuned
             .background(Capsule().fill(tint.opacity(tint == Palette.cream ? 0.09 : 0.16)))
     }

@@ -83,7 +83,7 @@ private struct DriveRow: View {
         VStack(alignment: .leading, spacing: Metrics.inset) {
             HStack(spacing: Metrics.control) {
                 IconTile(symbol: "externaldrive.fill", accent: CompanionTint.drives, size: 30)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     Text(drive.name).font(TypeScale.rowTitle).foregroundStyle(CompanionInk.primary)
                         .lineLimit(2).truncationMode(.middle)
                         .help(drive.name)
@@ -100,7 +100,7 @@ private struct DriveRow: View {
                     bounces += 1
                     companion.eject(drive)
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: Metrics.tight) {
                         // M25 review: the button's own symbol pulses while the drive ejects (no spinner, no sweep).
                         Image(systemName: "eject.fill")
                             .symbolEffect(.bounce, value: reduceMotion ? 0 : bounces)
@@ -111,7 +111,7 @@ private struct DriveRow: View {
                     }
                 }
                 // Our own pill: a disabled system button would take its dimmed colour from the system appearance.
-                .buttonStyle(CompanionPillButtonStyle())
+                .buttonStyle(PillButtonStyle())
                 .disabled(ejecting)
 #if HOUSEKEEPER_DEV
                 .disabled(companion.isDevelopmentRoot)

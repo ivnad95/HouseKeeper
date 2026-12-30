@@ -503,7 +503,7 @@ struct ScanClassificationSummary: View {
         var seen = Set<String>()
         for category in flow.result?.categories ?? [] {
             for item in category.items where seen.insert(item.id).inserted {
-                let tier = CleaningTierClassifier.tier(for: item, category: category, work: flow.pendingWork)
+                let tier = flow.classification(for: item, category: category)
                 counts[tier, default: 0] += 1
             }
         }

@@ -23,6 +23,7 @@ final class ModuleFlow {
     var result: ModuleResult? {
         didSet {
             index = ResultIndex(result)
+            categoriesByID = Dictionary((result?.categories ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             summary = SelectionSummary(index: index, selection: selection)
             recomputeHeld()
             refreshClassificationPaths()
@@ -37,6 +38,8 @@ final class ModuleFlow {
     /// M26 P19: per-result and per-selection caches behind `selectedItems`, `items(in:)`, `state(ofGroup:)` and
     /// friends; rebuilt in the `didSet`s above and below, read by the screens (see ModuleFlowSelection.swift).
     private(set) var index = ResultIndex.empty
+    /// Every row asks for its category to show its classification, so the lookup is built once per result.
+    private(set) var categoriesByID: [String: CategoryResult] = [:]
     private(set) var summary = SelectionSummary.empty
     /// What the selected items' pre-check says about moving them as they are: locked items, items this account or
     /// the helper can't move, macOS-protected items are held; the rest is movable. Folded so a folder and something
@@ -136,8 +139,7 @@ final class ModuleFlow {
     }
 
     func classification(for item: ScanItem) -> CleaningTier {
-        let category = result?.categories.first { $0.id == item.category }
-        return classification(for: item, category: category)
+        classification(for: item, category: categoriesByID[item.category])
     }
 
     /// Coalesces repeated requests so a scan that publishes partial results can't keep cancelling the checks.
@@ -333,9 +335,7 @@ final class ModuleFlow {
     func review(tier: CleaningTier) {
         guard let result else { return }
         for category in result.categories {
-            if category.items.contains(where: {
-                CleaningTierClassifier.tier(for: $0, category: category, work: pendingWork) == tier
-            }) {
+            if category.items.contains(where: { classification(for: $0, category: category) == tier }) {
                 focusedGroupID = category.info.group.id
                 focusedCategoryID = category.id
                 search = ""
@@ -365,9 +365,8 @@ final class ModuleFlow {
                 || ($0.ownerName?.localizedCaseInsensitiveContains(query) ?? false)
         }
         if usesScanExperience, let reviewTier {
-            filtered = filtered.filter {
-                CleaningTierClassifier.tier(for: $0, category: category, work: pendingWork) == reviewTier
-            }
+            // The same classification the rows show, so a filter never lists a row marked as something else.
+            filtered = filtered.filter { classification(for: $0, category: category) == reviewTier }
         }
         switch sort {
         case .size: return filtered.sorted { $0.allocatedSize > $1.allocatedSize }

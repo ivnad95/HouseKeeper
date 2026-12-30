@@ -19,7 +19,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
     var icon: RowIcon?
     var iconSize: CGFloat = 28
     var selected = false
-    var accent: Color = Palette.amber
+    var accent: Color = Palette.accentCyan
     var minHeight: CGFloat = Metrics.rowHeight
     var titleTruncation: Text.TruncationMode = .tail
     /// Small glyph after the title (e.g. "review before removing").
@@ -32,7 +32,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     init(title: String, subtitle: String? = nil, value: String? = nil, icon: RowIcon? = nil, iconSize: CGFloat = 28,
-         selected: Bool = false, accent: Color = Palette.amber, minHeight: CGFloat = Metrics.rowHeight,
+         selected: Bool = false, accent: Color = Palette.accentCyan, minHeight: CGFloat = Metrics.rowHeight,
          titleTruncation: Text.TruncationMode = .tail, titleSymbol: (name: String, color: Color, label: String)? = nil,
          selection: Namespace.ID? = nil, working: Bool = false, classification: CleaningTier? = nil,
          @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
@@ -58,7 +58,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
             leading
             if let icon { iconView(icon) }
             VStack(alignment: .leading, spacing: Metrics.pair) {
-                HStack(spacing: 5) {
+                HStack(spacing: Metrics.tight) {
                     Text(title)
                         .font(TypeScale.body.weight(selected ? .semibold : .regular))
                         .foregroundStyle(Palette.cream)
@@ -95,7 +95,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
             }
         }
         .padding(.horizontal, Metrics.control)
-        .padding(.vertical, 5)
+        .padding(.vertical, Metrics.tight)
         .frame(minHeight: minHeight)
         .background { highlight }
         .pressable(in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous), lift: false) // M26 D3
@@ -104,7 +104,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
     private func subtitleText(_ subtitle: String) -> some View {
         Text(subtitle)
             .font(TypeScale.caption)
-            // Cream inside the selected capsule: secondary fell to 3.7:1 on amber over a lit card (M26 D2).
+            // Cream inside the selected capsule: secondary fell to 3.7:1 on the tint over a lit card (M26 D2).
             .foregroundStyle(selected ? Palette.cream : Palette.tertiary)
             .monospacedDigit()
             .lineLimit(1)
@@ -140,7 +140,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
 
 extension ListRow where Leading == EmptyView, Trailing == EmptyView {
     init(title: String, subtitle: String? = nil, value: String? = nil, icon: RowIcon? = nil, iconSize: CGFloat = 28,
-         selected: Bool = false, accent: Color = Palette.amber, minHeight: CGFloat = Metrics.rowHeight,
+         selected: Bool = false, accent: Color = Palette.accentCyan, minHeight: CGFloat = Metrics.rowHeight,
          working: Bool = false) {
         self.init(title: title, subtitle: subtitle, value: value, icon: icon, iconSize: iconSize, selected: selected,
                   accent: accent, minHeight: minHeight, working: working, leading: { EmptyView() }, trailing: { EmptyView() })

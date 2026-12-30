@@ -32,7 +32,7 @@ struct CompanionTabBar: View {
                         Text(title(tab)).font(TypeScale.label.weight(.semibold)).lineLimit(1)
                         if tab == .drives {
                             Text("\(drives)").font(TypeScale.captionStrong).monospacedDigit()
-                                .padding(.horizontal, Metrics.inset).padding(.vertical, 1)
+                                .padding(.horizontal, Metrics.inset).padding(.vertical, Metrics.pair)
                                 .background(Capsule().fill(Palette.cream.opacity(0.14)))
                         }
                     }
@@ -102,7 +102,7 @@ struct CompanionLiveTab: View {
                             .font(TypeScale.note).foregroundStyle(CompanionInk.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Open Settings") { companion.openSettingsPage() }
-                            .buttonStyle(CompanionPillButtonStyle())
+                            .buttonStyle(PillButtonStyle())
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -159,8 +159,8 @@ private struct VitalTile: View {
     var body: some View {
         let content = tileContent()
         Button(action: select) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: Metrics.tight) {
+                HStack(spacing: Metrics.tight) {
                     Image(systemName: content.symbol).font(TypeScale.micro).foregroundStyle(content.tint)
                     Text(content.title).font(TypeScale.micro).foregroundStyle(CompanionInk.muted)
                         .lineLimit(1)

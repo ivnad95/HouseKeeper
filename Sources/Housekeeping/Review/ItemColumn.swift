@@ -61,7 +61,7 @@ struct ItemColumn: View {
         VStack(alignment: .leading, spacing: Metrics.control) {
             HStack(spacing: Metrics.inner) {
                 IconTile(symbol: category.info.symbol, accent: (flow.style ?? ModuleStyle.of(flow.module)).accent, size: 36)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     Text(category.info.title).font(TypeScale.columnTitle).accessibilityAddTraits(.isHeader)
                     Text(category.items.isEmpty ? "None" : "\(Format.bytes(category.totalSize)) · \(Format.items(category.items.count))")
                         .font(TypeScale.caption)
@@ -255,7 +255,7 @@ private struct ProjectHeader: View {
             TriCheckbox(state: flow.state(of: group.items), enabled: group.items.contains(where: \.canTrash),
                         label: "All from \(group.name)") { flow.toggleAll(group.items) }
             IconTile(symbol: "folder", accent: IconTile.neutral, size: 20)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Metrics.pair) {
                 HStack(spacing: Metrics.tight) {
                     Text(group.name).font(TypeScale.rowTitle).lineLimit(1)
                     Badge(text: "\(group.items.count)")

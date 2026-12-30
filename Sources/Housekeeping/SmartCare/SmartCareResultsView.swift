@@ -34,7 +34,7 @@ struct SmartCareResultsView: View {
                             AccessCard(parts: needing) { model.openFullDiskAccess() }
                         }
                         if let report = model.report {
-                            let stopped = report.summaries.filter { $0.note == "Stopped before this check finished." }
+                            let stopped = report.summaries.filter { $0.wasStopped }
                             if !stopped.isEmpty {
                                 Text("Not finished: " + ListFormatter.localizedString(byJoining: stopped.map { $0.part.title }) + ".")
                                     .font(TypeScale.caption)
@@ -166,7 +166,7 @@ struct SmartCareResultsView: View {
         let total = items.reduce(Int64(0)) { $0 + $1.allocatedSize }
         let selectedCount = items.filter { flow.isSelected($0) }.count
         let needsAccess = model.summary(part)?.needsFullDiskAccess ?? false
-        let stopped = model.summary(part)?.note == "Stopped before this check finished."
+        let stopped = model.summary(part)?.wasStopped ?? false
         return HStack(spacing: Metrics.control) {
             TriCheckbox(state: flow.state(of: items), enabled: items.contains(where: \.canTrash),
                         label: "Select all in \(part.title)") {
@@ -183,7 +183,7 @@ struct SmartCareResultsView: View {
                         Text(part.title)
                             .font(TypeScale.bodyStrong)
                             .foregroundStyle(Palette.textPrimary)
-                        Text(stopped ? "Stopped before this check finished." : part.cardDetail)
+                        Text(stopped ? SmartCarePartSummary.stoppedNote : part.cardDetail)
                             .font(TypeScale.caption)
                             .foregroundStyle(Palette.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -216,10 +216,10 @@ struct SmartCareResultsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(OverviewResultRowStyle())
+            .buttonStyle(PressScaleStyle(scale: 0.99))
             .disabled(items.isEmpty)
             .accessibilityLabel("Review \(part.title)")
-            .accessibilityValue(stopped ? "Stopped before this check finished." :
+            .accessibilityValue(stopped ? SmartCarePartSummary.stoppedNote :
                 "\(Format.items(items.count)), \(Format.bytes(total)), \(selectedCount) selected"
                 + (needsAccess ? ", needs Full Disk Access" : ""))
         }
@@ -334,13 +334,5 @@ struct SmartCareResultsView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(detail)
-    }
-}
-
-/// Keeps the explanation readable when a check has no items to review.
-private struct OverviewResultRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

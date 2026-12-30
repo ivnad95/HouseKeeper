@@ -80,8 +80,8 @@ struct SidebarDiskIndicator: View {
     }
 
     private func details(_ space: DiskSpaceModel) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: Metrics.pair) {
+            HStack(spacing: Metrics.tight) {
                 if let disk = space.disk {
                     RollingDiskBytes(bytes: disk.available, suffix: " free")
                 } else {
@@ -124,7 +124,7 @@ struct SidebarDiskIndicator: View {
                                 RollingDiskBytes(bytes: trash.bytes, suffix: " in the \(TrashWording.name)")
                             }
                         }
-                        .buttonStyle(SidebarTrashLinkStyle(ink: trash.locked ? Palette.warning : Palette.secondary))
+                        .buttonStyle(LinkButtonStyle(ink: trash.locked ? Palette.warning : Palette.secondary, padded: false))
                         .help(trash.locked ? "Allow HouseKeeper in Full Disk Access to measure the \(TrashWording.name)"
                                            : "Empty the \(TrashWording.name) on every disk (asks first)")
                         .accessibilityLabel(trash.locked ? "\(TrashWording.name) needs access" : "Empty the \(TrashWording.name), " + trash.text)
@@ -189,21 +189,5 @@ struct SidebarDiskIndicator: View {
         .onChange(of: space.emptying) { was, now in
             if was, !now, space.trash.map({ $0.isMeasured && $0.items == 0 }) ?? false { bursts += 1 }
         }
-    }
-}
-
-/// The sidebar's Trash line as a quiet link: `ink` at rest, cream under the pointer, no extra padding so the
-/// details block keeps its height (M24).
-private struct SidebarTrashLinkStyle: ButtonStyle {
-    let ink: Color
-    @State private var hovering = false
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(hovering ? Palette.cream : ink)
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Rectangle())
-            .onHover { inside in Motion.perform(reduceMotion, Motion.quick) { hovering = inside } }
     }
 }

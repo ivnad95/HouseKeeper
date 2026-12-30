@@ -39,7 +39,7 @@ struct WorkingLensVisible: PreferenceKey {
 /// A soft track with a static arc under Reduce Motion.
 struct WorkingSpinner: View {
     var size: CGFloat = 14
-    var tint: Color = Palette.amber
+    var tint: Color = Palette.accentCyan
 
     var body: some View {
         let lineWidth = max(1.6, size / 7)
@@ -108,9 +108,9 @@ private struct RollingNumber: ViewModifier {
 /// button itself stays, disabled, so VoiceOver keeps the control; the font comes from the context.
 struct WorkingLabel: View {
     let text: String
-    var tint: Color = Palette.amber
+    var tint: Color = Palette.accentCyan
 
-    init(_ text: String, tint: Color = Palette.amber) {
+    init(_ text: String, tint: Color = Palette.accentCyan) {
         self.text = text
         self.tint = tint
     }
@@ -202,12 +202,12 @@ struct ScanPathLabel: View {
 
     var body: some View {
         Sampled(every: .milliseconds(120), read) { path in
-            HStack(spacing: 7) {
+            HStack(spacing: Metrics.inset) {
                 HStack(spacing: 4) {
                     Circle()
-                        .fill(Palette.amber)
+                        .fill(Palette.accentCyan)
                         .frame(width: 5, height: 5)
-                        .shadow(color: Palette.amber.opacity(0.85), radius: 3)
+                        .shadow(color: Palette.accentCyan.opacity(0.85), radius: 3)
                     Image(systemName: "folder")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Palette.cream.opacity(0.75))

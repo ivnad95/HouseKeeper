@@ -12,7 +12,7 @@ struct CompanionActionsCard: View {
 
     var body: some View {
         CompanionCard {
-            CompanionCardHeader(symbol: "bolt.fill", tint: Palette.amber, title: "Quick Actions",
+            CompanionCardHeader(symbol: "bolt.fill", tint: Palette.accentCyan, title: "Quick Actions",
                                 subtitle: "Each one asks before it runs") { EmptyView() }
             FreeUpRow(summary: actions.freeUpPlan.summary, isOpen: actions.open == .freeUp,
                       isRunning: actions.open == .freeUp && actions.isRunning,
@@ -88,7 +88,7 @@ extension CompanionQuickActions.Action {
         case .freeMemory: CompanionTint.memory
         case .quitIdle: CompanionTint.compressed
         case .flushDNS: CompanionTint.download
-        case .freeUp: Palette.amber
+        case .freeUp: Palette.accentCyan
         }
     }
 }
@@ -107,9 +107,9 @@ private struct FreeUpRow: View {
         Button(action: onTap) {
             HStack(spacing: Metrics.control) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.amber.opacity(isOpen ? 0.35 : 0.22))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.accentCyan.opacity(isOpen ? 0.35 : 0.22))
                     // M25 review: the row's own symbol pulses while it runs (no spinner in this window).
-                    Image(systemName: "sparkles").font(TypeScale.subtitle.weight(.semibold)).foregroundStyle(Palette.amber)
+                    Image(systemName: "sparkles").font(TypeScale.subtitle.weight(.semibold)).foregroundStyle(Palette.accentCyan)
                         .symbolEffect(.bounce, value: reduceMotion ? false : isOpen)
                         .symbolEffect(.pulse, isActive: isRunning && !reduceMotion)
                         .symbolEffectsRemoved(reduceMotion)
@@ -127,9 +127,9 @@ private struct FreeUpRow: View {
             .padding(Metrics.control)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
-                .fill(Palette.amber.opacity(isOpen ? 0.18 : hovering ? 0.15 : 0.11)))
+                .fill(Palette.accentCyan.opacity(isOpen ? 0.18 : hovering ? 0.15 : 0.11)))
             .overlay(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous)
-                .strokeBorder(Palette.amber.opacity(isOpen ? 0.6 : 0.3), lineWidth: 1))
+                .strokeBorder(Palette.accentCyan.opacity(isOpen ? 0.6 : 0.3), lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: Metrics.panelRowRadius, style: .continuous))
         }
         .buttonStyle(PressScaleStyle(scale: 0.98))
@@ -156,7 +156,7 @@ private struct ActionTile: View {
 
     var body: some View {
         Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: Metrics.control) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous).fill(action.tint.opacity(isOpen ? 0.3 : 0.18))
                     // M25 review: the tile's own symbol pulses while its action runs (no spinner in this window).

@@ -12,7 +12,8 @@ import SwiftUI
 // - Colour: `Palette`; semantic text, action and classification colours are listed in Theme.swift.
 // - Surfaces: outer containers use `glassSurface`; rows and chips inside them use quiet fills.
 // - Components: `PrimaryButtonStyle`, `SecondaryButtonStyle`, `DestructiveButtonStyle`, `LensQuietButtonStyle`,
-//   `LinkButtonStyle`, `Chip`, `Badge`, `ListRow`, and the shared empty, loading and error states.
+//   `LinkButtonStyle`, `PillButtonStyle` (no glass: menu bar and panels), `PressScaleStyle`,
+//   `Chip`, `Badge`, `ListRow`, and the shared empty, loading and error states.
 // - Motion: `Motion.perform` for explicit changes and `View.motionAnimation` for implicit ones.
 
 /// Design v2 type scale. Numbers always use `.monospacedDigit()` so they don't jitter while they roll.
@@ -64,8 +65,8 @@ enum TypeScale {
     static let cardStat = Font.system(size: 24, weight: .bold, design: .rounded)
 }
 
-/// Design v2 spacing. The scale names the steps the app actually uses (M22 P2-20); 1, 3, 5, 7, 9 and 11 stay
-/// literals until a visual pass folds them.
+/// Design v2 spacing. The scale names the steps the app actually uses (M22 P2-20). Literals remain only
+/// for drawn detail that isn't layout: hairlines, bezels, the inset of a fill inside its track.
 enum Metrics {
     /// A title from its subtitle.
     static let pair: CGFloat = 2

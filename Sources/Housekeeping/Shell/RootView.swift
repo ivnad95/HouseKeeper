@@ -194,19 +194,20 @@ struct RootView: View {
 #endif
     }
 
-    /// Room kept clear for the dock below every screen.
-    static func dockInset(collapsed: Bool) -> CGFloat { collapsed ? 16 : 96 }
+    /// Room kept clear for the dock below every screen. While the dock hides itself, its "Navigation" button still
+    /// sits at the bottom centre (24 pt tall, 20 pt from the edge), so content and page footers stop above that.
+    static func dockInset(collapsed: Bool) -> CGFloat { collapsed ? 48 : 98 }
 
-    /// Content that scrolls past the dock's top edge fades out over a few points and is hidden below it, so text
+    /// Content that scrolls past the dock's top edge fades out over a few points and is hidden behind it, so text
     /// never shows through the dock's glass (most visible in the macOS 14–25 fallback). Screens lay out above the
     /// inset, so nothing at rest is affected.
     static func dockEdgeMask(collapsed: Bool) -> some View {
         let inset = dockInset(collapsed: collapsed)
-        let fade: CGFloat = min(14, inset)
+        let fade: CGFloat = 8 // shorter than a page footer's own bottom padding
         return VStack(spacing: 0) {
             Color.black
             LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
-            Color.clear.frame(height: inset - fade)
+            Color.clear.frame(height: inset)
         }
     }
 
@@ -306,7 +307,7 @@ struct Banner: View {
         .font(TypeScale.caption)
         .foregroundStyle(Palette.cream)
         .padding(.horizontal, Metrics.inner)
-        .padding(.vertical, 5)
+        .padding(.vertical, Metrics.inset)
         .glassCapsule(tint: tint.opacity(0.18))
     }
 }

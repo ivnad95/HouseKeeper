@@ -543,7 +543,7 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
             ctx.strokePath()
 
             let iconTints: [Color] = [
-                Palette.pool, Palette.mint, Palette.cream, Palette.amber,
+                Palette.pool, Palette.mint, Palette.cream, Palette.accentCyan,
                 Palette.auroraWarm, Palette.sunset, Palette.cream.opacity(0.75)
             ]
             let tileSize: CGFloat = 11

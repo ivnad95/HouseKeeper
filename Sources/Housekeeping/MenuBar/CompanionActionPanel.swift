@@ -61,7 +61,7 @@ struct ActionPanel: View {
         HStack(spacing: Metrics.compact) {
             Spacer(minLength: 0)
             Button("Cancel") { actions.close() }
-                .buttonStyle(CompanionPillButtonStyle())
+                .buttonStyle(PillButtonStyle())
                 .keyboardShortcut(.cancelAction) // Escape cancels here, not the whole window (M22 KB-8)
             if action != .quitIdle || !actions.idleApps.isEmpty {
                 Button {
@@ -70,7 +70,7 @@ struct ActionPanel: View {
                 } label: {
                     Label(confirmTitle, systemImage: action.symbol)
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.amber, prominent: true))
+                .buttonStyle(PillButtonStyle(tint: Palette.accentCyan, prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled((action == .quitIdle && actions.selectedIdleApps.isEmpty)
                           || (action == .freeUp && actions.freeUpPlan.selectedParts.isEmpty))
@@ -143,7 +143,7 @@ private struct RouteNote: View {
                                  : "Runs through HouseKeeper's helper, so no password is needed.")
         } icon: {
             Image(systemName: asksForPassword ? "key.fill" : "checkmark.shield.fill")
-                .foregroundStyle(asksForPassword ? Palette.amber : Palette.mint)
+                .foregroundStyle(asksForPassword ? Palette.accentCyan : Palette.mint)
         }
         .font(TypeScale.footnote)
         .foregroundStyle(CompanionInk.muted)
@@ -161,7 +161,7 @@ private struct IdleAppsList: View {
                 Text("Measuring apps…").font(TypeScale.caption).foregroundStyle(CompanionInk.muted)
             }
         } else if !actions.idleApps.isEmpty {
-            VStack(spacing: 3) {
+            VStack(spacing: Metrics.tight) {
                 ForEach(Array(actions.idleApps.enumerated()), id: \.element.id) { index, idle in
                     IdleAppRow(app: idle.app, unused: idle.unused, icon: live.icon(for: idle.app),
                                selected: actions.idleSelection.contains(idle.app.pid),
@@ -180,14 +180,14 @@ private struct FreeUpPartsList: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: Metrics.tight) {
             ForEach(Array(actions.freeUpPlan.parts.enumerated()), id: \.element.id) { index, part in
                 let selected = actions.freeUpPlan.selected.contains(part.kind)
                 Button { actions.toggleFreeUpPart(part.kind) } label: {
                     HStack(spacing: Metrics.compact) {
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .font(TypeScale.subtitle)
-                            .foregroundStyle(selected ? Palette.amber : CompanionInk.muted)
+                            .foregroundStyle(selected ? Palette.accentCyan : CompanionInk.muted)
                             .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         Text(part.title).font(TypeScale.note.weight(.semibold)).foregroundStyle(CompanionInk.primary)
                             .lineLimit(1).layoutPriority(1)
@@ -229,7 +229,7 @@ private struct IdleAppRow: View {
             HStack(spacing: Metrics.compact) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(TypeScale.subtitle)
-                    .foregroundStyle(selected ? Palette.amber : CompanionInk.muted)
+                    .foregroundStyle(selected ? Palette.accentCyan : CompanionInk.muted)
                     .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                 Group {
                     if let icon { Image(nsImage: icon).resizable().interpolation(.high) } else { Image(systemName: "app.dashed").resizable() }
@@ -280,7 +280,7 @@ private struct ResultView: View {
                 .symbolEffect(.bounce, value: result)
                 .symbolEffectsRemoved(reduceMotion)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Metrics.tight) {
                 Text(result.title).font(TypeScale.bodyStrong).foregroundStyle(CompanionInk.primary)
                 if !result.detail.isEmpty {
                     Text(result.detail).font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
@@ -292,7 +292,7 @@ private struct ResultView: View {
         .accessibilityElement(children: .combine)
         HStack {
             Spacer(minLength: 0)
-            Button("Done", action: done).buttonStyle(CompanionPillButtonStyle())
+            Button("Done", action: done).buttonStyle(PillButtonStyle())
         }
     }
 }

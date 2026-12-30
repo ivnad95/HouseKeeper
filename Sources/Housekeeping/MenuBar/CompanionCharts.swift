@@ -98,7 +98,7 @@ struct UsageRing: View {
                 .rotationEffect(.degrees(-90))
                 .shadow(color: tint.opacity(0.55), radius: 6)
             if busy {
-                CometRing(color: Palette.amber, lineWidth: 2.5)
+                CometRing(color: Palette.accentCyan, lineWidth: 2.5)
                     .padding(lineWidth + 4)
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }

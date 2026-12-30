@@ -37,7 +37,7 @@ struct CompanionCardHeader<Trailing: View>: View {
     var body: some View {
         HStack(spacing: Metrics.control) {
             IconTile(symbol: symbol, accent: tint, size: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Metrics.pair) {
                 Text(title).font(TypeScale.bodyStrong).foregroundStyle(CompanionInk.primary)
                     .lineLimit(1).accessibilityAddTraits(.isHeader)
                 let subtitleText = Text(subtitle).font(TypeScale.caption).foregroundStyle(CompanionInk.muted).lineLimit(1)
@@ -75,7 +75,7 @@ struct CompanionTrashCard: View {
                 switch trash?.state {
                 case .needsFullDiskAccess?:
                     Button("Allow…") { model.openFullDiskAccessSettings() }
-                        .buttonStyle(CompanionPillButtonStyle(tint: Palette.warning))
+                        .buttonStyle(PillButtonStyle(tint: Palette.warning))
                         .help("macOS protects the \(TrashWording.name). Opens System Settings › Privacy & Security › Full Disk Access.")
                         .accessibilityLabel("Allow Full Disk Access")
                         .accessibilityHint("Opens Privacy & Security, Full Disk Access, in System Settings")
@@ -87,7 +87,7 @@ struct CompanionTrashCard: View {
                     } label: {
                         Image(systemName: "arrow.up.forward.app").padding(.horizontal, -3)
                     }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .help("Open \(TrashWording.name) in Finder. Space returns once you empty it there.")
                     .accessibilityLabel("Open \(TrashWording.name)")
                 }
