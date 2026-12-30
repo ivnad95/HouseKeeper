@@ -333,7 +333,7 @@ private struct StorageAtlasLandscapeView: View {
                         tint: LensColors.accent,
                         title: candidates.isEmpty ? "No cleanup candidates yet" : "No cleanup candidates here",
                         message: candidates.isEmpty
-                            ? "Run a scan in Reclaim first. The map then marks items from that scan when you choose Cleanup candidates."
+                            ? "Run a scan in Reclaim first. The map then marks items from that scan when you choose Reclaim candidates."
                             : "None of the items in this folder were marked by your last Reclaim scan. Switch to All files to see everything."
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

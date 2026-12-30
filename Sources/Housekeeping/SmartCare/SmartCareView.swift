@@ -24,11 +24,7 @@ struct SmartCareView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .motionAnimation(Motion.screen, value: flow.phase)
-        .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
-                             set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
-            ConfirmTrashSheet(flow: flow, items: pending.items)
-        }
+        .hostsFlow(flow)
     }
 }
 
@@ -43,7 +39,6 @@ struct SmartCareLanding: View {
 }
 
 struct SystemOverviewDashboard: View {
-    @State private var showStatus = false
     @Environment(AppModel.self) private var app
     let model: SmartCareModel
     let flow: ModuleFlow
@@ -51,17 +46,7 @@ struct SystemOverviewDashboard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.section) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        header
-                        Spacer()
-                        statusButton
-                    }
-                    VStack(alignment: .leading, spacing: Metrics.compact) {
-                        header
-                        statusButton
-                    }
-                }
+                header
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: Metrics.gap) {
                         brandHero.frame(minWidth: 300, idealWidth: 300, maxWidth: .infinity)
@@ -73,7 +58,6 @@ struct SystemOverviewDashboard: View {
                     }
                 }
                 includedChecks
-                quickActions
             }
             .padding(.horizontal, Metrics.page)
             .padding(.vertical, Metrics.section)
@@ -96,21 +80,6 @@ struct SystemOverviewDashboard: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var statusButton: some View {
-        Button { showStatus.toggle() } label: {
-            Label("System status", systemImage: "gauge.with.dots.needle.50percent")
-        }
-        .buttonStyle(SecondaryButtonStyle(compact: true))
-        .popover(isPresented: $showStatus) {
-            VStack(spacing: Metrics.control) {
-                scanStatus
-                diskStatus
-            }
-            .frame(width: 320)
-            .padding(Metrics.section)
-        }
     }
 
     private var brandHero: some View {
@@ -251,83 +220,6 @@ struct SystemOverviewDashboard: View {
                 }
             }
         }
-    }
-
-    private var scanStatus: some View {
-        statusPill(symbol: "clock.arrow.circlepath", label: "Last scan", value: lastRun)
-            .padding(Metrics.inner).insetSurface(cornerRadius: Metrics.panelRadius)
-    }
-
-    private var diskStatus: some View {
-        statusPill(symbol: "internaldrive", label: "Available storage", value: app.diskSpace.freeText ?? "Reading…")
-            .padding(Metrics.inner).insetSurface(cornerRadius: Metrics.panelRadius)
-    }
-
-    private func statusPill(symbol: String, label: String, value: String) -> some View {
-        HStack(spacing: Metrics.inset) {
-            Image(systemName: symbol).foregroundStyle(Palette.freeAction).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label).font(TypeScale.caption).foregroundStyle(Palette.secondary)
-                Text(value).font(TypeScale.label).foregroundStyle(Palette.cream)
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var quickActions: some View {
-        VStack(alignment: .leading, spacing: Metrics.control) {
-            Text("Open a module")
-                .font(TypeScale.headline)
-                .foregroundStyle(Palette.cream)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: Metrics.compact)],
-                      spacing: Metrics.compact) {
-                diagnosticCard(title: "Reclaim", detail: "Review caches, logs and temporary files.",
-                               symbol: "leaf", accent: Palette.freeAction) { jump(to: .cleanup) }
-                diagnosticCard(title: "Resource Monitor", detail: "Inspect resources and maintenance tasks.",
-                               symbol: "waveform.path.ecg", accent: Palette.mint) { jump(to: .performance) }
-                diagnosticCard(title: "Privacy & Integrity", detail: "Review privacy traces and permissions.",
-                               symbol: "shield.lefthalf.filled", accent: Palette.auroraWarm) { jump(to: .protection) }
-                diagnosticCard(title: "App Manager", detail: "Inspect installed apps and leftovers.",
-                               symbol: "square.grid.2x2", accent: Palette.auroraWarm) { jump(to: .applications) }
-            }
-        }
-    }
-
-    private func diagnosticCard(
-        title: String,
-        detail: String,
-        symbol: String,
-        accent: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: Metrics.control) {
-                IconTile(symbol: symbol, accent: accent, size: 36)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Metrics.tight) {
-                    Text(title).font(TypeScale.bodyStrong).foregroundStyle(Palette.cream)
-                    Text(detail)
-                        .font(TypeScale.caption)
-                        .foregroundStyle(Palette.secondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-            .padding(Metrics.inner)
-            .glassSurface(cornerRadius: Metrics.panelRadius, elevation: .rest)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityHint(detail)
     }
 
     private func jump(to module: ModuleID) {

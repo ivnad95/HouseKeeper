@@ -381,7 +381,7 @@ struct ScanClassificationSummary: View {
                 .insetSurface(cornerRadius: Metrics.panelRowRadius)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ResultRowStyle(inset: 0))
             .disabled(count == 0)
             .help(tier.explanation)
             .accessibilityLabel("\(tier.title), \(Format.items(count))")

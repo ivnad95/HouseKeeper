@@ -169,6 +169,7 @@ private struct ScanFigure: View {
                 .monospacedDigit()
                 .foregroundStyle(Palette.textPrimary)
                 .rollingNumber(value)
+                .continuesScanFigure()
             Text(label)
                 .font(TypeScale.label)
                 .foregroundStyle(Palette.secondary)

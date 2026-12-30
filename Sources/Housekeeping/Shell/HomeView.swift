@@ -162,7 +162,7 @@ struct HomeView: View {
             else { "Scan results are ready" }
         case .review: "Review in progress"
         case .acting: "Moving files to the \(TrashWording.name)"
-        case .summary: "Cleanup summary"
+        case .summary: "Reclaim summary"
         }
     }
 

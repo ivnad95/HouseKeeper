@@ -145,8 +145,11 @@ struct ReviewView: View {
         let movableCount = flow.selectedMovableCount
         let movableBytes = flow.selectedMovableSize
         let heldCount = flow.readiness.heldCount
+        let checking = !flow.readiness.isKnown
         let summary: String = if count == 0 {
             "Nothing selected"
+        } else if checking {
+            "\(Format.items(count)) selected · checking what can move…"
         } else if movableCount == 0 {
             "\(Format.items(count)) selected · nothing can move as is"
         } else {
@@ -167,6 +170,7 @@ struct ReviewView: View {
                         .rollingNumber(Double(movableBytes))
                         .accessibilityLabel("Selection")
                         .accessibilityValue(count == 0 ? "Nothing selected"
+                                             : checking ? "\(Format.items(count)) selected, checking what can move"
                                              : "\(Format.items(count)) selected, \(Format.items(movableCount)) estimated movable, \(Format.bytes(movableBytes))")
                     Spacer(minLength: 8)
                     Label("Goes to the \(TrashWording.name), with Undo", systemImage: "arrow.uturn.backward")

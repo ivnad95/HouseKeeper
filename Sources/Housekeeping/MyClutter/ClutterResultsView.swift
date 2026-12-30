@@ -83,7 +83,7 @@ struct ClutterResultsView: View {
             if !result.allItems.isEmpty {
                 Button("Review All") { flow.review() }
                     .buttonStyle(PrimaryButtonStyle())
-                Button(flow.readiness.heldCount == 0 ? "Move \(Format.bytes(flow.selectedSize)) to \(TrashWording.name)"
+                Button(flow.readiness.isKnown && flow.readiness.heldCount == 0 ? "Move \(Format.bytes(flow.selectedSize)) to \(TrashWording.name)"
                                                       : "Move Selected to \(TrashWording.name)") { flow.requestTrash(selected) }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(selected.isEmpty)

@@ -193,8 +193,8 @@ extension SmartCarePart {
         case .cleanup: "Caches, logs, broken preferences and other junk that's safe to remove."
         case .duplicates: "Exact copies of files in your home folder. One copy of every set always stays."
         case .leftovers: "Files of apps you've removed, and installers in Downloads you no longer need."
-        case .privacy: "Counts browser history, cookies and other traces. You clear them in Protection."
-        case .startup: "Flags unsigned or broken background items. You review them in Performance."
+        case .privacy: "Counts browser history, cookies and other traces. You clear them in Privacy & Integrity."
+        case .startup: "Flags unsigned or broken background items. You review them in Resource Monitor."
         }
     }
 }

@@ -40,7 +40,7 @@ struct CleanupReceiptView: View {
         .frame(maxWidth: 480)
         .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.panel))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Cleanup result details")
+        .accessibilityLabel("Reclaim result details")
     }
 
     private func row(_ title: String, _ value: String) -> some View {

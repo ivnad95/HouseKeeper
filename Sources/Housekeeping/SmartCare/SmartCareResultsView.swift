@@ -104,42 +104,15 @@ struct SmartCareResultsView: View {
 
     private func resultHero(_ result: ModuleResult) -> some View {
         let availableNow = app.diskSpace.disk?.available
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Metrics.inner) { heroStats(result, availableNow: availableNow) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Metrics.inner)],
-                      alignment: .leading, spacing: Metrics.inner) {
-                heroStats(result, availableNow: availableNow)
+        return VStack(alignment: .leading, spacing: Metrics.compact) {
+            ResultFigures(flow: flow, result: result) {
+                if let availableNow { ResultFigure(title: "Available now", bytes: availableNow, tint: Palette.mint) }
             }
+            StayedBehindNote(flow: flow)
         }
         .padding(Metrics.section)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.10))
-    }
-
-    @ViewBuilder private func heroStats(_ result: ModuleResult, availableNow: Int64?) -> some View {
-        heroStat("Found", value: Format.bytes(result.totalSize), tint: Palette.textPrimary)
-        heroStat("Estimated movable", value: Format.bytes(flow.selectedMovableSize), tint: Palette.freeAction)
-        if flow.readiness.heldSize > 0 || flow.readiness.heldCount > 0 {
-            heroStat("Won't move as is", value: Format.bytes(flow.readiness.heldSize), tint: Palette.warning)
-        }
-        heroStat("Available now", value: availableNow.map { DiskSpaceFormat.bytes($0) } ?? "Unavailable",
-                 tint: availableNow == nil ? Palette.warning : Palette.mint)
-    }
-
-    private func heroStat(_ label: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.tight) {
-            Text(label)
-                .font(TypeScale.captionStrong)
-                .foregroundStyle(Palette.secondary)
-            Text(value)
-                .font(TypeScale.statValue)
-                .monospacedDigit()
-                .foregroundStyle(tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var resultGroups: some View {
@@ -216,7 +189,7 @@ struct SmartCareResultsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(PressScaleStyle(scale: 0.99))
+            .buttonStyle(ResultRowStyle())
             .disabled(items.isEmpty)
             .accessibilityLabel("Review \(part.title)")
             .accessibilityValue(stopped && items.isEmpty ? SmartCarePartSummary.stoppedNote :
@@ -239,11 +212,8 @@ struct SmartCareResultsView: View {
 
     private func header(_ result: ModuleResult) -> some View {
         let style = ModuleStyle.of(.smartCare)
-        let held = flow.readiness.heldCount
         let subtitle = result.allItems.isEmpty ? "No items were found in the completed checks."
-            : "\(Format.bytes(flow.selectedMovableSize)) estimated movable"
-            + (held > 0 ? " · \(Format.items(held)) selected won't move as is" : "")
-            + " · only recommended items start selected"
+            : "Only recommended items start selected. Review anything before it moves."
         return PageHeader(subtitle: subtitle,
                           accent: style.accent, eyebrow: (style.symbol, style.title)) {
             if result.wasCancelled {
@@ -258,8 +228,6 @@ struct SmartCareResultsView: View {
             Button("Review All") { flow.review() }
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(result.allItems.isEmpty)
-            Text("\(Format.bytes(result.totalSize)) found")
-                .font(TypeScale.bodyStrong).monospacedDigit().foregroundStyle(Palette.secondary)
         }
     }
 
@@ -300,16 +268,7 @@ struct SmartCareResultsView: View {
                           needsConfirmation: !result.allItems.isEmpty) { flow.startScan() }
         .buttonStyle(SecondaryButtonStyle())
 
-        Button {
-            flow.requestTrash(flow.selectedItems)
-        } label: {
-            Label(flow.selectedMovableCount > 0
-                  ? "Review Selected (\(Format.bytes(flow.selectedMovableSize)) est.)"
-                  : "Review Selected", systemImage: "trash")
-        }
-        .buttonStyle(PrimaryButtonStyle())
-        .disabled(flow.selectedCount == 0 || flow.stoppingScan)
-        .accessibilityHint("Opens confirmation before moving files to the \(TrashWording.name)")
+        ReviewSelectedButton(flow: flow)
     }
 
     private func statusBar(title: String, detail: String, fraction: Double, tint: Color) -> some View {

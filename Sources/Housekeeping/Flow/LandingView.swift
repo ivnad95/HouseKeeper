@@ -17,11 +17,7 @@ struct ModuleFlowView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .motionAnimation(Motion.screen, value: flow.phase)
-        .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
-                             set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
-            ConfirmTrashSheet(flow: flow, items: pending.items)
-        }
+        .hostsFlow(flow)
     }
 }
 

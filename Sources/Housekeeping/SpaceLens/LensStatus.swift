@@ -115,7 +115,7 @@ private struct UnreadableList: View {
         VStack(alignment: .leading, spacing: Metrics.compact) {
             HStack(spacing: Metrics.control) {
                 IconTile(symbol: "lock", accent: Palette.warning, size: 28)
-                Text(stats.wasStopped ? "Folders Space Lens didn't read" : "Folders Space Lens couldn't read")
+                Text(stats.wasStopped ? "Folders Storage Atlas didn't read" : "Folders Storage Atlas couldn't read")
                     .font(TypeScale.headline)
                     .accessibilityAddTraits(.isHeader)
             }

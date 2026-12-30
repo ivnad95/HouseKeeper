@@ -18,7 +18,7 @@ extension SmartCarePart {
 
     public var title: String {
         switch self {
-        case .cleanup: "Cleanup"
+        case .cleanup: "Reclaim"
         case .duplicates: "Duplicates"
         case .leftovers: "App Leftovers"
         case .privacy: "Privacy"

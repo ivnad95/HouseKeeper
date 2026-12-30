@@ -27,7 +27,7 @@ struct LensListView: View {
         let largest = max(1, nodes.map(\.size).max() ?? 1)
         VStack(spacing: 0) {
             HStack(spacing: Metrics.compact) {
-                SectionCaption(mode == .cleanupCandidates ? "Cleanup candidates here" : "In this folder")
+                SectionCaption(mode == .cleanupCandidates ? "Reclaim candidates here" : "In this folder")
                 Badge(text: nodes.count.formatted())
                     .accessibilityLabel(Format.items(nodes.count))
                 Spacer()

@@ -157,7 +157,7 @@ final class PerformanceModel {
     /// Runs one quick task, confirmed in the menu-bar window. Same changer (helper or password prompt, simulated
     /// under a development root), last-run record and History entry as the Maintenance list.
     func runQuickTask(_ task: MaintenanceTaskID, confirmed: UserConfirmation) async -> StepOutcome {
-        guard Self.quickTasks.contains(task) else { return .blocked("That task runs from Performance › Maintenance.") }
+        guard Self.quickTasks.contains(task) else { return .blocked("That task runs from Resource Monitor › Maintenance.") }
         let outcome = await MaintenanceRunner(changer: changer, store: store)
             .run(task, estimates: MaintenanceEstimates(), confirmed: confirmed) { [] }
         record(task, outcome)

@@ -82,7 +82,7 @@ public enum NotificationRules {
             notices.append(CompanionNotice(
                 alert: .lowDiskSpace, key: CompanionAlert.lowDiskSpace.rawValue,
                 title: "\(disk.name) is getting full",
-                body: "\(bytes(disk.available)) left. Cleanup and Space Lens can show what's taking the space."))
+                body: "\(bytes(disk.available)) left. Reclaim and Storage Atlas can show what's taking the space."))
         }
         if settings.lowMemory, let since = state.memoryElevatedSince,
            status.memory == .critical || now.timeIntervalSince(since) >= sustainedPressure {
@@ -121,12 +121,12 @@ public enum NotificationRules {
         let body: String
         if let lastSmartCare {
             let days = max(1, Int(now.timeIntervalSince(lastSmartCare) / 86_400))
-            body = "It's been \(days) day\(days == 1 ? "" : "s") since Smart Care last checked your Mac."
+            body = "It's been \(days) day\(days == 1 ? "" : "s") since System Overview last checked your Mac."
         } else {
-            body = "Smart Care hasn't checked your Mac yet. One click looks at everything you've enabled."
+            body = "System Overview hasn't checked your Mac yet. One click looks at everything you've enabled."
         }
         return CompanionNotice(alert: .smartCareReminder, key: CompanionAlert.smartCareReminder.rawValue,
-                               title: "Time for Smart Care", body: body)
+                               title: "Time for a System Overview", body: body)
     }
 
     static func bytes(_ value: Int64) -> String { ByteCountFormatter.string(fromByteCount: value, countStyle: .file) }

@@ -221,14 +221,15 @@ struct SegmentedResultBar: View {
         if totalBytes > 0, !nonZero.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.compact) {
                 GeometryReader { geo in
-                    let availableWidth = geo.size.width - CGFloat(nonZero.count - 1) * 3
+                    let widths = Self.widths(nonZero.map(\.bytes), in: geo.size.width - CGFloat(nonZero.count - 1) * Metrics.tight)
                     HStack(spacing: Metrics.tight) {
-                        ForEach(nonZero) { seg in
-                            segmentCapsule(seg, availableWidth: availableWidth)
+                        ForEach(Array(zip(nonZero, widths)), id: \.0.id) { seg, width in
+                            segmentCapsule(seg, width: width)
                         }
                     }
                     .motionAnimation(Motion.snappy, value: hoveredID)
                     .motionAnimation(Motion.snappy, value: selectedID)
+                    .motionAnimation(Motion.chart, value: nonZero.map(\.bytes))
                 }
                 .frame(height: 14)
 
@@ -242,13 +243,22 @@ struct SegmentedResultBar: View {
         }
     }
 
-    private func segmentCapsule(_ segment: Segment, availableWidth: CGFloat) -> some View {
-        let share = CGFloat(max(0.035, Double(segment.bytes) / Double(totalBytes)))
+    /// Widths in proportion to the bytes. A sliver keeps 8 pt so it can be seen and clicked; the others give way.
+    private static func widths(_ bytes: [Int64], in available: CGFloat) -> [CGFloat] {
+        let total = CGFloat(bytes.reduce(0, +))
+        let least: CGFloat = 8
+        guard total > 0, available > least * CGFloat(bytes.count) else {
+            return bytes.map { _ in max(0, available / CGFloat(max(bytes.count, 1))) }
+        }
+        let spare = available - least * CGFloat(bytes.count)
+        return bytes.map { least + spare * CGFloat($0) / total }
+    }
+
+    private func segmentCapsule(_ segment: Segment, width: CGFloat) -> some View {
         let isHot = hoveredID == segment.id || selectedID == segment.id
         let isFocused = selectedID == segment.id
         let strokeColor: Color = isFocused ? Palette.cream.opacity(0.90) : Palette.cream.opacity(isHot ? 0.78 : 0.22)
         let strokeWidth: CGFloat = isFocused ? 1.5 : (isHot ? 1.2 : 0.6)
-        let width = max(8, availableWidth * share)
         let scale: CGFloat = isHot && !reduceMotion ? 1.18 : 1.0
         let opacity = selectedID == nil || isFocused || hoveredID == segment.id ? 1.0 : 0.68
         let bytes = Format.bytes(segment.bytes)
