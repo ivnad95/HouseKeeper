@@ -234,7 +234,12 @@ final class ProtectionModel {
     }
 
     func confirmWiFiRemoval(_ confirmation: UserConfirmation) {
-        guard let step = wifiRemovalStep, let networks = pendingWiFi else { return }
+        guard let step = wifiRemovalStep, let networks = pendingWiFi else {
+            // The Wi-Fi device or the selection went away while the sheet was open.
+            pendingWiFi = nil
+            message = Message(text: "Wi-Fi isn't available now, so no network was forgotten.", isError: true)
+            return
+        }
         pendingWiFi = nil
         working.insert(.wifi)
         Task {

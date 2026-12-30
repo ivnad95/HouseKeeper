@@ -63,7 +63,10 @@ struct M5Landing: View {
                 .font(TypeScale.caption)
                 .foregroundStyle(Palette.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(action: onScan) {
+            Button {
+                Haptic.beat()
+                onScan()
+            } label: {
                 Label("Start Scan", systemImage: "scope")
             }
             .buttonStyle(PrimaryButtonStyle())

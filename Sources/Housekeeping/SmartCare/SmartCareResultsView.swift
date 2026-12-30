@@ -34,7 +34,7 @@ struct SmartCareResultsView: View {
                             AccessCard(parts: needing) { model.openFullDiskAccess() }
                         }
                         if let report = model.report {
-                            let stopped = report.summaries.filter { $0.wasStopped }
+                            let stopped = report.summaries.filter { model.state($0.part) == .stopped }
                             if !stopped.isEmpty {
                                 Text("Not finished: " + ListFormatter.localizedString(byJoining: stopped.map { $0.part.title }) + ".")
                                     .font(TypeScale.caption)
@@ -166,7 +166,7 @@ struct SmartCareResultsView: View {
         let total = items.reduce(Int64(0)) { $0 + $1.allocatedSize }
         let selectedCount = items.filter { flow.isSelected($0) }.count
         let needsAccess = model.summary(part)?.needsFullDiskAccess ?? false
-        let stopped = model.summary(part)?.wasStopped ?? false
+        let stopped = model.state(part) == .stopped
         return HStack(spacing: Metrics.control) {
             TriCheckbox(state: flow.state(of: items), enabled: items.contains(where: \.canTrash),
                         label: "Select all in \(part.title)") {
@@ -196,7 +196,7 @@ struct SmartCareResultsView: View {
                     }
                     Spacer(minLength: Metrics.compact)
                     VStack(alignment: .trailing, spacing: Metrics.tight) {
-                        Text(stopped ? "Stopped" : items.isEmpty && needsAccess ? "Needs access" : Format.bytes(total))
+                        Text(stopped && items.isEmpty ? "Stopped" : items.isEmpty && needsAccess ? "Needs access" : Format.bytes(total))
                             .font(TypeScale.bodyStrong)
                             .monospacedDigit()
                             .foregroundStyle(items.isEmpty && needsAccess ? Palette.warning : Palette.textPrimary)
@@ -219,8 +219,8 @@ struct SmartCareResultsView: View {
             .buttonStyle(PressScaleStyle(scale: 0.99))
             .disabled(items.isEmpty)
             .accessibilityLabel("Review \(part.title)")
-            .accessibilityValue(stopped ? SmartCarePartSummary.stoppedNote :
-                "\(Format.items(items.count)), \(Format.bytes(total)), \(selectedCount) selected"
+            .accessibilityValue(stopped && items.isEmpty ? SmartCarePartSummary.stoppedNote :
+                (stopped ? SmartCarePartSummary.stoppedNote + " " : "") + "\(Format.items(items.count)), \(Format.bytes(total)), \(selectedCount) selected"
                 + (needsAccess ? ", needs Full Disk Access" : ""))
         }
         .padding(.horizontal, Metrics.inner)

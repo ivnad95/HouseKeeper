@@ -13,6 +13,8 @@ enum RowIcon {
 struct ListRow<Leading: View, Trailing: View>: View {
     let title: String
     var subtitle: String?
+    /// A short fact after the subtitle (a date): it stays whole while the subtitle truncates.
+    var subtitleTail: String?
     /// The subtitle is a working label ("Measuring…"): it sweeps (M25).
     var working = false
     var value: String?
@@ -31,7 +33,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
     var classification: CleaningTier? = nil
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
-    init(title: String, subtitle: String? = nil, value: String? = nil, icon: RowIcon? = nil, iconSize: CGFloat = 28,
+    init(title: String, subtitle: String? = nil, subtitleTail: String? = nil, value: String? = nil, icon: RowIcon? = nil, iconSize: CGFloat = 28,
          selected: Bool = false, accent: Color = Palette.accentCyan, minHeight: CGFloat = Metrics.rowHeight,
          titleTruncation: Text.TruncationMode = .tail, titleSymbol: (name: String, color: Color, label: String)? = nil,
          selection: Namespace.ID? = nil, working: Bool = false, classification: CleaningTier? = nil,
@@ -39,6 +41,7 @@ struct ListRow<Leading: View, Trailing: View>: View {
         self.classification = classification
         self.title = title
         self.subtitle = subtitle
+        self.subtitleTail = subtitleTail
         self.working = working
         self.value = value
         self.icon = icon
@@ -101,7 +104,18 @@ struct ListRow<Leading: View, Trailing: View>: View {
         .pressable(in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous), lift: false) // M26 D3
     }
 
-    private func subtitleText(_ subtitle: String) -> some View {
+    @ViewBuilder private func subtitleText(_ subtitle: String) -> some View {
+        if let subtitleTail {
+            HStack(spacing: 0) {
+                subtitleLine(subtitle)
+                subtitleLine(" · " + subtitleTail).layoutPriority(1)
+            }
+        } else {
+            subtitleLine(subtitle)
+        }
+    }
+
+    private func subtitleLine(_ subtitle: String) -> some View {
         Text(subtitle)
             .font(TypeScale.caption)
             // Cream inside the selected capsule: secondary fell to 3.7:1 on the tint over a lit card (M26 D2).

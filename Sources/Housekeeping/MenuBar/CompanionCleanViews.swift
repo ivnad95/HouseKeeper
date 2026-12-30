@@ -237,7 +237,15 @@ private struct CleanConfirmView: View {
     let cleaner: CompanionCleaner
     let plan: QuickCleanPlan
 
+    /// What can really move: the plan minus what the latest check holds back.
+    private var moving: [ScanItem] {
+        let held = Set((cleaner.confirmationHeld ?? []).map(\.id))
+        return held.isEmpty ? plan.items : plan.items.filter { !held.contains($0.id) }
+    }
+
     var body: some View {
+        let moving = moving
+        let movingBytes = moving.reduce(Int64(0)) { $0 + $1.allocatedSize }
         VStack(alignment: .leading, spacing: Metrics.control) {
             HStack(alignment: .top, spacing: Metrics.control) {
                 Image(systemName: "trash.circle.fill")
@@ -245,13 +253,14 @@ private struct CleanConfirmView: View {
                     .foregroundStyle(Palette.accentCyan)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Metrics.tight) {
-                    Text("Move \(Format.items(plan.count)) (\(Format.bytes(plan.bytes))) to the \(TrashWording.name)?")
+                    Text(moving.isEmpty ? "Nothing can move right now"
+                         : "Move \(Format.items(moving.count)) (\(Format.bytes(movingBytes))) to the \(TrashWording.name)?")
                         .font(TypeScale.bodyStrong)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("These are recommended items, such as caches and logs. You can undo the move here or in History.")
                         .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    let estimate = CleanupEstimate(items: plan.items)
+                    let estimate = CleanupEstimate(items: moving)
                     if estimate.sharedBytes > 0 {
                         Text("Up to \(Format.bytes(estimate.sharedBytes)) is shared with other files.")
                             .font(TypeScale.caption).foregroundStyle(CompanionInk.secondary)
@@ -324,7 +333,7 @@ private struct CleanConfirmView: View {
         .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.accentCyan.opacity(0.08)))
         .overlay(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).strokeBorder(Palette.accentCyan.opacity(0.35), lineWidth: 1))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Confirm moving \(Format.items(plan.count)) to the \(TrashWording.name)")
+        .accessibilityLabel("Confirm moving \(Format.items(moving.count)) to the \(TrashWording.name)")
     }
 }
 

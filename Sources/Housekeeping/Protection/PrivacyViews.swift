@@ -100,7 +100,7 @@ private struct TraceRow: View {
                 icon: .tile(trace.kinds.first?.symbol ?? "doc", trace.canSelect ? ModuleStyle.of(.protection).accent : IconTile.neutral),
                 iconSize: 26,
                 titleSymbol: trace.kinds.count > 1 ? ("link", Palette.tertiary, "Several kinds share one file") : nil,
-                classification: trace.tier) {
+                classification: isPasswords ? nil : trace.tier) {
             SelectBox(checked: model.selectedTraces.contains(trace.id), enabled: trace.canSelect, label: trace.title) {
                 model.toggle(trace)
             }
@@ -110,7 +110,8 @@ private struct TraceRow: View {
                     // Clearer resting contrast while staying in Tab order (M22 KB-10).
                     InfoPopoverButton(text: note)
                 }
-                if listOnly { Chip(text: "List only", symbol: "eye") }
+                // Not the shared Protected chip: its reason (system data, outside the folder) is wrong for passwords.
+                if listOnly { Chip(text: "List only", symbol: isPasswords ? "lock" : "eye") }
             }
         }
         .onTapGesture { model.toggle(trace) }

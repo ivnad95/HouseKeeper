@@ -20,7 +20,7 @@ struct AppRow: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ListRow(title: app.name, subtitle: subtitle, minHeight: 52, classification: app.cleaningTier) {
+            ListRow(title: app.name, subtitle: subtitle, subtitleTail: opened, minHeight: 52, classification: app.cleaningTier) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: Binding(get: { expanded }, set: { _ in model.toggleExpanded(app) }),
                                       visible: true, label: app.name)
@@ -86,19 +86,22 @@ struct AppRow: View, Equatable {
 
     /// Vendor (or bundle ID) and when it was last opened.
     private var detail: String {
-        // The vendor when the signature names one; otherwise the bundle ID (the chip shows the signing problem).
+        [maker, opened].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The vendor when the signature names one; otherwise the bundle ID (the chip shows the signing problem).
+    private var maker: String {
         let named = app.signing.status == .developer || app.signing.status == .apple
-        var parts = [named ? app.vendorDisplayName : (app.bundleID ?? "No bundle ID")]
-        if let used = app.lastUsed {
-            parts.append("Last opened \(Format.date(used))")
-        } else if let added = app.dateAdded {
-            parts.append("Not opened since it was added on \(Format.date(added))")
-        }
-        return parts.joined(separator: " · ")
+        return named ? app.vendorDisplayName : (app.bundleID ?? "No bundle ID")
+    }
+
+    private var opened: String? {
+        if let used = app.lastUsed { return "Last opened \(Format.date(used))" }
+        return app.dateAdded.map { "Not opened since it was added on \(Format.date($0))" }
     }
 
     private var subtitle: String {
-        app.version.map { "\($0) · \(detail)" } ?? detail
+        app.version.map { "\($0) · \(maker)" } ?? maker
     }
 
     private struct Flag {

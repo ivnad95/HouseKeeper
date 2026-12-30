@@ -14,9 +14,10 @@ struct ItemRow: View {
 #endif
 
     var body: some View {
+        let date = Format.date(item.lastUsed)
         let tier = flow.classification(for: item) // once per render: the chip, tooltip and spoken value share it
         VStack(alignment: .leading, spacing: 0) {
-            ListRow(title: item.title, subtitle: subtitle,
+            ListRow(title: item.title, subtitle: subtitle, subtitleTail: narrow && !date.isEmpty ? date : nil,
                     value: Format.bytes(item.allocatedSize),
                     icon: .tile(item.isDirectory ? "folder" : "doc", IconTile.neutral), iconSize: 26,
                     titleTruncation: .middle,
@@ -70,9 +71,7 @@ struct ItemRow: View {
     }
 
     private var subtitle: String {
-        let date = Format.date(item.lastUsed)
-        return [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots),
-                narrow && !date.isEmpty ? date : nil].compactMap { $0 }
+        [sharedNote, item.detail ?? Format.path(item.url.path, roots: model.roots)].compactMap { $0 }
             .joined(separator: " · ")
     }
 
