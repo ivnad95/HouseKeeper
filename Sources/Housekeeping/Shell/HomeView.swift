@@ -22,6 +22,8 @@ struct HomeView: View {
         GeometryReader { bounds in
             let available = bounds.size.height - bounds.safeAreaInsets.bottom
             let compact = available < 680
+            // The smallest window: closer spacing keeps the activity cards above the dock without scrolling.
+            let dense = available < 580
             let contentWidth = min(1_200, max(0, bounds.size.width - 2 * Metrics.page))
             let narrow = contentWidth < 850
             let heroLayout = narrow
@@ -29,19 +31,19 @@ struct HomeView: View {
                 : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.gap))
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: compact ? Metrics.inner : Metrics.card) {
+                    VStack(alignment: .leading, spacing: dense ? Metrics.compact : compact ? Metrics.inner : Metrics.card) {
                         HStack(spacing: Metrics.inner) {
                             header
                             systemOverviewButton
                         }
                         heroLayout {
-                            commandStage(compact: compact, contentWidth: contentWidth)
-                            storagePanel(compact: compact)
+                            commandStage(compact: compact, dense: dense, contentWidth: contentWidth)
+                            storagePanel(compact: compact, dense: dense)
                                 .frame(width: narrow ? nil : min(460, contentWidth * 0.42))
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         HomeProCard()
-                        VStack(alignment: .leading, spacing: Metrics.compact) {
+                        VStack(alignment: .leading, spacing: dense ? Metrics.tight : Metrics.compact) {
                             HStack {
                                 sectionTitle("Quick actions")
                                 Spacer(minLength: Metrics.compact)
@@ -54,16 +56,16 @@ struct HomeView: View {
                                 .font(TypeScale.label)
                                 .accessibilityHint("Find large files, duplicates and downloads")
                             }
-                            quickActionsRow(compact: compact, narrow: narrow)
+                            quickActionsRow(compact: compact, dense: dense, narrow: narrow)
                         }
-                        telemetryStrip
+                        telemetryStrip(dense: dense)
                             .accessibilityElement(children: .contain)
                             .accessibilityLabel("Recent activity")
                             .id("home.activity")
                     }
                     .padding(.horizontal, Metrics.page)
                     .padding(.top, Metrics.inset)
-                    .padding(.bottom, Metrics.section)
+                    .padding(.bottom, dense ? Metrics.compact : Metrics.section)
                     .frame(maxWidth: 1_200 + 2 * Metrics.page)
                     .frame(minHeight: max(0, available), alignment: narrow || compact ? .top : .center)
                     .frame(maxWidth: .infinity)
@@ -201,7 +203,7 @@ struct HomeView: View {
         }
     }
 
-    private func commandStage(compact: Bool, contentWidth: CGFloat) -> some View {
+    private func commandStage(compact: Bool, dense: Bool, contentWidth: CGFloat) -> some View {
         let heroWidth = contentWidth < 850 ? contentWidth : contentWidth - min(460, contentWidth * 0.42) - Metrics.gap
         let macWidth: CGFloat = compact ? min(230, heroWidth * 0.38) : min(320, heroWidth * 0.46)
         return HStack(spacing: Metrics.compact) {
@@ -245,7 +247,7 @@ struct HomeView: View {
             }
             .accessibilityHidden(true)
         }
-        .padding(compact ? Metrics.section : Metrics.block)
+        .padding(dense ? Metrics.inner : compact ? Metrics.section : Metrics.block)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .glassSurface(cornerRadius: Metrics.glassRadius, tint: Palette.freeAction.opacity(0.08), elevation: .rest)
         .accessibilityElement(children: .contain)
@@ -318,7 +320,7 @@ struct HomeView: View {
         return model.diskSpace.snapshot
     }
 
-    private func storagePanel(compact: Bool) -> some View {
+    private func storagePanel(compact: Bool, dense: Bool) -> some View {
         let reveal = reduceMotion ? 1.0 : storageReveal
         let snapshot = diskSnapshot
         return VStack(alignment: .leading, spacing: compact ? Metrics.control : Metrics.section) {
@@ -441,7 +443,7 @@ struct HomeView: View {
                 .accessibilityHint("Shows which folders and files use disk space")
             }
         }
-        .padding(compact ? Metrics.section : Metrics.block)
+        .padding(dense ? Metrics.inner : compact ? Metrics.section : Metrics.block)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glassSurface(cornerRadius: Metrics.glassRadius, elevation: .rest)
         .accessibilityElement(children: .contain)
@@ -470,17 +472,17 @@ struct HomeView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func quickActionsRow(compact: Bool, narrow: Bool) -> some View {
+    private func quickActionsRow(compact: Bool, dense: Bool, narrow: Bool) -> some View {
         GlassGroup(spacing: Metrics.control) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 148), spacing: Metrics.control), count: narrow ? 2 : 4),
                       spacing: Metrics.control) {
-                quickTile(compact, .cleanup, subtitle: "Temporary files and caches",
+                quickTile(compact, dense, .cleanup, subtitle: "Temporary files and caches",
                           emblem: .cleanup, tint: Palette.freeAction)
-                quickTile(compact, .performance, subtitle: "Maintenance and startup items",
+                quickTile(compact, dense, .performance, subtitle: "Maintenance and startup items",
                           emblem: .performance, tint: Palette.turquoise)
-                quickTile(compact, .protection, subtitle: "Permissions and privacy",
+                quickTile(compact, dense, .protection, subtitle: "Permissions and privacy",
                           emblem: .protection, tint: Palette.vermilion)
-                quickTile(compact, .applications, subtitle: "Updates and uninstalling",
+                quickTile(compact, dense, .applications, subtitle: "Updates and uninstalling",
                           emblem: .applications, tint: Palette.sunset)
             }
         }
@@ -488,6 +490,7 @@ struct HomeView: View {
 
     private func quickTile(
         _ compact: Bool,
+        _ dense: Bool,
         _ module: ModuleID,
         subtitle: String,
         emblem: OpticalUtilityEmblem.Kind,
@@ -525,8 +528,9 @@ struct HomeView: View {
                     .motionAnimation(Motion.spring, value: hoveredModule == module)
                     .accessibilityHidden(true)
             }
-            .padding(compact ? Metrics.control : Metrics.section)
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: compact ? 68 : 88, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, compact ? Metrics.control : Metrics.section)
+            .padding(.vertical, dense ? Metrics.inset : compact ? Metrics.control : Metrics.section)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: dense ? 56 : compact ? 68 : 88, maxHeight: .infinity, alignment: .leading)
             .glassSurface(cornerRadius: Metrics.companionRadius, tint: tint.opacity(0.10), interactive: true, elevation: .rest)
             .pressable(in: shape, lift: false)
         }
@@ -544,21 +548,21 @@ struct HomeView: View {
 
     // MARK: Recent Activity
 
-    private var telemetryStrip: some View {
+    private func telemetryStrip(dense: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: Metrics.control) {
-                telemetryCards
+                telemetryCards(dense: dense)
             }
             .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Metrics.control) {
-                telemetryCards
+                telemetryCards(dense: dense)
             }
         }
     }
 
     @ViewBuilder
-    private var telemetryCards: some View {
-        telemetryCard("Latest scan", tint: Palette.mint,
+    private func telemetryCards(dense: Bool) -> some View {
+        telemetryCard("Latest scan", dense: dense, tint: Palette.mint,
                       symbol: model.settings.lastSmartCare == nil ? "clock" : "checkmark.circle.fill",
                       trailing: nil, hint: "Opens System Overview") {
             Text(model.settings.lastSmartCare.map { "Completed \(Format.date($0))" } ?? "No scan yet")
@@ -566,7 +570,7 @@ struct HomeView: View {
             model.navigate(to: .module(.smartCare))
         }
 
-        telemetryCard("Last cleanup", tint: Palette.peach, symbol: "paintbrush.pointed.fill",
+        telemetryCard("Last cleanup", dense: dense, tint: Palette.peach, symbol: "paintbrush.pointed.fill",
                       trailing: lastCleanup.map { Format.bytes($0.bytes) },
                       hint: "Opens Recovery Centre") {
             if !historyLoaded {
@@ -583,7 +587,7 @@ struct HomeView: View {
             model.navigate(to: .history)
         }
 
-        telemetryCard("Memory usage", tint: Palette.turquoise, symbol: "memorychip.fill",
+        telemetryCard("Memory usage", dense: dense, tint: Palette.turquoise, symbol: "memorychip.fill",
                       trailing: memory.map { $0.usedFraction.formatted(.percent.precision(.fractionLength(0))) },
                       hint: "Opens Resource Monitor") {
             if let memory {
@@ -603,6 +607,7 @@ struct HomeView: View {
 
     private func telemetryCard<Content: View>(
         _ title: String,
+        dense: Bool,
         tint: Color,
         symbol: String,
         trailing: String? = nil,
@@ -635,8 +640,9 @@ struct HomeView: View {
                         .fixedSize()
                 }
             }
-            .padding(Metrics.inner)
-            .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity, alignment: .leading)
+            .padding(.horizontal, Metrics.inner)
+            .padding(.vertical, dense ? Metrics.compact : Metrics.inner)
+            .frame(maxWidth: .infinity, minHeight: dense ? 50 : 58, maxHeight: .infinity, alignment: .leading)
             .glassSurface(cornerRadius: Metrics.panelRadius, elevation: .rest)
             .pressable(in: shape, lift: false)
         }
