@@ -85,7 +85,12 @@ struct LandingScanButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Label(title, systemImage: symbol) }
+        Button {
+            Haptic.beat()
+            action()
+        } label: {
+            Label(title, systemImage: symbol)
+        }
             .buttonStyle(PrimaryButtonStyle())
             .keyboardShortcut(.defaultAction)
             .accessibilityHint(hint)

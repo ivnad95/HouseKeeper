@@ -43,7 +43,7 @@ struct ApplicationsView: View {
 }
 
 /// Centres the tabs on the header's slot, or puts them at the top right on a screen without one. The tabs are measured
-/// in the same layout pass and kept a page margin inside the window, so they can't run off its right edge.
+/// in the same layout pass and kept a page margin inside the window, so they can't run off either edge.
 private struct SectionTabsPlacement: Layout {
     let centre: CGPoint?
 
@@ -55,7 +55,7 @@ private struct SectionTabsPlacement: Layout {
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
             let furthest = bounds.width - Metrics.inner - size.width / 2
-            let point = centre.map { CGPoint(x: min($0.x, furthest), y: $0.y) }
+            let point = centre.map { CGPoint(x: max(Metrics.inner + size.width / 2, min($0.x, furthest)), y: $0.y) }
                 ?? CGPoint(x: bounds.width - Metrics.page - size.width / 2, y: Metrics.gap + size.height / 2)
             subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), anchor: .center,
                           proposal: ProposedViewSize(size))
