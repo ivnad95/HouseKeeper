@@ -20,26 +20,26 @@ struct ConfirmTrashSheet: View {
         let locked = blocked.filter { $0.block == .locked }
         let restorable = blocked.filter { $0.block == .needsOwnerWrite }
         let helperNeeded = blocked.contains { $0.block == .needsAdministrator(helperCanHelp: true) }
-        // Items the pre-check says won't move (blocked, or in a project being worked on) stay out of the headline, so
-        // the number promised is the number that can move. They're still listed below with the reason.
-        let openIDs = Set((flow.pendingCheck?.openApps ?? []).map(\.bundleID))
-        let openOwners = OpenOwners.heldBack(folded, openApps: openIDs)
-        let wontMove = Set(blocked.map(\.item.id) + working.map(\.item.id) + openOwners.map(\.item.id))
-        let movable = folded.filter { !wontMove.contains($0.id) }
-        let total = movable.reduce(Int64(0)) { $0 + $1.allocatedSize }
-        let heldBytes = folded.reduce(Int64(0)) { $0 + $1.allocatedSize } - total
+        // Items the pre-check says won't move stay out of the headline, so the number promised is the number that can
+        // move. `MoveEligibility` is also behind "estimated movable" on the results and review screens.
+        let eligibility = flow.pendingEligibility(of: items) ?? .empty
+        let movable = eligibility.movable
+        let total = eligibility.movableBytes
+        let held = eligibility.held.count
         VStack(alignment: .leading, spacing: Metrics.header) {
             HStack(spacing: Metrics.gap) {
                 IconTile(symbol: "trash", accent: Palette.accentCyan, size: 48, prominent: true)
                 VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text(flow.pendingCheck == nil ? "Checking what can move…" : movable.isEmpty ? "Nothing can move as is" : "Move up to \(Format.items(movable.count)) to the \(TrashWording.name)?")
                         .font(TypeScale.title)
+                        .rollingNumber(Double(movable.count))
                         .accessibilityAddTraits(.isHeader)
-                    Text(flow.pendingCheck == nil ? "Permission and folder checks in progress" : wontMove.isEmpty
-                         ? "\(Format.bytes(total)) estimated movable" : "\(Format.bytes(total)) estimated movable · \(Format.items(wontMove.count)) (\(Format.bytes(heldBytes))) held")
+                    Text(flow.pendingCheck == nil ? "Permission and folder checks in progress" : held == 0
+                         ? "\(Format.bytes(total)) estimated movable" : "\(Format.bytes(total)) estimated movable · \(Format.items(held)) (\(Format.bytes(eligibility.heldBytes))) held")
                         .font(TypeScale.body)
                         .foregroundStyle(Palette.secondary)
                         .monospacedDigit()
+                        .rollingNumber(Double(total))
                 }
             }
             .staggeredAppear(0)
