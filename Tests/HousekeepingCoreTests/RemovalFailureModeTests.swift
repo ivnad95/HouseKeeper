@@ -248,4 +248,72 @@ struct RemovalFailureModeTests {
         #expect(c.trash.undo(batch: outcome.batch).restored.count == 3)
         #expect(try Data(contentsOf: clone) == data)
     }
+
+    /// Whatever goes wrong with a removal, protected projects and files outside the cleaned folder keep their
+    /// exact contents and identity.
+    @Test(arguments: ["permissions", "locked", "open file", "symlink", "shared space", "protected"])
+    func protectedDataStaysByteIdentical(mode: String) async throws {
+        try #require(geteuid() != 0)
+        let c = try SafetyFixture()
+        let fx = c.fx
+        try ProjectProtectionFixture.plant(fx)
+        let outside = try fx.file("/outside/keep.bin", contents: ClutterTest.random(64_000))
+        let source = try fx.file("~/Projects/SampleApp/assets/original.bin", contents: ClutterTest.random(256_000))
+        let root = try fx.dir("~/Library/Caches")
+        let victim = try fx.file("~/Library/Caches/app/data.bin", bytes: 8_000)
+        let folder = victim.deletingLastPathComponent()
+        func protected() throws -> [String: String] {
+            try ["~/Projects", "~/Library/Developer", "/outside"].reduce(into: [:]) { all, path in
+                all.merge(try c.snapshot(under: fx.resolve(path))) { first, _ in first }
+            }
+        }
+        // Clones and hard links must exist before the snapshot; neither changes the protected original.
+        let clone = root.appendingPathComponent("clone.bin")
+        let hard = root.appendingPathComponent("hard.bin")
+        try #require(clonefile(source.path, clone.path, 0) == 0 && link(source.path, hard.path) == 0)
+        let before = try protected()
+        try #require(before[source.path] != nil && before[outside.path] != nil)
+
+        func move(_ urls: [URL], within allowed: URL? = nil, unlock: Bool = false, restore: Bool = false) -> TrashOutcome {
+            c.service.moveToTrash(urls.map { TrashRequest(url: $0, allowedRoot: allowed ?? $0.deletingLastPathComponent()) },
+                                  module: .cleanup, unlockLocked: unlock, restoreAccess: restore)
+        }
+        switch mode {
+        case "permissions":
+            defer { chmod(folder.path, 0o755) }
+            try #require(chmod(folder.path, 0o555) == 0)
+            #expect(move([victim], within: root).failures.count == 1)
+            #expect(exists(victim))
+            #expect(move([victim], within: root, restore: true).moved.count == 1)
+        case "locked":
+            try fx.flag(victim, UF_IMMUTABLE)
+            #expect(move([victim], within: root).failures.count == 1)
+            #expect(exists(victim))
+            #expect(move([victim], within: root, unlock: true).moved.count == 1)
+        case "open file":
+            let fd = open(victim.path, O_RDONLY)
+            try #require(fd >= 0)
+            defer { close(fd) }
+            let held = await OpenFiles.snapshot(runner: RecordingCommandRunner { _, _ in
+                CommandResult(status: 0, stdout: "p1\ncfixture-tool\nf\(fd)\ntREG\nn\(victim.path)\n", stderr: "")
+            })
+            let item = ScanItem(url: folder, allowedRoot: root, allocatedSize: 8_000, logicalSize: 8_000,
+                                category: "userCaches", risk: .safe, isDirectory: true, canTrash: true)
+            #expect(InUse.heldBack([item], openApps: [], work: WorkSignals(), open: held).count == 1)
+            #expect(exists(victim))
+        case "symlink":
+            try c.replace(folder, withLinkTo: source.deletingLastPathComponent().path)
+            let through = folder.appendingPathComponent(source.lastPathComponent)
+            try #require(FileManager.default.fileExists(atPath: through.path))
+            #expect(move([folder, through], within: root).moved.isEmpty)
+        case "shared space":
+            #expect(move([clone, hard], within: root).moved.count == 2)
+            #expect(!exists(clone) && !exists(hard))
+        default:
+            let blocked = ProjectProtectionFixture.blockedArtefacts.map { fx.resolve($0) }
+            let outcome = move(blocked)
+            #expect(outcome.moved.isEmpty && outcome.failures.count == blocked.count)
+        }
+        #expect(try protected() == before)
+    }
 }

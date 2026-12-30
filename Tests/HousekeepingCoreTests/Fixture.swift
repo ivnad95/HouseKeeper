@@ -14,6 +14,7 @@ final class Fixture {
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         root = URL(fileURLWithPath: PathUtils.realPath(base.path)!, isDirectory: true)
         roots = Roots(fixture: root)
+        try FixtureTrashRedirect.register(root.path, trash: root.path + "-bin")
     }
 
     var home: URL { roots.home }
@@ -73,5 +74,7 @@ final class Fixture {
         let temp = PathUtils.realPath(FileManager.default.temporaryDirectory.path) ?? ""
         precondition(root.path.hasPrefix(temp) && root.lastPathComponent.hasPrefix("hk-fixture-"))
         try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(atPath: root.path + "-bin")
+        FixtureTrashRedirect.unregister(root.path)
     }
 }
