@@ -71,7 +71,12 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     /// False when the item is listed for information only.
     public var canTrash: Bool
     /// Initial (recommended) selection. The UI tracks live selection separately.
-    public var selected: Bool
+    /// Advanced categories are never selected for the user, so this stays false for their items.
+    public var selected: Bool {
+        didSet {
+            if selected, CleaningTierCatalog.isAdvanced(category) { selected = false }
+        }
+    }
     /// M18: bytes that may stay on disk after the Trash is emptied (other hard links, APFS clones). An upper bound.
     public var sharedSize: Int64 = 0
     /// M18: an open owner app keeps writing into a moved cache, so it's held back while that app runs (checked again

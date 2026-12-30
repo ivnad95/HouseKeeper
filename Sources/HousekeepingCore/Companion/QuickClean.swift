@@ -25,12 +25,13 @@ public struct QuickCleanPlan: Sendable, Equatable {
     }
 
     public init(result: ModuleResult) {
+        let preselected = result.preselectedIDs
         var seen = Set<String>()
         var items: [ScanItem] = []
         var categories: [Category] = []
         for category in result.categories {
             guard category.info.actionable, !category.isMeasuring, !category.wasInterrupted else { continue }
-            let picked = category.items.filter { Self.isEligible($0) && seen.insert($0.id).inserted }
+            let picked = category.items.filter { Self.isEligible($0) && preselected.contains($0.id) && seen.insert($0.id).inserted }
             guard !picked.isEmpty else { continue }
             items += picked
             categories.append(Category(id: category.id, title: category.info.title, symbol: category.info.symbol,
