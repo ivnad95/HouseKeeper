@@ -2,7 +2,7 @@ import AppKit
 import HousekeepingCore
 import os
 
-/// Manual updates for the public Free preview channel. No Sparkle install path is enabled in Free.
+/// Manual updates for the public Free release channel. No Sparkle install path is enabled in Free.
 @MainActor @Observable
 final class ReleaseUpdatesModel {
     enum Status: Equatable {
@@ -29,11 +29,10 @@ final class ReleaseUpdatesModel {
     @ObservationIgnored private weak var host: AppModel?
     @ObservationIgnored private let checker: ReleaseChecker
     @ObservationIgnored private let store: ReleaseCheckStore
-    @ObservationIgnored private var notifyingBuild: Int?
+    @ObservationIgnored private var isNotifying = false
     private enum Preference {
         static let optIn = "HouseKeeper.Free.notifyAboutUpdates.v1"
         static let lastCheck = "HouseKeeper.Free.lastUpdateCheck.v1"
-        static let lastNotified = "HouseKeeper.Free.lastNotifiedBuild.v1"
     }
     @ObservationIgnored private var scheduleTask: Task<Void, Never>?
 #if HOUSEKEEPER_DEV
@@ -165,7 +164,7 @@ final class ReleaseUpdatesModel {
     /// Opens the release's download page in the browser (an explicit click). HTTPS only, checked again here.
     func openDownload(_ release: ReleaseInfo) {
         guard FreeGitHubReleaseFeed.permitsDetailsURL(release.downloadURL) else {
-            Self.log.error("download link refused: outside the public HouseKeeper Free preview channel")
+            Self.log.error("download link refused: outside the public HouseKeeper Free release channel")
             return
         }
         Self.log.notice("opening the download page for \(release.version, privacy: .public)")
@@ -201,14 +200,14 @@ final class ReleaseUpdatesModel {
         guard location == .remote(FreeGitHubReleaseFeed.endpoint), autoCheck,
               FreeGitHubReleaseFeed.permitsDetailsURL(release.downloadURL),
               let build = FreeGitHubReleaseFeed.buildNumber(release.build),
-              build > UserDefaults.standard.integer(forKey: Preference.lastNotified), notifyingBuild == nil,
+              ReleaseNotice.isDue(for: release, after: .last(in: .standard)), !isNotifying,
               let notifications = host?.companion?.notifications else { return }
-        notifyingBuild = build
-        defer { notifyingBuild = nil }
+        isNotifying = true
+        defer { isNotifying = false }
         await notifications.refreshAuthorization()
         guard autoCheck else { return }
         if await notifications.postFreeUpdateNotification(version: release.version, build: build) {
-            UserDefaults.standard.set(build, forKey: Preference.lastNotified)
+            ReleaseNotice(release).save(in: .standard)
         }
     }
 

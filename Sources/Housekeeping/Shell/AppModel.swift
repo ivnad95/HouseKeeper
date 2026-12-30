@@ -110,7 +110,7 @@ final class AppModel {
     private(set) var releaseUpdates: ReleaseUpdatesModel?
     var availableUpdate: ReleaseInfo?
     var showingUpdateSheet = false
-    @ObservationIgnored private var announcedUpdateVersion: String?
+    @ObservationIgnored private var announcedUpdate: ReleaseNotice?
 
     // M6 history state:
     /// Home is the launch workspace until the user navigates elsewhere.
@@ -456,8 +456,8 @@ final class AppModel {
 
     func handleUpdateAvailable(_ release: ReleaseInfo) {
         availableUpdate = release
-        if announcedUpdateVersion != release.version {
-            announcedUpdateVersion = release.version
+        if ReleaseNotice.isDue(for: release, after: announcedUpdate) {
+            announcedUpdate = ReleaseNotice(release)
             companion?.notifications.postUpdateNotification(version: release.version, notes: release.notes)
         }
     }

@@ -132,7 +132,7 @@ private struct UpdateStatusRow: View {
                 detail = reason
             case .idle:
                 (symbol, tint, title) = ("arrow.triangle.2.circlepath", Palette.secondary, "Not checked yet")
-                detail = checked ?? "Check for Updates looks for a newer Free preview."
+                detail = checked ?? "Check for Updates looks for a newer Free release."
             case .checking:
                 (symbol, tint, title) = ("arrow.triangle.2.circlepath", Palette.amber,
                                          updates.checkIsAutomatic ? "Checking for updates (daily check)…" : "Checking for updates…")
