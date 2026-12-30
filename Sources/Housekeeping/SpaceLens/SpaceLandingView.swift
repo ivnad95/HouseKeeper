@@ -2,28 +2,25 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// Landing page and target picker: the compact redesigned landing card, then home, the startup disk, other volumes, or
+/// Landing page and target picker: the shared landing card in its compact form, then home, the startup disk, other volumes, or
 /// a chosen folder as cards. The page scrolls (many volumes, a small window, the Full Disk Access card) and the Scan action
 /// stays pinned at the bottom in a glass bar. Double-clicking a target scans it straight away.
 struct SpaceLandingView: View {
     @Bindable var model: SpaceLensModel
     @Namespace private var selectionRing
-    @State private var visibleHeight: CGFloat = 0
     @State private var barHeight: CGFloat = 0
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     /// Space under the Scan bar.
     private static let barBottom = Metrics.compact
+    private static let width: CGFloat = 900
 
     var body: some View {
-        ScrollView {
-            content
-                .padding(.horizontal, Metrics.stateInset)
-                .padding(.vertical, Metrics.inner)
-                .frame(maxWidth: .infinity, minHeight: visibleHeight)
+        ModuleLanding(style: .of(.spaceLens), pills: ModuleStyle.pills(of: .spaceLens), maxWidth: Self.width, compact: true) {
+            LandingPromise(text: "Read-only scan. Protected areas are shown, never selectable.")
+        } below: {
+            targetPicker
         }
-        .scrollIndicators(.automatic)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.bottom } action: { visibleHeight = $0 }
         // Cards scrolling under the bar fade out behind its glass instead of peeking out below it.
         .mask {
             VStack(spacing: 0) {
@@ -36,8 +33,9 @@ struct SpaceLandingView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ScanBar(model: model)
-                .frame(maxWidth: 760)
-                .padding(.horizontal, Metrics.stateInset)
+                .padding(.horizontal, Metrics.page)
+                .frame(maxWidth: Self.width)
+                .frame(maxWidth: .infinity)
                 .padding(.top, Metrics.compact)
                 .padding(.bottom, Self.barBottom)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
@@ -47,49 +45,39 @@ struct SpaceLandingView: View {
         .onAppear { model.refreshTargets() } // a drive plugged in since launch is offered (M22 D16)
     }
 
-    private var content: some View {
-        let style = ModuleStyle.of(.spaceLens)
+    private var targetPicker: some View {
         let targets = cardTargets
-        return VStack(spacing: 0) {
-            ModuleLanding(style: style, pills: ModuleStyle.pills(of: .spaceLens), maxWidth: 780 + Metrics.page * 2,
-                          compact: true) {
-                LandingPromise(text: "Read-only scan. Protected areas are shown, never selectable.")
-            }
-            VStack(alignment: .leading, spacing: Metrics.control) {
-                SectionCaption("Choose what to map")
-                    .padding(.leading, Metrics.tight)
-                    .staggeredAppear(2)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200, maximum: 250), spacing: Metrics.gap)],
-                          spacing: Metrics.gap) {
-                    ForEach(Array(targets.enumerated()), id: \.element.id) { index, target in
-                        TargetCard(target: target, selected: target.id == model.target.id, ring: selectionRing,
-                                   scan: { model.startScan(target) }) {
-                            if PointerClicks.current >= 2 {
-                                model.startScan(target)
-                                return
-                            }
-                            Motion.perform(reduceMotion, Motion.snappy) {
-                                model.target = target
-                                model.targetError = nil
-                            }
-                        }
-                        .staggeredAppear(3 + index)
-                    }
-                    ChooseFolderCard { model.chooseFolder() }
-                        .staggeredAppear(3 + targets.count)
-                }
-                // M26 P25: the volumes are listed after launch (and a drive may come or go): they ease in.
-                .motionAnimation(Motion.spring, value: model.targets)
-            }
-            .frame(maxWidth: 780)
-            .padding(.top, Metrics.compact)
+        return VStack(alignment: .leading, spacing: Metrics.control) {
             if let error = model.targetError {
                 ErrorStateView(title: "That folder can't be mapped", message: error, inline: true)
-                    .frame(maxWidth: 780)
-                    .padding(.top, Metrics.gap)
                     .transition(.blurFade)
             }
+            Text("Choose what to map")
+                .font(TypeScale.headline)
+                .accessibilityAddTraits(.isHeader)
+                .staggeredAppear(2)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: Metrics.gap)], spacing: Metrics.gap) {
+                ForEach(Array(targets.enumerated()), id: \.element.id) { index, target in
+                    TargetCard(target: target, selected: target.id == model.target.id, ring: selectionRing,
+                               scan: { model.startScan(target) }) {
+                        if PointerClicks.current >= 2 {
+                            model.startScan(target)
+                            return
+                        }
+                        Motion.perform(reduceMotion, Motion.snappy) {
+                            model.target = target
+                            model.targetError = nil
+                        }
+                    }
+                    .staggeredAppear(3 + index)
+                }
+                ChooseFolderCard { model.chooseFolder() }
+                    .staggeredAppear(3 + targets.count)
+            }
+            // M26 P25: the volumes are listed after launch (and a drive may come or go): they ease in.
+            .motionAnimation(Motion.spring, value: model.targets)
         }
+        .padding(.top, Metrics.compact)
     }
 
     /// The fixed targets plus the chosen folder, if any.
@@ -212,7 +200,7 @@ private struct TargetCard: View {
             .contentShape(RoundedRectangle(cornerRadius: targetCardRadius, style: .continuous))
             .cardHover(LensColors.accent, cornerRadius: targetCardRadius)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .help("Double-click to scan \(target.name)")
         .accessibilityLabel("\(target.name), \(subtitle)")
         .accessibilityAction(named: "Scan") { scan() }
@@ -262,7 +250,7 @@ private struct ChooseFolderCard: View {
             .contentShape(shape)
             .cardHover(Palette.cream, cornerRadius: targetCardRadius)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .accessibilityLabel("Choose a folder to map")
     }
 }

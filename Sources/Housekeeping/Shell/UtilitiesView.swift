@@ -11,7 +11,7 @@ struct UtilitiesView: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, Metrics.card)
+                .padding(.horizontal, Metrics.page)
                 .padding(.top, Metrics.compact)
                 .padding(.bottom, Metrics.compact)
                 .frame(maxWidth: 1_180)
@@ -54,7 +54,7 @@ struct UtilitiesView: View {
                 searchField
             }
         }
-        .padding(.horizontal, Metrics.card)
+        .padding(.horizontal, Metrics.page)
         .padding(.top, Metrics.inset)
         .padding(.bottom, Metrics.pair)
         .frame(maxWidth: 1_180)
@@ -122,7 +122,7 @@ struct UtilitiesView: View {
                 Button { model.navigate(to: tool.destination) } label: {
                     UtilityTile(tool: tool)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
                 .accessibilityLabel(tool.title)
                 .accessibilityHint(tool.summary)
                 .help(tool.summary)
@@ -177,22 +177,24 @@ struct UtilitiesView: View {
                 }
             }
             if let disk = model.diskSpace.disk {
+                let low = model.diskSpace.isLow
                 if disk.total > 0 {
+                    let used = low ? [Palette.warning.opacity(0.85), Palette.warning] : [Palette.freeAction, Palette.amber]
                     GeometryReader { geometry in
-                        Capsule().fill(Palette.mint.opacity(0.85))
+                        Capsule().fill(Palette.cream.opacity(0.14))
                             .overlay(alignment: .leading) {
-                                Rectangle().fill(LinearGradient(colors: [Palette.freeAction, Palette.amber],
+                                Rectangle().fill(LinearGradient(colors: used,
                                                                  startPoint: .top, endPoint: .bottom))
                                     .frame(width: geometry.size.width * disk.usedFraction)
                             }
                             .clipShape(Capsule())
-                            .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.8))
+                            .overlay(Capsule().strokeBorder(Palette.gloss.opacity(0.32), lineWidth: 0.8))
                     }
                     .frame(height: 12)
                     .accessibilityHidden(true)
                 }
-                storageLine("Used", bytes: disk.used, tint: Palette.freeAction)
-                storageLine("Available", bytes: disk.available, tint: Palette.mint)
+                storageLine("Used", bytes: disk.used, tint: low ? Palette.warning : Palette.freeAction)
+                storageLine("Available", bytes: disk.available, tint: Palette.cream.opacity(0.3))
                 Text(disk.availabilityNote())
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.secondary)
@@ -220,35 +222,38 @@ struct UtilitiesView: View {
 
 private struct UtilityTool {
     let destination: ShellDestination
-    let title: String
+    /// Everyday words for the same tool, so a search finds it by either.
+    let keywords: String
     let emblem: OpticalUtilityEmblem.Kind
     let tint: Color
     let summary: String
 
+    var title: String { destination.title }
+
     func matches(_ query: String) -> Bool {
-        [title, destination.title, summary, destination.utilityDescription].contains {
+        [title, keywords, summary, destination.utilityDescription].contains {
             $0.localizedStandardContains(query)
         }
     }
 
     static let featured: [Self] = [
-        .init(destination: .module(.cleanup), title: "Clean up", emblem: .cleanup, tint: Palette.freeAction,
+        .init(destination: .module(.cleanup), keywords: "clean up cleanup", emblem: .cleanup, tint: Palette.freeAction,
               summary: "Review caches, logs and other rebuildable files."),
-        .init(destination: .module(.myClutter), title: "Find files", emblem: .clutter, tint: Palette.pool,
+        .init(destination: .module(.myClutter), keywords: "find files", emblem: .clutter, tint: Palette.pool,
               summary: "Find large, old and duplicate files."),
-        .init(destination: .module(.performance), title: "Performance", emblem: .performance, tint: Palette.turquoise,
+        .init(destination: .module(.performance), keywords: "performance speed", emblem: .performance, tint: Palette.turquoise,
               summary: "Review startup items and maintenance tools."),
-        .init(destination: .module(.protection), title: "Privacy & access", emblem: .protection, tint: Palette.mint,
+        .init(destination: .module(.protection), keywords: "privacy access protection", emblem: .protection, tint: Palette.mint,
               summary: "Inspect privacy traces and app permissions."),
-        .init(destination: .module(.applications), title: "Manage apps", emblem: .applications, tint: Palette.amber,
+        .init(destination: .module(.applications), keywords: "manage apps uninstall", emblem: .applications, tint: Palette.amber,
               summary: "Update or uninstall apps and review leftovers."),
-        .init(destination: .module(.spaceLens), title: "Storage map", emblem: .atlas, tint: Palette.sunset,
+        .init(destination: .module(.spaceLens), keywords: "storage map space", emblem: .atlas, tint: Palette.sunset,
               summary: "See what takes up space on your disk.")
     ]
     static let additional: [Self] = UtilitiesCatalogue.free
         .filter { destination in !featured.contains { $0.destination == destination } }
         .map { destination in
-            Self(destination: destination, title: destination.title, emblem: destination.utilityEmblem,
+            Self(destination: destination, keywords: "", emblem: destination.utilityEmblem,
                  tint: destination.backdropAccent, summary: destination.utilityDescription)
         }
     static let all = featured + additional

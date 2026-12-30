@@ -70,7 +70,7 @@ struct UninstallSummaryView: View {
     @ViewBuilder private func moved(_ outcome: UninstallOutcome) -> some View {
         ViewThatFits(in: .vertical) {
             receiptDetails(outcome)
-            ScrollView { receiptDetails(outcome) }
+            ScrollView { receiptDetails(outcome).padding(.vertical, Metrics.gap) }.m5ScrollFade()
         }
         GlassGroup(spacing: Metrics.control) {
             HStack(spacing: Metrics.control) {

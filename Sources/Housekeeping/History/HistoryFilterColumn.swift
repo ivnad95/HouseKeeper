@@ -76,7 +76,7 @@ private struct FilterRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .accessibilityLabel(title)
         .accessibilityValue(count == 1 ? "1 action" : "\(count) actions")
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)

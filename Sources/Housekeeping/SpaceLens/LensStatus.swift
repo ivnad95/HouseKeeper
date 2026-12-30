@@ -93,7 +93,7 @@ struct LensStatusChip: View {
         let chip = Chip(text: status.title, symbol: status.symbol, tint: status.isWarning ? Palette.warning : Palette.secondary)
         if case .unreadable = status {
             Button { showUnreadable = true } label: { chip }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
                 .accessibilityHint("Lists the folders")
                 .popover(isPresented: $showUnreadable) {
                     UnreadableList(model: model, stats: tree.stats, within: tree.url(of: model.current))
@@ -115,7 +115,7 @@ private struct UnreadableList: View {
         VStack(alignment: .leading, spacing: Metrics.compact) {
             HStack(spacing: Metrics.control) {
                 IconTile(symbol: "lock", accent: Palette.warning, size: 28)
-                Text(stats.wasStopped ? "Folders Space Lens didn't read" : "Folders Space Lens couldn't read")
+                Text(stats.wasStopped ? "Folders Storage Atlas didn't read" : "Folders Storage Atlas couldn't read")
                     .font(TypeScale.headline)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -197,6 +197,7 @@ struct VolumeUsageBar: View {
                     RollingDiskBytes(bytes: available, suffix: " free")
                         .font(TypeScale.caption.weight(.medium))
                         .foregroundStyle(highContrast ? Palette.cream : Palette.secondary)
+                        .help(purgeableText.map { "Includes \($0) macOS can purge automatically" } ?? "")
                 } else {
                     Text(SpaceCoverage.unavailableText)
                         .font(TypeScale.caption.weight(.medium))
@@ -211,7 +212,7 @@ struct VolumeUsageBar: View {
                         .frame(minWidth: 24, minHeight: 24)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RowIconButtonStyle())
                 .accessibilityLabel("Storage and scope breakdown")
                 .accessibilityHint("Shows measured files, inaccessible paths, and volume accounting")
                 .help("Storage & Scope Breakdown")
@@ -262,14 +263,6 @@ struct VolumeUsageBar: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .monospacedDigit()
-
-                if let purgeableText {
-                    Text("Available includes \(purgeableText) macOS can purge automatically")
-                        .font(TypeScale.footnote)
-                        .foregroundStyle(highContrast ? Palette.secondary : Palette.tertiary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
 
                 if let trashNote {
                     Label(trashNote, systemImage: space.trash?.state == .needsFullDiskAccess ? "lock" : "trash")

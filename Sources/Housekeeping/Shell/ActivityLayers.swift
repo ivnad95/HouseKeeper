@@ -23,20 +23,8 @@ enum ActivityLayers {
     /// ring's outer square; `radius` is to the stroke's centre line.
     /// A celestial energy ribbon ring: rendered once to a bitmap and set as a layer's contents.
     @MainActor static func comet(radius: CGFloat, lineWidth: CGFloat, color: Color, scale: CGFloat,
-                                 highlight: Color? = nil) -> CALayer {
-        let gradient: AngularGradient
-        if let highlight {
-            gradient = AngularGradient(stops: [
-                .init(color: .clear, location: 0),
-                .init(color: .clear, location: 0.66),
-                .init(color: color.opacity(0.18), location: 0.76),
-                .init(color: color, location: 0.92),
-                .init(color: highlight, location: 0.98),
-                .init(color: .clear, location: 1),
-            ], center: .center)
-        } else {
-            gradient = AngularGradient(colors: tail(color), center: .center)
-        }
+                                 appearance: NSAppearance) -> CALayer {
+        let gradient = AngularGradient(colors: tail(color), center: .center)
         let view = ZStack {
             // Atmospheric halo behind the energy ribbon
             Circle()
@@ -51,7 +39,8 @@ enum ActivityLayers {
                 .frame(width: 2 * radius, height: 2 * radius)
         }
         .padding(lineWidth * 2.0)
-        return bitmap(view, side: 2 * radius + lineWidth * 4, scale: scale)
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return bitmap(view.environment(\.colorScheme, dark ? .dark : .light), side: 2 * radius + lineWidth * 4, scale: scale)
     }
 
     @MainActor private static func bitmap(_ view: some View, side: CGFloat, scale: CGFloat) -> CALayer {
@@ -60,33 +49,6 @@ enum ActivityLayers {
         let layer = CALayer()
         layer.bounds = CGRect(x: 0, y: 0, width: side, height: side)
         layer.contents = renderer.cgImage
-        layer.contentsScale = scale
-        return layer
-    }
-
-    /// A stroked circle (track, drifting ring, ping) centred in its bounds.
-    static func ring(radius: CGFloat, lineWidth: CGFloat, color: NSColor, scale: CGFloat) -> CAShapeLayer {
-        let side = 2 * radius + lineWidth
-        let layer = CAShapeLayer()
-        layer.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        layer.path = CGPath(ellipseIn: layer.bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2), transform: nil)
-        layer.fillColor = nil
-        layer.strokeColor = color.cgColor
-        layer.lineWidth = lineWidth
-        layer.contentsScale = scale
-        return layer
-    }
-
-    /// A dashed/segmented reticle ring (calibrated instrument scale).
-    static func reticle(radius: CGFloat, lineWidth: CGFloat, color: NSColor, dashes: [NSNumber], scale: CGFloat) -> CAShapeLayer {
-        let side = 2 * radius + lineWidth
-        let layer = CAShapeLayer()
-        layer.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        layer.path = CGPath(ellipseIn: layer.bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2), transform: nil)
-        layer.fillColor = nil
-        layer.strokeColor = color.cgColor
-        layer.lineWidth = lineWidth
-        layer.lineDashPattern = dashes
         layer.contentsScale = scale
         return layer
     }
@@ -179,6 +141,12 @@ struct CometRingHost: NSViewRepresentable {
             if radius != builtRadius { rebuild() }
         }
 
+        /// The ring is a bitmap, so a new appearance needs a new one.
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            rebuild()
+        }
+
         /// The stroke is centred on the view's edge, as `Circle().stroke` draws it; the root layer doesn't clip.
         private var radius: CGFloat { min(bounds.width, bounds.height) / 2 }
 
@@ -187,7 +155,8 @@ struct CometRingHost: NSViewRepresentable {
             comet = nil
             builtRadius = radius
             guard let config, radius > 0 else { return }
-            let comet = ActivityLayers.comet(radius: radius, lineWidth: config.lineWidth, color: config.color, scale: backingScale)
+            let comet = ActivityLayers.comet(radius: radius, lineWidth: config.lineWidth, color: config.color,
+                                             scale: backingScale, appearance: effectiveAppearance)
             comet.position = centre
             layer?.addSublayer(comet)
             ActivityLayers.spin(comet, period: config.period, animated: config.animated)

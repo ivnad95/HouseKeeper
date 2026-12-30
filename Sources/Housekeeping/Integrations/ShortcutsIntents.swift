@@ -73,11 +73,11 @@ struct UninstallAppIntent: AppIntent {
     }
 }
 
-/// Opens Housekeeper and starts a Smart Care scan (read-only; cleaning needs a confirmation).
+/// Opens Housekeeper and starts a System Overview scan (read-only; cleaning needs a confirmation).
 struct RunSmartCareIntent: AppIntent {
     static let title: LocalizedStringResource = "System Overview"
     static let description = IntentDescription(
-        "Opens HouseKeeper and starts a Smart Care scan. Scanning only reads; you review the results and choose what to clean.")
+        "Opens HouseKeeper and starts a System Overview scan. Scanning only reads; you review the results and choose what to clean.")
     static let openAppWhenRun = true
 
     @MainActor

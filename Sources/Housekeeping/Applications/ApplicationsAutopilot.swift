@@ -28,7 +28,7 @@ enum ApplicationsAutopilot {
         }
         if step == "landing" { return }
         if step == "scanning" {
-            apps.scanPath = model.roots.path("/Applications/Inkwell.app").path
+            apps.scanProgress.record(path: model.roots.path("/Applications/Inkwell.app").path, items: 214)
             apps.phase = .scanning
             return
         }

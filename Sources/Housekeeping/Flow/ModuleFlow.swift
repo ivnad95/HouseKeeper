@@ -41,11 +41,11 @@ final class ModuleFlow {
     /// Every row asks for its category to show its classification, so the lookup is built once per result.
     private(set) var categoriesByID: [String: CategoryResult] = [:]
     private(set) var summary = SelectionSummary.empty
-    /// What the selected items' pre-check says about moving them as they are: locked items, items this account or
-    /// the helper can't move, macOS-protected items are held; the rest is movable. Folded so a folder and something
-    /// inside it aren't counted twice. The headline figures use the movable part, so "ready to clean" is a number
-    /// that can actually move; the confirm sheet lists held items with their reasons and remains the final word.
+    /// The selection split by `MoveEligibility`, the rule the confirmation uses, so the headline never promises more
+    /// than the sheet. The checks read the disk and `lsof`, so they run in the background; until the first answer
+    /// for a selection `isKnown` is false and the screens say "Checking…" instead of a number.
     struct SelectionReadiness: Equatable, Sendable {
+        var isKnown = false
         var movableCount = 0
         var movableSize: Int64 = 0
         var heldCount = 0
@@ -54,6 +54,14 @@ final class ModuleFlow {
     private(set) var readiness = SelectionReadiness()
     var selectedMovableSize: Int64 { readiness.movableSize }
     var selectedMovableCount: Int { readiness.movableCount }
+    /// Pre-check results for items already looked at, and what the Mac was doing at the last read.
+    @ObservationIgnored private var checkedItems: Set<String> = []
+    @ObservationIgnored private var moveConditions = MoveEligibility.Conditions()
+    @ObservationIgnored private var signalsRead = false
+    @ObservationIgnored private var signalsTask: Task<Void, Never>?
+    @ObservationIgnored private var readinessTask: Task<Void, Never>?
+    @ObservationIgnored private var readinessIsStale = false
+    @ObservationIgnored private var readinessEpoch = 0
     /// Called whenever there's a new or changed result (a scan finished, or items moved to the Trash were
     /// dropped); not when Done clears it. AppModel uses it for the sidebar's badge.
     var onResultChange: (@MainActor (ModuleResult) -> Void)?
@@ -115,6 +123,13 @@ final class ModuleFlow {
     /// Selected vs moved vs left behind, and about what emptying the Bin gives back (for the summary screen).
     var receipt: CleanupReceipt?
     var undoOutcome: UndoOutcome?
+    /// What each item that stayed behind said when it was asked to move, by path. Shown on its row until the item
+    /// moves, disappears from the result, or a new scan starts.
+    private(set) var failureReasons: [String: String] = [:]
+    /// The total before the last move, for the one roll to what is left when the results come back.
+    @ObservationIgnored private var foundBeforeMove: Int64?
+    /// The results have been on screen since the last scan, so their entrance doesn't play again.
+    @ObservationIgnored var resultsWereShown = false
     /// An Undo is running: the button is disabled and a second click does nothing (M22 D2).
     var undoing = false
     /// What the last move dropped from `result`; Undo lists what came back again, so the badge follows (M22).
@@ -192,6 +207,8 @@ final class ModuleFlow {
         itemsVisited = 0
         categoryStatuses = []
         stoppingScan = false
+        forgetMoveChecks()
+        signalsRead = false
         phase = .scanning
         let scanner = scanner
         scanTask = Task {
@@ -284,10 +301,14 @@ final class ModuleFlow {
     func show(_ result: ModuleResult) {
         self.result = result
         reviewTier = nil
+        failureReasons = [:]
+        foundBeforeMove = nil
+        resultsWereShown = false
         selection = result.preselectedIDs
         focusedGroupID = result.groups.first { group in result.categories(in: group).contains { !$0.items.isEmpty } }?.id
             ?? result.groups.first?.id
         focusedCategoryID = nil
+        refreshMoveSignals()
         phase = .results
         Announce.scanned(result)
     }
@@ -319,6 +340,8 @@ final class ModuleFlow {
         selection = []
         outcome = nil
         undoOutcome = nil
+        failureReasons = [:]
+        foundBeforeMove = nil
         phase = .landing
     }
 
@@ -389,6 +412,22 @@ final class ModuleFlow {
         return dropped
     }
 
+    /// The total before the last move, once: the results roll from it to what is left.
+    func takeFoundBeforeMove() -> Int64? {
+        defer { foundBeforeMove = nil }
+        return foundBeforeMove
+    }
+
+    /// Listed items the last move left where they are.
+    var stayedBehindCount: Int {
+        failureReasons.isEmpty ? 0 : (result?.allItems.filter { failureReasons[$0.url.path] != nil }.count ?? 0)
+    }
+
+    /// Why this item stayed behind at the last move, if it did.
+    func failureReason(for item: ScanItem) -> String? {
+        failureReasons.isEmpty ? nil : failureReasons[item.url.path]
+    }
+
     // MARK: Acting
 
     struct PendingCheck {
@@ -401,23 +440,103 @@ final class ModuleFlow {
         /// M24: items in a project being worked on right now, or (M24b) that a process has open (held back unless
         /// that stops).
         var working: [(item: ScanItem, reason: String)] = []
+        /// Everything above as the shared rule reads it.
+        var conditions = MoveEligibility.Conditions()
     }
 
-    /// Refreshes `readiness`: folds the selected items the way a move does, then splits them into what the
-    /// read-only pre-check says will move and what stays (with the reason shown in the confirm sheet).
-    private func recomputeHeld() {
-        guard !selection.isEmpty else { readiness = SelectionReadiness(); return }
-        var next = SelectionReadiness()
-        for item in ScanItemFolding.outermost(selectedItems) {
-            if trash.blocker(for: item.url, within: item.allowedRoot, module: module) == nil {
-                next.movableCount += 1
-                next.movableSize += item.allocatedSize
-            } else {
-                next.heldCount += 1
-                next.heldSize += item.allocatedSize
-            }
+    /// What Move takes, by the rule behind `readiness`; nil while the pre-check runs.
+    func pendingEligibility(of items: [ScanItem]) -> MoveEligibility? {
+        pendingCheck.map { MoveEligibility(items, conditions: $0.conditions) }
+    }
+
+    /// The confirmation just looked: its answer is the newest one for the headline too. A check made for "Unlock and
+    /// Move" or "Restore access and Move" ignores those blocks, so it says nothing about moving things as they are.
+    private func adopt(_ check: PendingCheck, of items: [ScanItem], asIs: Bool) {
+        if asIs {
+            let ids = ScanItemFolding.outermost(items).map(\.id)
+            for id in ids { moveConditions.blocks[id] = nil }
+            moveConditions.blocks.merge(check.conditions.blocks) { _, new in new }
+            checkedItems.formUnion(ids)
         }
-        readiness = next
+        adopt(work: check.conditions.work, open: check.conditions.open)
+    }
+
+    /// Asks for a new `readiness`. Coalesced: a burst of selection changes ends in one pass over the latest, and an
+    /// item is looked at on disk once per result.
+    private func recomputeHeld() {
+        guard !selection.isEmpty else {
+            readinessEpoch &+= 1
+            readinessTask?.cancel()
+            readinessTask = nil
+            if readiness != SelectionReadiness(isKnown: true) { readiness = SelectionReadiness(isKnown: true) }
+            return
+        }
+        readinessIsStale = true
+        guard signalsRead, readinessTask == nil else { return } // `refreshMoveSignals` comes back here
+        let epoch = readinessEpoch
+        readinessTask = Task { [weak self] in
+            while let self, self.readinessEpoch == epoch, self.readinessIsStale {
+                self.readinessIsStale = false
+                await self.updateReadiness(epoch: epoch)
+            }
+            if let self, self.readinessEpoch == epoch { self.readinessTask = nil }
+        }
+    }
+
+    private func updateReadiness(epoch: Int) async {
+        let items = selectedItems
+        let checked = checkedItems
+        let trash = trash
+        let module = module
+        moveConditions.openApps = CleanupScanSetup.openAppsNow()
+        let before = moveConditions
+        let (next, folded, blocks) = await runBlocking {
+            let folded = ScanItemFolding.outermost(items)
+            var conditions = before
+            for item in folded where !checked.contains(item.id) {
+                conditions.blocks[item.id] = trash.blocker(for: item.url, within: item.allowedRoot, module: module,
+                                                           checkDescendants: true)
+            }
+            let split = MoveEligibility(folded, conditions: conditions)
+            return (SelectionReadiness(isKnown: true, movableCount: split.movable.count, movableSize: split.movableBytes,
+                                       heldCount: split.held.count, heldSize: split.heldBytes),
+                    folded.map(\.id), conditions.blocks)
+        }
+        guard readinessEpoch == epoch else { return }
+        checkedItems.formUnion(folded)
+        moveConditions.blocks.merge(blocks) { _, new in new }
+        if readiness != next { readiness = next }
+    }
+
+    /// Reads where the user is working and what is open, then recomputes. Read-only; one read at a time.
+    func refreshMoveSignals() {
+        guard result != nil, signalsTask == nil else { return }
+        let roots = trash.pathGuard.roots
+        signalsTask = Task { [weak self] in
+            async let work = CleanupScanSetup.workNow(roots: roots)
+            async let open = CleanupScanSetup.openFilesNow()
+            let (signals, files) = await (work, open)
+            guard let self else { return }
+            self.signalsTask = nil
+            self.adopt(work: signals, open: files)
+        }
+    }
+
+    private func adopt(work: WorkSignals, open: OpenFileSet) {
+        moveConditions.work = work
+        moveConditions.open = open
+        signalsRead = true
+        recomputeHeld()
+    }
+
+    /// The files changed (a new scan, a move, an Undo): what was learnt about them no longer holds.
+    private func forgetMoveChecks() {
+        readinessEpoch &+= 1
+        readinessTask?.cancel()
+        readinessTask = nil
+        checkedItems = []
+        moveConditions.blocks = [:]
+        if readiness.isKnown { readiness = SelectionReadiness() }
     }
 
     func requestTrash(_ items: [ScanItem], unlockLocked: Bool = false, restoringAccess: Bool = false) {
@@ -452,10 +571,19 @@ final class ModuleFlow {
             self.pendingWork = signals
             self.pendingOpen = openFiles
             // Owner apps have their own list (and "Quit and Move"), so they're not part of `working`.
-            self.pendingCheck = PendingCheck(blocked: blocked, openApps: OpenOwners.apps(of: actionable, openApps: openApps),
-                                             sharedBytes: actionable.reduce(0) { $0 + $1.sharedSize },
-                                             working: InUse.heldBack(actionable, openApps: [], work: signals, open: openFiles))
+            let check = Self.check(actionable, blocked: blocked, openApps: openApps, work: signals, open: openFiles)
+            self.pendingCheck = check
+            self.adopt(check, of: actionable, asIs: !unlockLocked && !restoringAccess)
         }
+    }
+
+    private static func check(_ items: [ScanItem], blocked: [(item: ScanItem, block: TrashBlock)], openApps: Set<String>,
+                              work: WorkSignals, open: OpenFileSet) -> PendingCheck {
+        PendingCheck(blocked: blocked, openApps: OpenOwners.apps(of: items, openApps: openApps),
+                     sharedBytes: items.reduce(0) { $0 + $1.sharedSize },
+                     working: InUse.heldBack(items, openApps: [], work: work, open: open),
+                     conditions: .init(blocks: Dictionary(blocked.map { ($0.item.id, $0.block) }) { first, _ in first },
+                                       openApps: openApps, work: work, open: open))
     }
 
     /// Refreshes the open confirmation without clearing its contents. The move itself checks everything again.
@@ -486,12 +614,11 @@ final class ModuleFlow {
         let previous = Set((pendingCheck?.working ?? []).map(\.item.id))
             .union((pendingCheck?.blocked ?? []).map(\.item.id))
         let previousApps = Set((pendingCheck?.openApps ?? []).map(\.bundleID))
-        let next = PendingCheck(blocked: blocked, openApps: OpenOwners.apps(of: actionable, openApps: openApps),
-                                sharedBytes: actionable.reduce(0) { $0 + $1.sharedSize },
-                                working: InUse.heldBack(actionable, openApps: [], work: signals, open: openFiles))
+        let next = Self.check(actionable, blocked: blocked, openApps: openApps, work: signals, open: openFiles)
         pendingWork = signals
         pendingOpen = openFiles
         pendingCheck = next
+        adopt(next, of: actionable, asIs: !unlock && !restore)
         let current = Set(next.working.map(\.item.id)).union(next.blocked.map(\.item.id))
         if previous != current || previousApps != Set(next.openApps.map(\.bundleID)) {
             Announce.post("The confirmation changed because open apps, active projects or file access changed.")
@@ -579,10 +706,16 @@ final class ModuleFlow {
                                         count: outcome.moved.count, bytes: outcome.bytesFreed, batch: outcome.batch))
             if !outcome.moved.isEmpty { FeedbackSound.play(.movedToTrash) }
             let movedPaths = Set(outcome.moved.map(\.original))
+            foundBeforeMove = outcome.moved.isEmpty ? nil : result?.totalSize
+            forgetMoveChecks()
             trashedItems = drop { Self.isListed($0, in: movedPaths) }
             self.outcome = TrashOutcome(batch: outcome.batch, moved: outcome.moved,
                                         failures: heldFailures + outcome.failures,
                                         persistenceWarning: outcome.persistenceWarning)
+            let reasons = Dictionary((heldFailures + outcome.failures).map { ($0.path, $0.reason) }) { first, _ in first }
+            for item in confirmed {
+                failureReasons[item.url.path] = reasons[item.url.path] ?? PathUtils.location(item.url.path).flatMap { reasons[$0] }
+            }
             receipt = CleanupReceipt(selected: confirmed.map(CleanupReceipt.Line.init), outcome: self.outcome ?? outcome)
             undoOutcome = nil
             phase = .summary
@@ -600,7 +733,9 @@ final class ModuleFlow {
                                         count: undo.restored.count, bytes: undo.restored.reduce(0) { $0 + $1.bytes },
                                         restoredBatch: outcome.batch))
             if !undo.restored.isEmpty { FeedbackSound.play(.putBack) }
+            forgetMoveChecks()
             relist(trashedItems.filter { Self.isListed($0, in: Set(undo.restored.map(\.original))) })
+            foundBeforeMove = nil
             undoOutcome = undo
             undoing = false
             Announce.putBack(undo)

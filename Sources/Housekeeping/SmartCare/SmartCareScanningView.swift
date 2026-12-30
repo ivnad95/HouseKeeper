@@ -1,114 +1,65 @@
 import HousekeepingCore
 import SwiftUI
 
-/// One row per part: waiting → scanning (comet) → done ✓ with what it found, or needs access.
+/// The shared scanning page with one row per check: waiting, scanning, then done with what it found. Reclaim's row
+/// lists the categories it is reading.
 struct SmartCareScanningView: View {
     let model: SmartCareModel
     let flow: ModuleFlow
     @State private var confirmStop = false
+    @State private var startedAt = Date()
     @Environment(AppModel.self) private var app
 
     var body: some View {
         let parts = model.scannedParts
-        let done = parts.filter { if case .done = model.state($0) { true } else { false } }.count
-        let active = parts.filter { model.state($0) == .scanning }
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.section) {
-                VStack(alignment: .leading, spacing: Metrics.gap) {
-                    Text("System Overview")
-                        .font(TypeScale.captionStrong)
-                        .foregroundStyle(Palette.secondary)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Metrics.card) {
-                            summary(done: done, total: parts.count, active: active.count)
-                                .frame(minWidth: 280, maxWidth: .infinity, alignment: .leading)
-                            scanner(done: done, total: parts.count, active: active.first)
-                                .frame(width: 240)
-                        }
-                        summary(done: done, total: parts.count, active: active.count)
-                    }
-                    if parts.isEmpty {
-                        ProgressView().progressViewStyle(.linear)
-                            .accessibilityLabel("Preparing the scan")
-                    } else {
-                        ProgressView(value: Double(done), total: Double(parts.count))
-                            .tint(Palette.freeAction)
-                            .accessibilityLabel("Completed checks")
-                            .accessibilityValue("\(done) of \(parts.count)")
-                    }
-                    ScanPathLabel(roots: app.roots, read: { flow.currentPath }, maxWidth: 760)
-                }
-                .padding(Metrics.card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassSurface(cornerRadius: Metrics.cardRadius, tint: Palette.pool.opacity(0.10))
-
-                VStack(spacing: Metrics.pair) {
-                    ForEach(parts, id: \.self) { part in
-                        PartProgressRow(part: part, state: model.state(part))
-                        if part == .cleanup, model.state(part) == .scanning, !flow.categoryStatuses.isEmpty {
-                            cleanupProgress
-                        }
+        let done = parts.compactMap { part in if case .done(let summary) = model.state(part) { summary } else { nil } }
+        let running = parts.filter { model.state($0) == .scanning }
+        ScanPage(stage: ScanStage(style: .of(.smartCare), title: "Checking your Mac", roots: app.roots,
+                                  startedAt: startedAt, stopping: flow.stoppingScan,
+                                  headline: .bytes("found so far") { foundBytes },
+                                  completed: parts.isEmpty ? nil : (done.count, parts.count),
+                                  step: running.isEmpty ? nil : running.map(\.title).formatted(.list(type: .and)),
+                                  discoveries: done.filter { !$0.isEmpty }.count + flow.categoryStatuses.discoveryCount,
+                                  items: { flow.itemsVisited }, path: { flow.currentPath }),
+                 stop: { confirmStop = true }) {
+            VStack(spacing: Metrics.pair) {
+                ForEach(parts, id: \.self) { part in
+                    let state = model.state(part)
+                    PartProgressRow(part: part, state: state)
+                    if part == .cleanup, state == .scanning, !flow.categoryStatuses.isEmpty {
+                        reclaimProgress.transition(.blurFade)
                     }
                 }
-                .padding(Metrics.inner)
-                .frame(maxWidth: .infinity)
-                .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .rest)
             }
-            .padding(.horizontal, Metrics.page)
-            .padding(.vertical, Metrics.section)
-            .frame(maxWidth: 960)
+            .motionAnimation(Motion.screen, value: model.state(.cleanup))
+            .padding(Metrics.inner)
             .frame(maxWidth: .infinity)
+            .glassSurface(cornerRadius: Metrics.cardRadius, elevation: .rest)
         }
-        .pageFooter {
-            HStack {
-                Label("Nothing changes until you confirm.", systemImage: "checkmark.shield")
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-                Spacer()
-                ScanStopButton(flow: flow) { confirmStop = true }
-            }
-            .padding(.horizontal, Metrics.page)
-            .padding(.vertical, Metrics.inner)
-        }
+        .onAppear { startedAt = Date() }
         .scanStopDialog(flow: flow, isPresented: $confirmStop)
     }
 
-    private func summary(done: Int, total: Int, active: Int) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.compact) {
-            Text(flow.stoppingScan ? "Stopping the scan…" : "Checking your Mac")
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-            Text(total == 0 ? "Preparing the selected checks…" :
-                 "\(done) of \(total) checks finished" + (active > 0 ? " · \(active) running" : ""))
-                .font(TypeScale.body)
-                .foregroundStyle(Palette.secondary)
-                .monospacedDigit()
-            Sampled({ flow.itemsVisited }) { found in
-                Text("\(found.formatted()) items checked")
-                    .font(TypeScale.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.secondary)
+    /// What finished checks found, plus Reclaim's finished categories while that check still runs.
+    private var foundBytes: Int64 {
+        model.scannedParts.reduce(0) { sum, part in
+            switch model.state(part) {
+            case .done(let summary): sum + (part.isRemovable ? summary.bytes : 0)
+            case .scanning where part == .cleanup: sum + flow.categoryStatuses.foundBytes
+            default: sum
             }
         }
     }
 
-    private func scanner(done: Int, total: Int, active: SmartCarePart?) -> some View {
-        OpticalWaveScanner(
-            symbol: active?.symbol ?? "waveform.path.ecg",
-            tint: active?.accent ?? Palette.peach,
-            progress: total == 0 ? nil : Double(done) / Double(total),
-            side: 100
-        )
-    }
-
-    private var cleanupProgress: some View {
+    private var reclaimProgress: some View {
         let statuses = flow.categoryStatuses
         return VStack(alignment: .leading, spacing: Metrics.compact) {
-            Text("Reclaim: \(statuses.finishedCategoryCount) of \(statuses.count) categories finished")
+            Text("\(statuses.finishedCategoryCount) of \(statuses.count) categories finished")
                 .font(TypeScale.captionStrong)
                 .foregroundStyle(Palette.secondary)
                 .monospacedDigit()
-            LiveScanCategories(statuses: statuses.filter { $0.state == .scanning }.prefix(4).map { $0 })
+                .rollingNumber(Double(statuses.finishedCategoryCount))
+            LiveScanCategories(statuses: Array(statuses.filter { $0.state == .scanning }.prefix(4)))
         }
         .padding(.horizontal, Metrics.inner)
         .padding(.bottom, Metrics.compact)
@@ -140,7 +91,7 @@ struct PartProgressRow: View {
                         RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
                             .strokeBorder(part.accent.opacity(0.35), lineWidth: 1)
                     )
-                    .shadow(color: part.accent.opacity(0.15), radius: 8)
+                    .transition(.opacity)
             }
         }
         .motionAnimation(Motion.snappy, value: state)
@@ -164,7 +115,7 @@ struct PartProgressRow: View {
         case .stopped:
             Text("Stopped").font(TypeScale.body).foregroundStyle(Palette.secondary)
         case .scanning:
-            Text("Scanning…").font(TypeScale.body).foregroundStyle(Palette.cream)
+            WorkingLabel("Scanning…", tint: part.accent).font(TypeScale.body).foregroundStyle(Palette.cream)
         case .done(let summary):
             HStack(spacing: Metrics.compact) {
                 if summary.needsFullDiskAccess {
@@ -179,7 +130,6 @@ struct PartProgressRow: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Palette.mint)
                     .symbolEffect(.bounce, value: reduceMotion ? 0 : summary.seconds)
-                    .shadow(color: Palette.mint.opacity(0.55), radius: 4)
                     .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
             }
         }

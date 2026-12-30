@@ -27,10 +27,11 @@ struct LensListView: View {
         let largest = max(1, nodes.map(\.size).max() ?? 1)
         VStack(spacing: 0) {
             HStack(spacing: Metrics.compact) {
-                SectionCaption(mode == .cleanupCandidates ? "Cleanup candidates here" : "In this folder")
+                SectionCaption(mode == .cleanupCandidates ? "Reclaim candidates here" : "In this folder")
                 Badge(text: nodes.count.formatted())
                     .accessibilityLabel(Format.items(nodes.count))
-                Spacer()
+                Spacer(minLength: Metrics.compact)
+                revealButton
                 SortMenu(sort: $model.listSort)
             }
             .padding(.leading, Metrics.header)
@@ -54,6 +55,7 @@ struct LensListView: View {
                                             LensListRow(model: model, node: node, fraction: Double(node.size) / Double(largest),
                                                         highlight: hoverHighlight,
                                                         isKeyboardFocused: listFocused && keyboardFocus && focusedID == node.id,
+                                                        showsDetail: geometry.size.width >= 330,
                                                         onSingleTap: {
                                                             keyboardFocus = false
                                                             listFocused = true
@@ -110,6 +112,22 @@ struct LensListView: View {
             if focusedID != nil { focusedID = nil }
         }
     }
+
+    /// Shows the one selected item in Finder, or else the folder the map is in.
+    private var revealButton: some View {
+        let target = model.selection.ids.count == 1 ? (model.selection.ids.first ?? model.current) : model.current
+        let name = target == model.current ? "this folder" : tree[target].displayName
+        return Button { model.reveal(target) } label: {
+            Image(systemName: "folder")
+                .font(TypeScale.label)
+                .foregroundStyle(Palette.secondary)
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
+        }
+        .buttonStyle(RowIconButtonStyle())
+        .help("Show \(name) in Finder")
+        .accessibilityLabel("Show \(name) in Finder")
+    }
+
     private func moveFocus(by delta: Int, in nodes: [SpaceNode], scrollProxy: ScrollViewProxy) -> KeyPress.Result {
         guard !nodes.isEmpty else { return .ignored }
         keyboardFocus = true
@@ -272,6 +290,8 @@ private struct LensListRow: View {
     let fraction: Double
     let highlight: Namespace.ID
     let isKeyboardFocused: Bool
+    /// Off in a narrow panel, where the classification needs the second line; the tooltip has the detail then.
+    let showsDetail: Bool
     let onSingleTap: () -> Void
     @Environment(\.reduceMotionEffective) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -282,14 +302,12 @@ private struct LensListRow: View {
         let direct = model.selection.contains(node.id)
         let highlighted = model.hover.isHovered(node.id) // M26 P17: this row's flag, not every row's
         let tint = node.kind == .file ? LensColors.file : node.kind == .smallerFiles ? IconTile.neutral : LensColors.accent
-        ListRow(title: node.displayName, subtitle: detail, icon: .tile(LensColors.symbol(for: node), tint), iconSize: 26,
-                selected: covered, accent: Palette.amber, titleTruncation: .middle) {
+        ListRow(title: node.displayName, subtitle: showsDetail || node.status != .complete ? detail : nil, icon: .tile(LensColors.symbol(for: node), tint), iconSize: 26,
+                selected: covered, accent: Palette.amber, titleTruncation: .middle,
+                classification: CleaningTierClassifier.tier(spaceProtection: protection)) {
             selectionControl(protection: protection, covered: covered, direct: direct)
                 .frame(width: 24)
         } trailing: {
-            let tier = CleaningTierClassifier.tier(spaceProtection: protection)
-            ClassificationChip(tier: tier, compact: true)
-                .help(protection?.explanation ?? tier.explanation)
             VStack(alignment: .trailing, spacing: 5) {
                 Text(Format.bytes(node.size))
                     .font(TypeScale.rowDetail)
@@ -327,7 +345,7 @@ private struct LensListRow: View {
             }
         }
         .motionAnimation(Motion.snappy, value: covered)
-        .help([node.displayName, protection?.explanation ?? (node.isDirectory ? "Double-click to open" : "")]
+        .help([node.displayName, detail, protection?.explanation ?? (node.isDirectory ? "Double-click to open" : "")]
             .filter { !$0.isEmpty }.joined(separator: " · "))
         .contextMenu { LensNodeMenu(model: model, node: node, protection: protection) }
         // One element per row: name, kind and size, then the selection state; the buttons become actions.
@@ -367,7 +385,7 @@ private struct LensListRow: View {
                 Image(systemName: "chevron.right").font(TypeScale.captionStrong).frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowIconButtonStyle())
             .foregroundStyle(highlighted ? Palette.cream : Palette.tertiary)
             .accessibilityLabel("Open \(node.name)")
         } else if node.kind == .smallerFiles {
@@ -378,7 +396,7 @@ private struct LensListRow: View {
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowIconButtonStyle())
             .foregroundStyle(Palette.tertiary)
             .accessibilityLabel(model.isExpanded(node) ? "Hide the small files" : "Show the small files")
         } else {

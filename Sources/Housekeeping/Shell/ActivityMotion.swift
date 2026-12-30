@@ -75,7 +75,7 @@ private struct WorkingText: ViewModifier {
             if active && !reduceMotion {
                 GeometryReader { geometry in
                     LinearGradient(
-                        colors: [.clear, Palette.cream.opacity(0.25), .white.opacity(0.85), Palette.cream.opacity(0.25), .clear],
+                        colors: [.clear, Palette.cream.opacity(0.25), Palette.gloss.opacity(0.85), Palette.cream.opacity(0.25), .clear],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -123,22 +123,6 @@ struct WorkingLabel: View {
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
-    }
-}
-
-/// Premium pulse ring for scan progress — expands with glassMorph timing.
-struct GlassPulseRing: View {
-    let color: Color
-    @State private var done = false
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-
-    var body: some View {
-        Circle()
-            .stroke(color.opacity(0.6), lineWidth: 2)
-            .scaleEffect(done ? 2.2 : 0.8)
-            .opacity(done || reduceMotion ? 0 : 1)
-            .onAppear { Motion.perform(reduceMotion, Motion.glassMorph.delay(0.1)) { done = true } }
-            .allowsHitTesting(false)
     }
 }
 
@@ -233,7 +217,7 @@ struct ScanPathLabel: View {
                         Capsule()
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.20), Palette.cream.opacity(0.06)],
+                                    colors: [Palette.gloss.opacity(0.20), Palette.cream.opacity(0.06)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ),
@@ -241,7 +225,7 @@ struct ScanPathLabel: View {
                             )
                     )
             )
-            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .shadow(color: Palette.shadow.opacity(0.18), radius: 6, y: 2)
             .frame(maxWidth: maxWidth, alignment: .leading)
             .clipped()
             .transaction { $0.animation = nil }

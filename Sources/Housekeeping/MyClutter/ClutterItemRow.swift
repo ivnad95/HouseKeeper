@@ -18,7 +18,7 @@ struct ClutterItemRow: View {
     let item: ScanItem
     var role: Role = .plain
     var thumbnail = false
-    /// A narrow column: the keeper's tag shrinks to its seal.
+    /// A narrow column: the classification moves under the name and the keeper's tag shrinks to its seal.
     var compact = false
 
     var body: some View {
@@ -28,7 +28,7 @@ struct ClutterItemRow: View {
         ListRow(title: item.title, subtitle: item.detail ?? Format.path(item.url.path, roots: model.roots),
                 icon: thumbnail ? nil : .tile(symbol(facet), IconTile.neutral), iconSize: 26,
                 minHeight: thumbnail ? 50 : Metrics.rowHeight, titleTruncation: .middle, titleSymbol: glyph(facet),
-                classification: compact && isKeeper ? clutterTier(facet) : nil) { // a narrow keeper: under its name
+                classification: compact ? clutterTier(facet) : nil) { // a narrow column: under the name
             HStack(spacing: Metrics.compact) {
                 TriCheckbox(state: selected ? .all : .none, enabled: item.canTrash, label: item.title) {
                     model.toggle(item, flow: flow)
@@ -40,7 +40,7 @@ struct ClutterItemRow: View {
                 if case .keeper(let kind) = role {
                     keepTag(kind)
                 }
-                if !(compact && isKeeper) {
+                if !compact {
                     let displayedTier = clutterTier(facet)
                     ClassificationChip(tier: displayedTier, compact: true)
                         .help(CleaningTierClassifier.explanation(for: item, tier: displayedTier))

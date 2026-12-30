@@ -38,14 +38,9 @@ struct SpaceMapScreen: View {
                     layout {
                         StorageAtlasLandscapeView(model: model, tree: tree, mode: mapMode, candidates: candidates)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        VStack(spacing: Metrics.tight) {
-                            LensListView(model: model, tree: tree, mode: mapMode, candidates: candidates)
-                                .frame(minHeight: 0, maxHeight: .infinity)
-                            inspectorActions(tree)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(width: narrow ? nil : min(350, geometry.size.width * 0.36), height: narrow ? max(180, geometry.size.height * 0.42) : geometry.size.height)
-                        .reviewPanel()
+                        LensListView(model: model, tree: tree, mode: mapMode, candidates: candidates)
+                            .frame(width: narrow ? nil : min(350, geometry.size.width * 0.36), height: narrow ? max(180, geometry.size.height * 0.42) : geometry.size.height)
+                            .reviewPanel()
                     }
                 }
                 .padding(.horizontal, Metrics.inner)
@@ -139,29 +134,6 @@ struct SpaceMapScreen: View {
     private func subtitle(_ node: SpaceNode, notes: ArraySlice<LensStatus>) -> String {
         let files = "\(Int(node.fileCount).formatted()) \(node.fileCount == 1 ? "file" : "files")"
         return ([files] + notes.map(\.text)).joined(separator: " · ")
-    }
-
-    private func inspectorActions(_ tree: SpaceTree) -> some View {
-        let targetID = model.selection.ids.count == 1 ? (model.selection.ids.first ?? model.current) : model.current
-        let target = tree[targetID]
-        return HStack(spacing: Metrics.compact) {
-            Button("Review & Clean") {
-                model.review()
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(model.selectedNodes.isEmpty)
-
-            Button(model.selection.ids.count > 1 ? "Show Current Folder" : "Show Contents") {
-                if target.isDirectory && target.id != model.current {
-                    model.open(target.id)
-                } else {
-                    model.reveal(target.id)
-                }
-            }
-            .buttonStyle(SecondaryButtonStyle(compact: true))
-        }
-        .padding(.horizontal, Metrics.inner)
-        .padding(.bottom, Metrics.inner)
     }
 
     private var moreMenu: some View {
@@ -268,7 +240,7 @@ private struct StorageAtlasLandscapeView: View {
         Palette.turquoise,
         Palette.amber,
         Palette.mint,
-        Color(hex: 0x569DAA),
+        LensColors.slate,
     ]
 
     /// A stable fallback tint per name, independent of ordering or launch, so tiles keep their
@@ -287,7 +259,7 @@ private struct StorageAtlasLandscapeView: View {
         case "photos & videos", "photos", "pictures", "movies", "documents": Palette.amber
         case "system", "downloads", "desktop": Palette.mint
         case "users": Palette.pool
-        case "other": Color(hex: 0x569DAA)
+        case "other": LensColors.slate
         default: tints[stableIndex(for: name)]
         }
     }
@@ -333,7 +305,7 @@ private struct StorageAtlasLandscapeView: View {
                         tint: LensColors.accent,
                         title: candidates.isEmpty ? "No cleanup candidates yet" : "No cleanup candidates here",
                         message: candidates.isEmpty
-                            ? "Run a scan in Reclaim first. The map then marks items from that scan when you choose Cleanup candidates."
+                            ? "Run a scan in Reclaim first. The map then marks items from that scan when you choose Reclaim candidates."
                             : "None of the items in this folder were marked by your last Reclaim scan. Switch to All files to see everything."
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -548,7 +520,7 @@ private struct StorageAtlasLandscapeView: View {
 
                 // Soft upper-left optical light catch
                 shape.fill(LinearGradient(
-                    colors: [.white.opacity(isHovered || isSelected ? 0.14 : 0.08), .clear],
+                    colors: [Palette.gloss.opacity(isHovered || isSelected ? 0.14 : 0.08), .clear],
                     startPoint: .topLeading,
                     endPoint: .center
                 ))
@@ -564,9 +536,9 @@ private struct StorageAtlasLandscapeView: View {
                     ? AnyShapeStyle(Palette.cream.opacity(isSelected ? 0.95 : 0.65))
                     : AnyShapeStyle(LinearGradient(
                         colors: [
-                            isSelected ? Palette.cream.opacity(0.92) : .white.opacity(isHovered ? 0.65 : 0.34),
+                            isSelected ? Palette.cream.opacity(0.92) : Palette.gloss.opacity(isHovered ? 0.65 : 0.34),
                             tile.tint.opacity(isSelected ? 0.72 : 0.36),
-                            .white.opacity(0.08)
+                            Palette.gloss.opacity(0.08)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -599,7 +571,7 @@ private struct StorageAtlasLandscapeView: View {
         .padding(.bottom, depth)
         .scaleEffect(reduceMotion ? 1 : (isHovered ? 1.018 : (isSelected ? 0.99 : 1)))
         .shadow(
-            color: (isSelected || isHovered) && !isOpaque ? tile.tint.opacity(0.32) : .black.opacity(0.24),
+            color: (isSelected || isHovered) && !isOpaque ? tile.tint.opacity(0.32) : Palette.shadow.opacity(0.24),
             radius: isHovered ? 14 : 8,
             y: isHovered ? 6 : 4
         )

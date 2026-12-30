@@ -77,7 +77,6 @@ final class TrashOfferController {
             || (model?.host?.settings.reduceMotion ?? false)
         let view = TrashOfferView(offer: offer, onReview: { [weak self] in self?.review() },
                                   onDismiss: { [weak self] in self?.dismiss() })
-            .preferredColorScheme(.dark)
             .environment(\.reduceMotionEffective, reduceMotion)
         let panel = panel ?? makePanel()
         panel.contentView = NSHostingView(rootView: view)
@@ -135,12 +134,12 @@ struct TrashOfferView: View {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: offer.appURL.path))
                     .resizable()
                     .frame(width: 46, height: 46)
-                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .shadow(color: Palette.shadow.opacity(0.3), radius: 4, y: 2)
                     .overlay(alignment: .bottomTrailing) {
                         // A small squircle tile on a solid base, so the app icon doesn't show through.
                         IconTile(symbol: "trash", accent: ModuleStyle.of(.applications).accent, size: 22, prominent: true)
                             .background(RoundedRectangle(cornerRadius: 22 * 0.29, style: .continuous).fill(Palette.backgroundTop))
-                            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                            .shadow(color: Palette.shadow.opacity(0.3), radius: 2, y: 1)
                             .offset(x: 6, y: 6)
                     }
                     .accessibilityHidden(true)

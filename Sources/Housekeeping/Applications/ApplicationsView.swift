@@ -12,8 +12,17 @@ struct ApplicationsView: View {
     var body: some View {
         ZStack {
             switch model.phase {
-            case .landing: ApplicationsLanding(model: model).transition(.blurFade)
-            case .scanning: ApplicationsScanning(model: model).transition(.blurFade)
+            case .landing:
+                ModuleLanding(style: .of(.applications), pills: ModuleStyle.pills(of: .applications)) {
+                    LandingPromise()
+                    LandingScanButton { model.startScan() }
+                }
+                .transition(.blurFade)
+            case .scanning:
+                ProgressScanPage(style: .of(.applications), title: "Listing your apps", progress: model.scanProgress,
+                                 startedAt: model.scanStarted, roots: model.roots,
+                                 headline: .items("items checked") { model.scanProgress.itemsVisited }, showsChecks: false)
+                    .transition(.blurFade)
             case .ready: ready.transition(.blurFade)
             }
         }
@@ -38,7 +47,6 @@ struct ApplicationsView: View {
                     .motionAnimation(Motion.screen, value: centre)
             }
         }
-        .onAppear { model.updateSidebar() }
     }
 }
 
@@ -60,36 +68,6 @@ private struct SectionTabsPlacement: Layout {
             subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), anchor: .center,
                           proposal: ProposedViewSize(size))
         }
-    }
-}
-
-private struct ApplicationsLanding: View {
-    let model: ApplicationsModel
-
-    var body: some View {
-        ScrollView {
-            ModuleLanding(style: .of(.applications), pills: ModuleStyle.pills(of: .applications)) {
-                LandingPromise()
-                LandingScanButton { model.startScan() }
-            }
-        }
-    }
-}
-
-private struct ApplicationsScanning: View {
-    let model: ApplicationsModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LoadingStateView(title: "Listing apps…", rows: 5)
-            ScanPathLabel(roots: model.roots, read: { model.scanPath })
-                .padding(.horizontal, Metrics.section)
-                .padding(.bottom, Metrics.section)
-        }
-        .glassSurface(cornerRadius: Metrics.cardRadius)
-        .frame(maxWidth: 640)
-        .padding(Metrics.page)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

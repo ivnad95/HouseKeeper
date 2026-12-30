@@ -310,6 +310,7 @@ public final class ScanProgress: @unchecked Sendable {
     private let lock = NSLock()
     private var path = ""
     private var visited = 0
+    private var measured: Int64 = 0
     private var cancelled = false
     private var partialResult: ModuleResult?
     private var partialVersion = 0
@@ -341,6 +342,27 @@ public final class ScanProgress: @unchecked Sendable {
         }
     }
 
+    /// The checks a module's scan really runs, announced before the first one starts. A scanner that shares its
+    /// progress with others (System Overview) doesn't call this, so it can't replace their categories.
+    func beginSteps(_ steps: [ScanCategoryStatus]) {
+        lock.withLock {
+            categoryStates = steps
+            categoryVersion += 1
+        }
+    }
+
+    /// Call only when the check has its answer. A step the user stopped stays stopped.
+    func finishStep(_ id: String, items: Int, needsPermission: Bool = false) {
+        lock.withLock {
+            guard let index = categoryStates.firstIndex(where: { $0.id == id }),
+                  categoryStates[index].state != .cancelled else { return }
+            categoryStates[index].state = .finished
+            categoryStates[index].itemCount = items
+            categoryStates[index].needsPermission = needsPermission
+            categoryVersion += 1
+        }
+    }
+
     func startCategory(_ id: String) {
         lock.withLock {
             guard let index = categoryStates.firstIndex(where: { $0.id == id }) else { return }
@@ -368,6 +390,8 @@ public final class ScanProgress: @unchecked Sendable {
 
     public var currentPath: String { lock.withLock { path } }
     public var itemsVisited: Int { lock.withLock { visited } }
+    /// Space the files read so far take up, for scanners that measure as they walk (Storage Atlas).
+    public var bytesMeasured: Int64 { lock.withLock { measured } }
     public var isCancelled: Bool { lock.withLock { cancelled } }
 
     public func cancel() {
@@ -384,10 +408,11 @@ public final class ScanProgress: @unchecked Sendable {
         }
     }
 
-    public func record(path newPath: String, items: Int) {
+    public func record(path newPath: String, items: Int, bytes: Int64 = 0) {
         lock.withLock {
             path = newPath
             visited += items
+            measured += bytes
         }
     }
 }

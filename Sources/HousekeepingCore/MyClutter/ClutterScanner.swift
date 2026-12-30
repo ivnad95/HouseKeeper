@@ -19,6 +19,8 @@ public struct ClutterScanner: Sendable {
     public var memo: ContentMemo?
     /// Active projects, when the caller collected them.
     public var work = WorkSignals()
+    /// Reports each check to `progress` as it finishes. Off when the progress is shared (System Overview).
+    public var reportsSteps = false
 
     public init(roots: Roots, target: URL? = nil, ignore: [IgnoreRule] = [], options: ClutterOptions = ClutterOptions(),
                 pathGuard: PathGuard? = nil) {
@@ -42,7 +44,18 @@ public struct ClutterScanner: Sendable {
         async let spotlightOutcome: SpotlightOutcome = runBlocking {
             options.useSpotlight ? spotlight(realTarget, options.largeMinimum) : .unavailable("off")
         }
-        async let downloads = runBlocking { options.includeDownloads ? DownloadsLens.scan(context) : DownloadsLens.Part() }
+        let steps = reportsSteps ? progress : nil
+        let hasDownloads = options.includeDownloads
+            && PathUtils.isInside(PathUtils.resolvePartially(roots.home("Downloads").path), realTarget)
+        steps?.beginSteps(Self.steps.filter { hasDownloads || $0.id != "downloads" })
+        steps?.startCategory("files")
+        steps?.startCategory("downloads")
+        async let downloads = runBlocking {
+            let part = options.includeDownloads ? DownloadsLens.scan(context) : DownloadsLens.Part()
+            steps?.finishStep("downloads", items: part.categories.reduce(0) { $0 + $1.items.count },
+                              needsPermission: part.categories.contains { $0.needsPermission != nil })
+            return part
+        }
         // M26 P5: the memo's JSON is decoded while the walk runs, not under the lock inside the first hasher thread.
         let memo = memo
         async let memoLoad: Double = runBlocking { memo?.preload() ?? 0 }
@@ -56,6 +69,8 @@ public struct ClutterScanner: Sendable {
         stats.unreadable = inventory.unreadable
         stats.placeholders = inventory.placeholders
         stats.packages = inventory.packages.count
+        steps?.finishStep("files", items: inventory.filesSeen)
+        steps?.startCategory("duplicates")
         stats.memoLoadSeconds = await memoLoad
 
         clock = Date()
@@ -72,6 +87,8 @@ public struct ClutterScanner: Sendable {
         stats.fullFromMemo = duplicates.fullFromMemo
 
         clock = Date()
+        steps?.finishStep("duplicates", items: duplicates.groups.count)
+        steps?.startCategory("similar")
         let images = context.similarCandidates(inventory.files, excluding: duplicates.groups)
         let similarFinder = SimilarImageFinder(maxDistance: options.similarDistance, maxImages: options.maxImages,
                                                progress: progress, memo: memo)
@@ -83,6 +100,7 @@ public struct ClutterScanner: Sendable {
         stats.similarFingerprintSeconds = similar.fingerprintSeconds
         stats.similarClusterSeconds = similar.clusterSeconds
 
+        steps?.finishStep("similar", items: similar.groups.count)
         let builder = ClutterReportBuilder(context: context, started: started)
         let built = builder.build(inventory: inventory, spotlight: await spotlightOutcome, duplicates: duplicates,
                                   similar: similar, downloads: await downloads, stats: stats)
@@ -92,6 +110,15 @@ public struct ClutterScanner: Sendable {
         coreLog.notice("my clutter scan: \(report.stats.summary, privacy: .public)")
         return report
     }
+}
+
+extension ClutterScanner {
+    static let steps = [
+        ScanCategoryStatus(step: "files", title: "Files and folders", symbol: "folder", unit: ("file", "files")),
+        ScanCategoryStatus(step: "downloads", title: "Downloads", symbol: "arrow.down.circle", unit: ("item", "items")),
+        ScanCategoryStatus(step: "duplicates", title: "Exact copies", symbol: "doc.on.doc", unit: ("set", "sets")),
+        ScanCategoryStatus(step: "similar", title: "Similar images", symbol: "photo.on.rectangle", unit: ("group", "groups")),
+    ]
 }
 
 /// Shared, immutable facts for one scan.

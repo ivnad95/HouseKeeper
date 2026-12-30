@@ -20,14 +20,14 @@ struct AppRow: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ListRow(title: app.name, subtitle: subtitle, subtitleTail: opened, minHeight: 52, classification: app.cleaningTier) {
+            ListRow(title: app.name, subtitle: subtitle, minHeight: 52, classification: app.cleaningTier) {
                 HStack(spacing: Metrics.inset) {
                     DisclosureChevron(expanded: Binding(get: { expanded }, set: { _ in model.toggleExpanded(app) }),
                                       visible: true, label: app.name)
                     TriCheckbox(state: selected ? .all : .none, enabled: app.canUninstall,
                                 label: app.name) { model.toggle(app) }
                     AppBundleIcon(url: app.url, size: 32)
-                        .shadow(color: .black.opacity(0.28), radius: 3, y: 1.5)
+                        .shadow(color: Palette.shadow.opacity(0.28), radius: 3, y: 1.5)
                         .padding(.leading, Metrics.pair)
                 }
             } trailing: {
@@ -91,17 +91,20 @@ struct AppRow: View, Equatable {
 
     /// The vendor when the signature names one; otherwise the bundle ID (the chip shows the signing problem).
     private var maker: String {
-        let named = app.signing.status == .developer || app.signing.status == .apple
-        return named ? app.vendorDisplayName : (app.bundleID ?? "No bundle ID")
+        namesMaker ? app.vendorDisplayName : (app.bundleID ?? "No bundle ID")
     }
+
+    private var namesMaker: Bool { app.signing.status == .developer || app.signing.status == .apple }
 
     private var opened: String? {
         if let used = app.lastUsed { return "Last opened \(Format.date(used))" }
         return app.dateAdded.map { "Not opened since it was added on \(Format.date($0))" }
     }
 
+    /// The maker comes last: in a narrow window it is the part that can go. A bundle ID is left to VoiceOver and the
+    /// related files; the chip already says that the signature names nobody.
     private var subtitle: String {
-        app.version.map { "\($0) · \(maker)" } ?? maker
+        [app.version, opened, namesMaker ? maker : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
     private struct Flag {

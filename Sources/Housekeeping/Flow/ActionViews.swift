@@ -5,83 +5,44 @@ struct ActingView: View {
     let flow: ModuleFlow
 
     var body: some View {
-        if flow.usesScanExperience {
-            ScrollView {
-                VStack(spacing: Metrics.section) {
-                    StatusDisc(symbol: "trash", tint: Palette.accentCyan)
-                    Text("Moving to the \(TrashWording.name)…")
-                        .font(TypeScale.title)
-                        .multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Each item is checked again before it moves. You can undo the move afterwards.")
-                        .font(TypeScale.body)
+        ScrollView {
+            VStack(spacing: Metrics.section) {
+                StatusDisc(symbol: "trash", tint: Palette.accentCyan)
+                Text("Moving to the \(TrashWording.name)…")
+                    .font(TypeScale.title)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Each item is checked again before it moves. You can undo the move afterwards.")
+                    .font(TypeScale.body)
+                    .foregroundStyle(Palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Metrics.control) {
+                    Text(flow.actTotal > 0 ? "\(flow.actDone) of \(flow.actTotal) processed" : "Nothing left to move")
+                        .font(TypeScale.bodyStrong)
+                        .monospacedDigit()
+                        .rollingNumber(Double(flow.actDone))
+                        .accessibilityHidden(true) // the bar reads it
+                    GlassProgressBar(fraction: Double(flow.actDone) / Double(max(flow.actTotal, 1)), step: flow.actDone)
+                        .accessibilityLabel("Moving progress")
+                        .accessibilityValue("\(flow.actDone) of \(flow.actTotal)")
+                    // A space keeps the line's height, so the card doesn't jump when the first path arrives.
+                    Text(flow.actCurrent.isEmpty ? " " : flow.actCurrent)
+                        .font(TypeScale.caption.monospaced())
                         .foregroundStyle(Palette.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: Metrics.control) {
-                        Text("\(flow.actDone) of \(flow.actTotal) processed")
-                            .font(TypeScale.bodyStrong)
-                            .monospacedDigit()
-                        GlassProgressBar(fraction: Double(flow.actDone) / Double(max(flow.actTotal, 1)), step: flow.actDone)
-                            .accessibilityLabel("Moving progress")
-                            .accessibilityValue("\(flow.actDone) of \(flow.actTotal)")
-                        if !flow.actCurrent.isEmpty {
-                            Text(flow.actCurrent)
-                                .font(TypeScale.caption.monospaced())
-                                .foregroundStyle(Palette.secondary)
-                                .lineLimit(2)
-                                .truncationMode(.middle)
-                        }
-                    }
-                    .padding(Metrics.section)
-                    .insetSurface()
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
-                .padding(Metrics.block)
-                .frame(maxWidth: 560)
-                .glassSurface(cornerRadius: Metrics.cardRadius)
-                .padding(Metrics.page)
-                .frame(maxWidth: .infinity)
+                .padding(Metrics.section)
+                .insetSurface()
             }
-            .defaultScrollAnchor(.center)
-        } else {
-            standardActing
+            .padding(Metrics.block)
+            .frame(maxWidth: 560)
+            .glassSurface(cornerRadius: Metrics.cardRadius)
+            .padding(Metrics.page)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private var standardActing: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            StatusDisc(symbol: "trash", tint: Palette.accentCyan)
-            Text("Moving to the \(TrashWording.name)…")
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Metrics.stateTop)
-            Text("Each item is checked again, then moved. Undo stays available afterwards.")
-                .font(TypeScale.caption)
-                .foregroundStyle(Palette.secondary)
-                .padding(.top, Metrics.inset)
-            GlassProgressBar(fraction: Double(flow.actDone) / Double(max(flow.actTotal, 1)), step: flow.actDone)
-                .frame(maxWidth: 360)
-                .padding(.top, Metrics.header)
-                .accessibilityLabel("Progress")
-                .accessibilityValue("\(flow.actDone) of \(flow.actTotal)")
-            RollingCount(total: flow.actTotal) { flow.actDone }
-                .font(TypeScale.caption)
-                .foregroundStyle(Palette.secondary)
-                .padding(.top, Metrics.inset)
-                .accessibilityHidden(true) // the bar reads it
-            Text(flow.actCurrent)
-                .font(TypeScale.caption.monospaced())
-                .foregroundStyle(Palette.tertiary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: 520)
-                .padding(.top, Metrics.inner)
-            Spacer()
-        }
-        .padding(.horizontal, Metrics.stateInset)
-        .padding(.vertical, Metrics.inner)
-        .frame(maxWidth: .infinity)
+        .defaultScrollAnchor(.center)
     }
 }
 
@@ -96,14 +57,15 @@ struct SummaryView: View {
         VStack(spacing: 0) {
             Spacer()
             if let undo = flow.undoOutcome {
-                undone(undo)
+                VStack(spacing: 0) { undone(undo) }.transition(.blurFade)
             } else if let outcome = flow.outcome {
-                moved(outcome)
+                VStack(spacing: 0) { moved(outcome) }.transition(.blurFade)
             }
             Spacer()
         }
-        .padding(Metrics.stateInset)
+        .padding(Metrics.block)
         .frame(maxWidth: .infinity)
+        .motionAnimation(Motion.screen, value: flow.undoOutcome == nil)
     }
 
     @ViewBuilder private func moved(_ outcome: TrashOutcome) -> some View {
@@ -115,7 +77,7 @@ struct SummaryView: View {
         } else {
             ViewThatFits(in: .vertical) {
                 receiptDetails(outcome)
-                ScrollView { receiptDetails(outcome) }
+                ScrollView { receiptDetails(outcome).padding(.vertical, Metrics.gap) }.m5ScrollFade()
             }
         }
         GlassGroup(spacing: Metrics.control) {
@@ -151,7 +113,8 @@ struct SummaryView: View {
         let complete = succeeded && outcome.failures.isEmpty && outcome.persistenceWarning == nil
             && (flow.receipt?.notMovedCount ?? 0) == 0 && !outcome.wasStopped
         return VStack(spacing: 0) {
-            IconTile(symbol: complete ? "checkmark" : "exclamationmark", accent: complete ? Palette.mint : Palette.warning, size: 64)
+            StatusDisc(symbol: complete ? "checkmark" : "exclamationmark", tint: complete ? Palette.mint : Palette.warning,
+                       sparks: complete)
             Group {
                 if succeeded {
                     CountingBytes(bytes: flow.receipt?.movedBytes ?? outcome.bytesFreed, prefix: "Moved ", suffix: " to the \(TrashWording.name)")
@@ -194,7 +157,7 @@ struct SummaryView: View {
     }
 
     @ViewBuilder private func undone(_ undo: UndoOutcome) -> some View {
-        IconTile(symbol: "arrow.uturn.backward", accent: undo.failures.isEmpty ? Palette.mint : Palette.warning, size: 64)
+        StatusDisc(symbol: "arrow.uturn.backward", tint: undo.failures.isEmpty ? Palette.mint : Palette.warning)
         Text(ResultWording.putBackTitle(restored: undo.restored.count))
             .font(TypeScale.display)
             .accessibilityAddTraits(.isHeader)
@@ -206,9 +169,11 @@ struct SummaryView: View {
             .frame(maxWidth: 500)
             .padding(.top, Metrics.compact)
         failures(undo.failures, verb: "put back")
-        HStack(spacing: Metrics.control) {
-            Button("Back to Results") { flow.phase = .results }.buttonStyle(SecondaryButtonStyle())
-            Button("Done") { flow.startOver() }.buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)
+        GlassGroup(spacing: Metrics.control) {
+            HStack(spacing: Metrics.control) {
+                Button("Back to Results") { flow.phase = .results }.buttonStyle(SecondaryButtonStyle())
+                Button("Done") { flow.startOver() }.buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)
+            }
         }
         .padding(.top, Metrics.block)
         if !undo.failures.isEmpty {
@@ -236,44 +201,62 @@ struct SummaryView: View {
             FailureDisclosure(failures: failures.map {
                 FailureLine(path: $0.path, reason: $0.block.map { "\($0.nextStep): \($0.reason)" } ?? $0.reason)
             }, verb: verb, roots: model.roots)
-                .frame(width: 340) // the label lines up under the centred buttons (M22 P2-7)
+                .frame(maxWidth: 480)
                 .padding(.top, Metrics.gap)
         }
     }
 }
 
-/// The Undo button while it works: the spinner and "Putting back…" (M25). The flows report no undo progress, so
-/// there is no bar to drain.
 struct FailureLine: Identifiable {
     let path: String
     let reason: String
     var id: String { path }
 }
 
-/// "3 items couldn't be moved", opened to the paths and reasons. Shakes once after the screen has settled (M25: a
+/// "3 items couldn't be moved", open to the paths and reasons. Shakes once after the screen has settled (M25: a
 /// failure arrived), then holds still; the colour does the rest under Reduce Motion.
 struct FailureDisclosure: View {
     let failures: [FailureLine]
     let verb: String
     let roots: Roots
+    @State private var expanded = true
 
     var body: some View {
-        DisclosureGroup("\(Format.items(failures.count)) couldn't be \(verb)") {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.inset) {
-                    ForEach(failures) { failure in
-                        VStack(alignment: .leading, spacing: Metrics.pair) {
-                            Text(Format.path(failure.path, roots: roots)).font(TypeScale.caption).lineLimit(1).truncationMode(.middle)
-                            Text(failure.reason).font(TypeScale.fine).foregroundStyle(Palette.tertiary)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxHeight: 140)
+        DisclosureGroup(isExpanded: $expanded) {
+            reasons
+        } label: {
+            Label("\(Format.items(failures.count)) couldn't be \(verb)", systemImage: "exclamationmark.triangle")
+                .font(TypeScale.bodyEmphasis)
         }
         .foregroundStyle(Palette.warning)
+        .padding(Metrics.inner)
+        .insetSurface(tint: Palette.warning.opacity(0.08))
+        .shakeOnArrival()
+    }
+
+    private var reasons: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.compact) {
+                ForEach(failures) { failure in
+                    VStack(alignment: .leading, spacing: Metrics.pair) {
+                        Text(Format.path(failure.path, roots: roots))
+                            .font(TypeScale.caption)
+                            .foregroundStyle(Palette.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text(failure.reason)
+                            .font(TypeScale.caption)
+                            .foregroundStyle(Palette.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Metrics.compact)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 140)
     }
 }
 
@@ -341,7 +324,7 @@ struct GlassProgressBar: View {
                 Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [tint.opacity(0.65), tint, Color.white.opacity(0.85)],
+                            colors: [tint.opacity(0.65), tint, Palette.cream.opacity(0.85)],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
@@ -352,7 +335,7 @@ struct GlassProgressBar: View {
                         Capsule()
                             .fill(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.35), .clear],
+                                    colors: [Palette.cream.opacity(0.35), .clear],
                                     startPoint: .top,
                                     endPoint: .center
                                 )
@@ -370,7 +353,7 @@ struct GlassProgressBar: View {
                 // Radiant leading-edge photon head
                 if !done && width > 14 {
                     Circle()
-                        .fill(Color.white)
+                        .fill(Palette.cream)
                         .frame(width: 6, height: 6)
                         .shadow(color: tint, radius: 4)
                         .offset(x: width - 8)

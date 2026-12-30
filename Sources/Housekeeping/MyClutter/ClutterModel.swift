@@ -58,6 +58,7 @@ final class ClutterModel {
     private func scan(_ progress: ScanProgress) async -> ModuleResult {
         var scanner = ClutterScanner(roots: roots, target: target, ignore: settingsStore.settings.ignoreRules)
         scanner.memo = memo
+        scanner.reportsSteps = true
         scanner.work = await CleanupScanSetup.workNow(roots: roots)
         let report = await scanner.scan(progress: progress)
         memo?.saveInBackground() // after the scan (it never writes while scanning), without holding up the result
@@ -86,7 +87,7 @@ final class ClutterModel {
         panel.allowsMultipleSelection = false
         panel.directoryURL = target
         panel.prompt = "Choose"
-        panel.message = "Choose the folder Clutter should look in."
+        panel.message = "Choose the folder File Explorer should look in."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         setTarget(url)
     }

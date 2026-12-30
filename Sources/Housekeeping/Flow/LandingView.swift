@@ -17,11 +17,7 @@ struct ModuleFlowView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .motionAnimation(Motion.screen, value: flow.phase)
-        .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
-                             set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
-            ConfirmTrashSheet(flow: flow, items: pending.items)
-        }
+        .hostsFlow(flow)
     }
 }
 
@@ -30,7 +26,7 @@ struct PendingTrash: Identifiable {
     var id: Int { items.count }
 }
 
-/// A compact hero: layered icon tiles, the module's name and one-line claim, a short feature list, Scan.
+/// Reclaim's own landing, or the shared one for a flow that borrows a module (App Manager's Leftovers).
 struct LandingView: View {
     let module: ModuleID
     let flow: ModuleFlow?
@@ -39,108 +35,14 @@ struct LandingView: View {
         if module == .cleanup && flow?.style == nil {
             ReclaimLandingView(flow: flow)
         } else {
-            standardLanding
-        }
-    }
-
-    @ViewBuilder private var standardLanding: some View {
-        let style = flow?.style ?? ModuleStyle.of(module)
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.gap) {
-                VStack(alignment: .leading, spacing: Metrics.inset) {
-                    Text(style.title).font(TypeScale.page).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                    Text(style.claim)
-                        .font(TypeScale.lead)
-                        .foregroundStyle(Palette.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .staggeredAppear(0)
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: Metrics.block) {
-                        moduleSculpture(style)
-                        actions(style)
-                            .frame(minWidth: 240, maxWidth: .infinity, alignment: .leading)
-                    }
-                    VStack(alignment: .leading, spacing: Metrics.gap) {
-                        actions(style)
-                        IconTile(symbol: style.symbol, accent: style.accent, size: 48, prominent: true)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .padding(Metrics.card)
-                .glassSurface(cornerRadius: Metrics.cardRadius, tint: style.accent.opacity(0.08))
-                .staggeredAppear(1)
-            }
-            .padding(.horizontal, Metrics.page)
-            .padding(.vertical, Metrics.inner)
-            .frame(maxWidth: 900, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .center)
-        }
-    }
-
-    private func moduleSculpture(_ style: ModuleStyle) -> some View {
-        Group {
-            if module == .cleanup && flow?.style == nil {
-                ZStack {
-                    ForEach(0..<3) { index in
-                        let depth = CGFloat(index)
-                        RoundedRectangle(cornerRadius: 34, style: .continuous)
-                            .fill(LinearGradient(colors: [style.accent.opacity(0.20), Palette.cream.opacity(0.045)],
-                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 34, style: .continuous)
-                                    .strokeBorder(LinearGradient(colors: [Palette.cream.opacity(0.38), style.accent.opacity(0.12)],
-                                                                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                            }
-                            .frame(width: 156, height: 90)
-                            .rotationEffect(.degrees(-8))
-                            .offset(x: depth * 6 - 6, y: depth * -23 + 24)
-                    }
-                    IconTile(symbol: style.symbol, accent: style.accent, size: 80, prominent: true)
-                        .offset(y: -40)
-                }
-                .frame(width: 204, height: 204)
-            } else {
-                OpticalRing(tint: style.accent, side: 204) {
-                    IconTile(symbol: style.symbol, accent: style.accent, size: 92, prominent: true)
+            let style = flow?.style ?? ModuleStyle.of(module)
+            ModuleLanding(style: style, pills: style.features) {
+                if let flow, style.isAvailable {
+                    LandingPromise()
+                    LandingScanButton { flow.startScan() }
                 }
             }
         }
-        .accessibilityHidden(true)
-    }
-
-    private func actions(_ style: ModuleStyle) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.gap) {
-            ForEach(style.features, id: \.text) { feature in
-                Label { Text(feature.text) } icon: { Image(systemName: feature.symbol).foregroundStyle(style.accent) }
-                    .font(TypeScale.body)
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let flow, style.isAvailable {
-                Label("Nothing moves until you confirm.", systemImage: "checkmark.shield")
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    flow.startScan()
-                } label: {
-                    Label("Start Scan", systemImage: "scope")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .keyboardShortcut(.defaultAction)
-                .accessibilityHint("Scanning only reads. Nothing changes until you confirm.")
-            }
-        }
-    }
-}
-
-/// The module's symbol as a squircle tile (the circle badge before design v2). Kept for the modules' own landings.
-struct ModuleBadge: View {
-    let style: ModuleStyle
-    let size: CGFloat
-    var body: some View {
-        IconTile(symbol: style.symbol, accent: style.accent, size: size, prominent: true)
     }
 }
 
@@ -171,94 +73,39 @@ struct ScanButton: View {
     }
 }
 
-/// Live scan status with a sampled path and item count.
+/// Scanning for a flow: Reclaim's page, or the shared one with the module's own checks.
 struct ScanningView: View {
     let flow: ModuleFlow
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var confirmStop = false
     @State private var startedAt = Date()
 
-    /// The live count and path are read by `Sampled` views (4 Hz and ~8 Hz), never here: this body doesn't run per
-    /// `itemsVisited` write (M26 P23).
+    /// The live count and path are read by `Sampled` views, never here: this body doesn't run per `itemsVisited`
+    /// write (M26 P23).
     var body: some View {
         if flow.usesScanExperience && flow.module == .cleanup {
             ReclaimScanningView(flow: flow)
         } else {
-            standardScanning
+            let statuses = flow.categoryStatuses
+            ScanPage(stage: ScanStage(style: flow.style ?? ModuleStyle.of(flow.module), title: title, roots: model.roots,
+                                      startedAt: startedAt, headline: .items("items checked") { flow.itemsVisited },
+                                      completed: statuses.completed, step: statuses.currentStep,
+                                      discoveries: statuses.discoveryCount, path: { flow.currentPath }),
+                     stop: { confirmStop = true }) {
+                ScanChecks(title: "Checks", statuses: statuses,
+                           message: "Some folders may need permission. The result says so if they are skipped.")
+            }
+            .onAppear { startedAt = Date() }
+            .confirmationDialog("Stop scanning?", isPresented: $confirmStop) {
+                Button("Stop Scan", role: .destructive) { flow.stopScan() }
+                Button("Keep Scanning", role: .cancel) {}
+            } message: {
+                Text("Nothing has been changed. You can scan again any time.")
+            }
         }
     }
 
-    @ViewBuilder private var standardScanning: some View {
-        let style = flow.style ?? ModuleStyle.of(flow.module)
-        VStack(spacing: 0) {
-            Spacer()
-            OpticalWaveScanner(symbol: style.symbol, tint: style.accent, progress: flow.result?.measuredCategoryFraction,
-                               side: 120)
-            Text("Scanning…")
-                .font(TypeScale.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Metrics.gap)
-            Text("Read-only scan inside \(Format.path(model.roots.home.path, roots: model.roots)). Some folders may need permission; the result will say so if they are skipped.")
-                .font(TypeScale.caption)
-                .foregroundStyle(Palette.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 460)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Metrics.pair)
-            ProgressView()
-                .progressViewStyle(.linear)
-                .controlSize(.small)
-                .tint(style.accent)
-                .frame(maxWidth: 220)
-                .padding(.top, Metrics.control)
-                .accessibilityHidden(true)
-            ScanPathLabel(roots: model.roots) { flow.currentPath }
-                .padding(.top, Metrics.control)
-            Sampled({ flow.itemsVisited }) { found in
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Palette.mint)
-                        .overlay(Circle().strokeBorder(Palette.cream.opacity(0.45), lineWidth: 0.75))
-                        .frame(width: 6, height: 6)
-                    Text("\(found.formatted()) items checked")
-                        .font(TypeScale.micro)
-                        .fontDesign(.rounded)
-                        .monospacedDigit()
-                        .rollingNumber(Double(found))
-                        .foregroundStyle(Palette.cream)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Palette.mint.opacity(0.12)))
-                .overlay(Capsule().strokeBorder(Palette.mint.opacity(0.25), lineWidth: 0.75))
-            }
-            .padding(.top, Metrics.inner)
-            TimelineView(.periodic(from: startedAt, by: 1)) { context in
-                let elapsed = max(0, Int(context.date.timeIntervalSince(startedAt)))
-                Text("\(elapsed) s elapsed")
-                    .font(TypeScale.caption)
-                    .foregroundStyle(Palette.secondary)
-                    .monospacedDigit()
-                    .padding(.top, Metrics.pair)
-                    .accessibilityLabel("Elapsed \(elapsed) seconds. Progress is indeterminate.")
-            }
-            Button("Stop Scan") { confirmStop = true }
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityLabel("Stop scan")
-                .keyboardShortcut(.cancelAction)
-                .padding(.top, Metrics.stateTop)
-            Spacer()
-        }
-        .onAppear { startedAt = Date() }
-        .padding(.horizontal, Metrics.stateInset)
-        .padding(.vertical, Metrics.inner)
-        .frame(maxWidth: .infinity)
-        .confirmationDialog("Stop scanning?", isPresented: $confirmStop) {
-            Button("Stop Scan", role: .destructive) { flow.stopScan() }
-            Button("Keep Scanning", role: .cancel) {}
-        } message: {
-            Text("Nothing has been changed. You can scan again any time.")
-        }
+    private var title: String {
+        flow.module == .myClutter ? "Looking for copies and large files" : "Looking for leftover files"
     }
 }

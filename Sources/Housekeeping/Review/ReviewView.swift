@@ -55,6 +55,7 @@ struct ReviewView: View {
                 .padding(.horizontal, Metrics.inner)
                 .padding(.vertical, Metrics.inner)
         }
+        .modifier(PageHeightReader())
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             flow.refreshClassificationPaths()
         }
@@ -92,7 +93,7 @@ struct ReviewView: View {
             .fixedSize()
             .accessibilityLabel("Select items")
         }
-        .padding(.horizontal, -Metrics.page + 16) // the columns sit 12 pt from the edge; the header lines up with them
+        .padding(.horizontal, -Metrics.page + Metrics.section) // the columns sit 12 pt from the edge; the header lines up with them
     }
 
     private var classificationFilter: some View {
@@ -138,15 +139,18 @@ struct ReviewView: View {
         .accessibilityHint("Filters the items shown. Your selection stays as it is.")
     }
 
-    private var tierLegend: some View { CleaningTierLegend() }
+    private var tierLegend: some View { CleaningTierLegend(hiddenWhenShort: true) }
 
     private var bottomBar: some View {
         let count = flow.selection.count
         let movableCount = flow.selectedMovableCount
         let movableBytes = flow.selectedMovableSize
         let heldCount = flow.readiness.heldCount
+        let checking = !flow.readiness.isKnown
         let summary: String = if count == 0 {
             "Nothing selected"
+        } else if checking {
+            "\(Format.items(count)) selected · checking what can move…"
         } else if movableCount == 0 {
             "\(Format.items(count)) selected · nothing can move as is"
         } else {
@@ -167,6 +171,7 @@ struct ReviewView: View {
                         .rollingNumber(Double(movableBytes))
                         .accessibilityLabel("Selection")
                         .accessibilityValue(count == 0 ? "Nothing selected"
+                                             : checking ? "\(Format.items(count)) selected, checking what can move"
                                              : "\(Format.items(count)) selected, \(Format.items(movableCount)) estimated movable, \(Format.bytes(movableBytes))")
                     Spacer(minLength: 8)
                     Label("Goes to the \(TrashWording.name), with Undo", systemImage: "arrow.uturn.backward")

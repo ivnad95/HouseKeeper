@@ -62,14 +62,15 @@ struct BackgroundItemsCard: View {
         return LazyVStack(alignment: .leading, spacing: Metrics.pair) {
             if !flagged.isEmpty {
                 caption("Flagged", count: flagged.count, tint: Palette.warning)
-                ForEach(flagged) { LaunchItemRow(model: model, item: $0) }
+                ForEach(flagged) { LaunchItemRow(model: model, item: $0).transition(.removed) }
             }
             if !others.isEmpty {
                 caption(flagged.isEmpty ? "Background items" : "Other items", count: others.count, tint: Palette.cream)
                     .padding(.top, flagged.isEmpty ? 0 : Metrics.compact)
-                ForEach(others) { LaunchItemRow(model: model, item: $0) }
+                ForEach(others) { LaunchItemRow(model: model, item: $0).transition(.removed) }
             }
         }
+        .rowsCloseUp(count: model.launchItems.count)
     }
 
     private func caption(_ text: String, count: Int, tint: Color) -> some View {

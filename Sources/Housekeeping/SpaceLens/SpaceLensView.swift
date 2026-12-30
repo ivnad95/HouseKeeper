@@ -26,22 +26,19 @@ struct SpaceLensView: View {
             let host = app
             model.onTreeChange = { [weak host] tree in host?.moduleBadges[.spaceLens] = BadgeText.bytes(tree.root.size) }
         }
-        .onChange(of: model.phase, initial: true) { _, phase in
-            // Keep named destinations visible on the map. Action and summary screens still request extra space.
-            if phase == .acting || phase == .summary {
-                app.collapsedSidebarModules.insert(.spaceLens)
-            } else {
-                app.collapsedSidebarModules.remove(.spaceLens)
-            }
-        }
     }
 }
 
 /// Space Lens colours: folders in cool tones, files in pale ice, grouped items neutral.
 enum LensColors {
     static let accent = Palette.lagoon
-    static let folderHues: [Color] = [Color(hex: 0x5FC3D6), Color(hex: 0x7FD1B9), Color(hex: 0x7AA7E0),
-                                      Color(hex: 0x4FB3A6), Color(hex: 0x93B7E6), Color(hex: 0x66CBB0)]
+    static let folderHues: [Color] = [
+        Color(ColourToken(0x5FC3D6, light: 0x0E627A)), Color(ColourToken(0x7FD1B9, light: 0x1B6B53)),
+        Color(ColourToken(0x7AA7E0, light: 0x2A5A9A)), Color(ColourToken(0x4FB3A6, light: 0x0F665C)),
+        Color(ColourToken(0x93B7E6, light: 0x3C5F92)), Color(ColourToken(0x66CBB0, light: 0x14694F)),
+    ]
+    /// The map's fifth tone, between lagoon and pool.
+    static let slate = Color(ColourToken(0x569DAA, light: 0x235F6C))
     /// Files are the pale ice tone: the folders keep the saturated mid-tones, so a file tile still reads as a
     /// leaf rather than a folder, without the warm gold the identity doesn't use.
     static let file = Palette.scanHighlight

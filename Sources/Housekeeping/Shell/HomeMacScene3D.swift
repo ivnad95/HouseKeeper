@@ -2,6 +2,18 @@ import AppKit
 import SceneKit
 import SwiftUI
 
+/// The colours painted on the Mac itself. Its screen and keys stay dark in both appearances, as on a real Mac, so
+/// they do not follow `Palette`.
+enum MacArt {
+    static let cream = Color.white
+    static let pool = Color(hex: 0x53E9D3)
+    static let turquoise = Color(hex: 0x38C9C0)
+    static let mint = Color(hex: 0x6CC4A1)
+    static let accentCyan = Color(hex: 0x5FC3D6)
+    static let sunset = Color(hex: 0x4FD1A5)
+    static let auroraWarm = Color(hex: 0x3A8D88)
+}
+
 /// Realistic 3D MacBook Pro with sculpted aluminum unibody, chiclet keyboard deck, camera-notch Liquid Retina
 /// display, and a clickable hinge that smoothly opens and closes.
 struct HomeMacScene3D: View {
@@ -392,7 +404,7 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
             NSColor.black.setFill()
             ctx.fill(rect)
 
-            let creamGlow = NSColor(Palette.cream)
+            let creamGlow = NSColor(MacArt.cream)
             let attrs = legendAttributes(color: creamGlow.withAlphaComponent(0.90))
             forEachKey(in: Self.keyboardWell) { keyRect, legend, isTouchID in
                 let keyPath = CGPath(roundedRect: keyRect, cornerWidth: 4, cornerHeight: 4, transform: nil)
@@ -466,14 +478,14 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
             ctx.saveGState()
             ctx.translateBy(x: rect.width * 0.24, y: rect.height * 0.18)
             ctx.rotate(by: 18 * .pi / 180)
-            ctx.setFillColor(NSColor(Palette.pool).withAlphaComponent(0.26).cgColor)
+            ctx.setFillColor(NSColor(MacArt.pool).withAlphaComponent(0.26).cgColor)
             ctx.fillEllipse(in: CGRect(x: -rect.width * 0.42, y: -rect.height * 0.30, width: rect.width * 0.84, height: rect.height * 0.60))
             ctx.restoreGState()
 
             ctx.saveGState()
             ctx.translateBy(x: rect.width * 0.74, y: rect.height * 0.76)
             ctx.rotate(by: -14 * .pi / 180)
-            ctx.setFillColor(NSColor(Palette.auroraWarm).withAlphaComponent(0.24).cgColor)
+            ctx.setFillColor(NSColor(MacArt.auroraWarm).withAlphaComponent(0.24).cgColor)
             ctx.fillEllipse(in: CGRect(x: -rect.width * 0.34, y: -rect.height * 0.24, width: rect.width * 0.68, height: rect.height * 0.48))
             ctx.restoreGState()
 
@@ -482,10 +494,10 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
             let menuBarY = rect.height - menuBarH
             ctx.setFillColor(NSColor(calibratedRed: 0.04, green: 0.08, blue: 0.09, alpha: 0.58).cgColor)
             ctx.fill(CGRect(x: 0, y: menuBarY, width: rect.width, height: menuBarH))
-            ctx.setFillColor(NSColor(Palette.cream).withAlphaComponent(0.10).cgColor)
+            ctx.setFillColor(NSColor(MacArt.cream).withAlphaComponent(0.10).cgColor)
             ctx.fill(CGRect(x: 0, y: menuBarY, width: rect.width, height: 0.75))
 
-            let menuPillColor = NSColor(Palette.cream).withAlphaComponent(0.45).cgColor
+            let menuPillColor = NSColor(MacArt.cream).withAlphaComponent(0.45).cgColor
             ctx.setFillColor(menuPillColor)
             var leftX: CGFloat = 14
             for w in [10, 26, 18, 22] as [CGFloat] {
@@ -520,7 +532,7 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
                 let sized = symbol.withSymbolConfiguration(config) ?? symbol
                 let tinted = NSImage(size: sized.size, flipped: false) { drawRect in
                     sized.draw(in: drawRect)
-                    NSColor(Palette.cream).set()
+                    NSColor(MacArt.cream).set()
                     drawRect.fill(using: .sourceAtop)
                     return true
                 }
@@ -537,14 +549,14 @@ private struct HomeMacSCNRepresentable: NSViewRepresentable {
             ctx.setFillColor(NSColor(calibratedRed: 0.08, green: 0.14, blue: 0.15, alpha: 0.62).cgColor)
             ctx.addPath(dockPath)
             ctx.fillPath()
-            ctx.setStrokeColor(NSColor(Palette.cream).withAlphaComponent(0.22).cgColor)
+            ctx.setStrokeColor(NSColor(MacArt.cream).withAlphaComponent(0.22).cgColor)
             ctx.setLineWidth(0.9)
             ctx.addPath(dockPath)
             ctx.strokePath()
 
             let iconTints: [Color] = [
-                Palette.pool, Palette.mint, Palette.cream, Palette.accentCyan,
-                Palette.auroraWarm, Palette.sunset, Palette.cream.opacity(0.75)
+                MacArt.pool, MacArt.mint, MacArt.cream, MacArt.accentCyan,
+                MacArt.auroraWarm, MacArt.sunset, MacArt.cream.opacity(0.75)
             ]
             let tileSize: CGFloat = 11
             let tileGap: CGFloat = 8

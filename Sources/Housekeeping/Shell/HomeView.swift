@@ -15,6 +15,8 @@ struct HomeView: View {
     @State private var refreshingDisk = false
     @State private var hoveredModule: ModuleID?
 
+    /// Under this content width the scan and storage cards stack.
+    private static let narrowWidth: CGFloat = 780
     private static let hardwareChip = HomeHardwareInfo.chipLabel()
     private let osVersionLabel: String = HomeHardwareInfo.osVersionLabel()
 
@@ -22,10 +24,11 @@ struct HomeView: View {
         GeometryReader { bounds in
             let available = bounds.size.height - bounds.safeAreaInsets.bottom
             let compact = available < 680
-            // The smallest window: closer spacing keeps the activity cards above the dock without scrolling.
+            // The smallest window: closer spacing keeps most of the page in view without scrolling.
             let dense = available < 580
             let contentWidth = min(1_200, max(0, bounds.size.width - 2 * Metrics.page))
-            let narrow = contentWidth < 850
+            // At 980 pt wide, the smallest window, the rail and the margins leave about 840: still two columns.
+            let narrow = contentWidth < Self.narrowWidth
             let heroLayout = narrow
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.gap))
                 : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.gap))
@@ -162,7 +165,7 @@ struct HomeView: View {
             else { "Scan results are ready" }
         case .review: "Review in progress"
         case .acting: "Moving files to the \(TrashWording.name)"
-        case .summary: "Cleanup summary"
+        case .summary: "Reclaim summary"
         }
     }
 
@@ -204,7 +207,7 @@ struct HomeView: View {
     }
 
     private func commandStage(compact: Bool, dense: Bool, contentWidth: CGFloat) -> some View {
-        let heroWidth = contentWidth < 850 ? contentWidth : contentWidth - min(460, contentWidth * 0.42) - Metrics.gap
+        let heroWidth = contentWidth < Self.narrowWidth ? contentWidth : contentWidth - min(460, contentWidth * 0.42) - Metrics.gap
         let macWidth: CGFloat = compact ? min(230, heroWidth * 0.38) : min(320, heroWidth * 0.46)
         return HStack(spacing: Metrics.compact) {
             VStack(alignment: .leading, spacing: compact ? Metrics.compact : Metrics.inner) {
@@ -434,11 +437,8 @@ struct HomeView: View {
                             .accessibilityHidden(true)
                     }
                     .font(TypeScale.label)
-                    .foregroundStyle(Palette.pool)
-                    .frame(minHeight: Metrics.minimumTarget)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LinkButtonStyle(ink: Palette.pool))
                 .fixedSize()
                 .accessibilityHint("Shows which folders and files use disk space")
             }
@@ -534,7 +534,7 @@ struct HomeView: View {
             .glassSurface(cornerRadius: Metrics.companionRadius, tint: tint.opacity(0.10), interactive: true, elevation: .rest)
             .pressable(in: shape, lift: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .contentShape(.focusEffect, shape)
         .onHover { inside in
             if inside { hoveredModule = module }
@@ -646,7 +646,7 @@ struct HomeView: View {
             .glassSurface(cornerRadius: Metrics.panelRadius, elevation: .rest)
             .pressable(in: shape, lift: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .contentShape(.focusEffect, shape)
         .accessibilityElement(children: .combine)
         .accessibilityHint(hint)
@@ -740,11 +740,11 @@ struct HomeMacIllustration: View {
                     .fill(.black)
                     .overlay {
                         RoundedRectangle(cornerRadius: 5)
-                            .fill(LinearGradient(colors: [Color(hex: 0x264B4A), Palette.turquoise,
+                            .fill(LinearGradient(colors: [Color(hex: 0x264B4A), MacArt.turquoise,
                                                           Color(hex: 0x122728), Color(hex: 0x0A1516)],
                                                  startPoint: .bottomLeading, endPoint: .topTrailing))
                             .overlay(alignment: .bottomLeading) {
-                                Ellipse().fill(Palette.pool.opacity(0.45))
+                                Ellipse().fill(MacArt.pool.opacity(0.45))
                                     .rotationEffect(.degrees(-19))
                                     .offset(x: -w * 0.13, y: h * 0.38)
                             }
@@ -752,7 +752,7 @@ struct HomeMacIllustration: View {
                             .overlay {
                                 Image(systemName: "apple.logo")
                                     .font(.system(size: h * 0.28, weight: .medium))
-                                    .foregroundStyle(Palette.cream)
+                                    .foregroundStyle(MacArt.cream)
                             }
                             .padding(3)
                     }

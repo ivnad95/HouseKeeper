@@ -83,7 +83,7 @@ struct ClutterResultsView: View {
             if !result.allItems.isEmpty {
                 Button("Review All") { flow.review() }
                     .buttonStyle(PrimaryButtonStyle())
-                Button(flow.readiness.heldCount == 0 ? "Move \(Format.bytes(flow.selectedSize)) to \(TrashWording.name)"
+                Button(flow.readiness.isKnown && flow.readiness.heldCount == 0 ? "Move \(Format.bytes(flow.selectedSize)) to \(TrashWording.name)"
                                                       : "Move Selected to \(TrashWording.name)") { flow.requestTrash(selected) }
                     .buttonStyle(SecondaryButtonStyle())
                     .disabled(selected.isEmpty)
@@ -253,7 +253,7 @@ private struct ThumbnailPeek: View {
                 ClutterThumbnail(path: path, size: 30)
                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(Palette.cream.opacity(0.35), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                    .shadow(color: Palette.shadow.opacity(0.3), radius: 4, y: 2)
                     .rotationEffect(.degrees(Double(index - (paths.count - 1) / 2) * 6))
                     .zIndex(Double(paths.count - index))
             }

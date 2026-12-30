@@ -10,7 +10,7 @@ enum LensMapMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .allFiles: "All files"
-        case .cleanupCandidates: "Cleanup candidates"
+        case .cleanupCandidates: "Reclaim candidates"
         }
     }
 }

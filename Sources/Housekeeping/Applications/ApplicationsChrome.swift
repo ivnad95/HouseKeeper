@@ -126,7 +126,7 @@ struct AppsHeaderSearch: View {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").contentShape(Rectangle().inset(by: -5)) // ~24 pt target (M22 HT-3)
                 }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowIconButtonStyle())
                     .foregroundStyle(Palette.tertiary)
                     .accessibilityLabel("Clear search")
             }

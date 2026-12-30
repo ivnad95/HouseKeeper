@@ -87,8 +87,8 @@ struct EmptyTrashSheet: View {
 
     private var putBackNote: String {
         batches == 1
-            ? "One batch in History still has items in the \(TrashWording.name); its Put Back stops working."
-            : "\(batches) batches in History still have items in the \(TrashWording.name); their Put Back stops working."
+            ? "One batch in Recovery Centre still has items in the \(TrashWording.name); its Put Back stops working."
+            : "\(batches) batches in Recovery Centre still have items in the \(TrashWording.name); their Put Back stops working."
     }
 
     private func empty() async {

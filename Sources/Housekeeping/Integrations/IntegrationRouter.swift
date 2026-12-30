@@ -112,32 +112,32 @@ final class IntegrationRouter {
         let name = Self.name(folder)
         present(.spaceLens)
         if lens.phase == .map, let scanned = lens.scannedTarget, Self.same(scanned.url, folder) {
-            return Outcome(opened: true, message: "Space Lens is showing \(name).")
+            return Outcome(opened: true, message: "Storage Atlas is showing \(name).")
         }
         switch lens.phase {
         case .acting:
-            return Self.busy("Space Lens")
+            return Self.busy("Storage Atlas")
         case .scanning:
             guard await IntegrationPrompt.confirm(
                 title: "Stop the current scan and map \(name)?",
-                message: "Space Lens is still scanning. Mapping \(name) instead discards what it has found so far.",
-                action: "Map \(name)") else { return Self.kept("Space Lens") }
+                message: "Storage Atlas is still scanning. Mapping \(name) instead discards what it has found so far.",
+                action: "Map \(name)") else { return Self.kept("Storage Atlas") }
             lens.stopScan()
         case .map, .summary:
             guard await IntegrationPrompt.confirm(
                 title: "Replace the current map with \(name)?",
-                message: "Space Lens closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from History.",
-                action: "Map \(name)") else { return Self.kept("Space Lens") }
+                message: "Storage Atlas closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from Recovery Centre.",
+                action: "Map \(name)") else { return Self.kept("Storage Atlas") }
         case .landing:
             break
         }
-        guard lens.phase != .acting else { return Self.busy("Space Lens") }
+        guard lens.phase != .acting else { return Self.busy("Storage Atlas") }
         lens.isReviewing = false
         lens.useFolder(folder)
         if let error = lens.targetError { return Outcome(opened: false, message: error) }
         lens.startScan()
         Self.log.notice("space lens opened on \(folder.path, privacy: .public)")
-        return Outcome(opened: true, message: "Space Lens is mapping \(name). Nothing is changed by scanning.")
+        return Outcome(opened: true, message: "Storage Atlas is mapping \(name). Nothing is changed by scanning.")
     }
 
     // MARK: My Clutter duplicates
@@ -148,22 +148,22 @@ final class IntegrationRouter {
         present(.myClutter)
         switch flow.phase {
         case .acting:
-            return Self.busy("Clutter")
+            return Self.busy("File Explorer")
         case .scanning:
             guard await IntegrationPrompt.confirm(
                 title: "Stop the current scan and look in \(name)?",
-                message: "Clutter is still scanning. Looking in \(name) instead discards what it has found so far.",
-                action: "Look in \(name)") else { return Self.kept("Clutter") }
+                message: "File Explorer is still scanning. Looking in \(name) instead discards what it has found so far.",
+                action: "Look in \(name)") else { return Self.kept("File Explorer") }
             flow.stopScan()
         case .results, .review, .summary:
             guard await IntegrationPrompt.confirm(
                 title: "Replace the current results with \(name)?",
-                message: "Clutter closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from History.",
-                action: "Look in \(name)") else { return Self.kept("Clutter") }
+                message: "File Explorer closes its current results. Anything already moved to the \(TrashWording.name) can still be put back from Recovery Centre.",
+                action: "Look in \(name)") else { return Self.kept("File Explorer") }
         case .landing:
             break
         }
-        guard flow.phase != .acting else { return Self.busy("Clutter") }
+        guard flow.phase != .acting else { return Self.busy("File Explorer") }
         clutter.setTarget(folder)
         if let error = clutter.targetError { return Outcome(opened: false, message: error) }
         flow.pendingTrash = nil
@@ -173,7 +173,7 @@ final class IntegrationRouter {
         let request = clutterRequest
         Task { await openDuplicatesWhenScanned(flow, request: request) }
         Self.log.notice("my clutter opened on \(folder.path, privacy: .public)")
-        return Outcome(opened: true, message: "Clutter is looking for duplicates in \(name). You choose what to remove.")
+        return Outcome(opened: true, message: "File Explorer is looking for duplicates in \(name). You choose what to remove.")
     }
 
     /// Shows the duplicate sets once this request's scan is done (results stay when there are none).
@@ -231,8 +231,8 @@ final class IntegrationRouter {
             if wasIdle { flow.startScan() }
         }
         return Outcome(opened: wasIdle, message: wasIdle
-            ? "Smart Care is scanning. Nothing is cleaned until you review and confirm."
-            : "Smart Care already has a scan open in HouseKeeper.")
+            ? "System Overview is scanning. Nothing is cleaned until you review and confirm."
+            : "System Overview already has a scan open in HouseKeeper.")
     }
 
     // MARK: Window and helpers

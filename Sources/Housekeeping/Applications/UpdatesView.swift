@@ -30,20 +30,19 @@ struct UpdatesView: View {
     private var intro: some View {
         let feeds = apps.filter { !$0.isAppStore && $0.sparkleFeed != nil }.count
         let store = apps.filter(\.isAppStore).count
-        return ScrollView {
-            ModuleLanding(style: .of(.applications), title: "Check for updates",
-                          claim: "Asks each developer's update feed and Homebrew, then links you to the update.",
-                          symbol: "arrow.down.app",
-                          pills: [("dot.radiowaves.up.forward", "\(feeds) with an update feed"),
-                                  ("bag", "\(store) from the App Store"),
-                                  ("mug", model.homebrewInstalled ? "Homebrew found" : "No Homebrew")]) {
-                LandingPromise(text: "Nothing is downloaded or installed.")
-                LandingScanButton(title: "Check for Updates", symbol: "arrow.clockwise",
-                                  hint: "Contacts the update feeds and Homebrew. Nothing is downloaded or installed.") {
-                    model.check(apps)
-                }
+        // The top inset keeps the page below the section tabs: it has no header.
+        return ModuleLanding(style: .of(.applications), title: "Check for updates",
+                             claim: "Asks each developer's update feed and Homebrew, then links you to the update.",
+                             symbol: "arrow.down.app",
+                             pills: [("dot.radiowaves.up.forward", "\(feeds) with an update feed"),
+                                     ("bag", "\(store) from the App Store"),
+                                     ("mug", model.homebrewInstalled ? "Homebrew found" : "No Homebrew")],
+                             topInset: Metrics.stateInset) {
+            LandingPromise(text: "Nothing is downloaded or installed.")
+            LandingScanButton(title: "Check for Updates", symbol: "arrow.clockwise",
+                              hint: "Contacts the update feeds and Homebrew. Nothing is downloaded or installed.") {
+                model.check(apps)
             }
-            .padding(.top, Metrics.stateInset) // below the section tabs: this page has no header
         }
     }
 
@@ -89,7 +88,7 @@ private struct ReportView: View {
     private var header: some View {
         let style = ModuleStyle.of(.applications)
         let count = report.updates.count
-        return PageHeader(subtitle: "Checked \(report.checkedAt.formatted(date: .omitted, time: .shortened)) · \(report.upToDate.count) up to date · links open in your browser or the App Store",
+        return PageHeader(subtitle: "Checked \(report.checkedAt.formatted(date: .omitted, time: .shortened)) · \(report.upToDate.count) up to date",
                           accent: style.accent, eyebrow: (style.symbol, style.title)) {
             Text(count == 0 ? "Everything checked is up to date" : "\(count) update\(count == 1 ? "" : "s") available")
                 .font(TypeScale.display)
@@ -211,7 +210,7 @@ private struct UpdateRow: View {
     @ViewBuilder private var icon: some View {
         if let path = update.appPath {
             AppBundleIcon(url: URL(fileURLWithPath: path), size: 34)
-                .shadow(color: .black.opacity(0.28), radius: 3, y: 1.5)
+                .shadow(color: Palette.shadow.opacity(0.28), radius: 3, y: 1.5)
         } else {
             IconTile(symbol: "shippingbox", accent: IconTile.neutral, size: 34)
         }

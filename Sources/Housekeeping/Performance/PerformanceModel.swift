@@ -33,7 +33,9 @@ final class PerformanceModel {
 
     var phase: Phase = .landing
     var section: Section = .maintenance
-    var currentPath = ""
+    /// The running scan, read by the scanning screen at its own pace. New for every scan.
+    private(set) var scanProgress = ScanProgress()
+    private(set) var scanStarted = Date()
     var report: PerformanceReport? {
         didSet { onBadgeChange?(badge); if let report { onReport?(report) } }
     }
@@ -82,10 +84,13 @@ final class PerformanceModel {
 
     func scan() {
         phase = .scanning
-        currentPath = roots.home("Library/LaunchAgents").path
-        let scanner = PerformanceScanner(roots: roots, runner: reader, ignore: ignoreRules())
-        Task {
-            let report = await scanner.scan()
+        var scanner = PerformanceScanner(roots: roots, runner: reader, ignore: ignoreRules())
+        scanner.reportsSteps = true
+        let progress = ScanProgress()
+        scanProgress = progress
+        scanStarted = Date()
+        Task { [scanner] in
+            let report = await scanner.scan(progress: progress)
             self.report = report
             refreshTasks()
             phase = .results
@@ -152,7 +157,7 @@ final class PerformanceModel {
     /// Runs one quick task, confirmed in the menu-bar window. Same changer (helper or password prompt, simulated
     /// under a development root), last-run record and History entry as the Maintenance list.
     func runQuickTask(_ task: MaintenanceTaskID, confirmed: UserConfirmation) async -> StepOutcome {
-        guard Self.quickTasks.contains(task) else { return .blocked("That task runs from Performance › Maintenance.") }
+        guard Self.quickTasks.contains(task) else { return .blocked("That task runs from Resource Monitor › Maintenance.") }
         let outcome = await MaintenanceRunner(changer: changer, store: store)
             .run(task, estimates: MaintenanceEstimates(), confirmed: confirmed) { [] }
         record(task, outcome)

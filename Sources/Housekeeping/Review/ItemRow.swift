@@ -56,6 +56,17 @@ struct ItemRow: View {
             }
             .accessibilityAction(named: "Reveal in Finder") { model.reveal(item.url) }
 
+            if let reason = flow.failureReason(for: item) {
+                Label("Not moved: \(reason)", systemImage: "exclamationmark.triangle")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 64) // under the title
+                    .padding(.trailing, Metrics.inner)
+                    .padding(.bottom, Metrics.compact)
+                    .accessibilityHidden(true) // the row's value reads it
+            }
+
             ProjectItemDetails(item: item, liveActivity: flow.pendingWork.activity(for: item))
 
             if expanded {
@@ -80,6 +91,7 @@ struct ItemRow: View {
         if let sharedNote { parts.append("\(sharedNote) with other files, so emptying the \(TrashWording.name) frees less") }
         parts.append(item.canTrash ? (flow.isSelected(item) ? "selected" : "not selected") : "list only")
         parts.append(tier.title)
+        if let reason = flow.failureReason(for: item) { parts.append("not moved: \(reason)") }
         if !Format.date(item.lastUsed).isEmpty { parts.append("last used \(Format.date(item.lastUsed))") }
         parts.append(item.detail ?? Format.path(item.url.path, roots: model.roots))
         parts += ProjectItemDetails.lines(item: item, roots: model.roots,
@@ -127,7 +139,7 @@ struct DisclosureChevron: View {
                 .frame(width: 24, height: 24) // hit target (M22 HT-2)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowIconButtonStyle())
         .foregroundStyle(Palette.tertiary)
         .opacity(visible ? 1 : 0)
         .disabled(!visible)

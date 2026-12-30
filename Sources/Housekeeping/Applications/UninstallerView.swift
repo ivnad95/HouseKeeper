@@ -122,12 +122,7 @@ struct UninstallerView: View {
 
     private var subtitle: String {
         let total = model.apps.reduce(Int64(0)) { $0 + $1.allocatedSize }
-        var parts = ["\(Format.bytes(total)) in total"]
-        if !model.measuringSizes {
-            let unused = model.count(in: .unused)
-            if unused > 0 { parts.append("\(unused) not opened for 90 days") }
-        }
-        return parts.joined(separator: " · ")
+        return "\(Format.bytes(total)) in total"
     }
 
     // MARK: Apps
@@ -152,8 +147,10 @@ struct UninstallerView: View {
                             AppRow(model: model, app: app, selected: model.selection.contains(app.id),
                                    expanded: model.expanded.contains(app.id), running: model.runningIDs.contains(app.id))
                                 .equatable()
+                                .transition(.removed)
                         }
                     }
+                    .rowsCloseUp(count: apps.count)
                     .padding(Metrics.inset)
                 }
             }
@@ -277,7 +274,7 @@ private struct FacetColumn: View {
                 Badge(text: "\(total)", tint: focused ? accent : Palette.cream)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .help(help ?? title)
         .accessibilityLabel("\(title), \(total) apps")
         .accessibilityAddTraits(focused ? .isSelected : [])

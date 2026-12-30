@@ -19,11 +19,7 @@ struct ClutterRootView: View {
             case .summary: SummaryView(flow: flow).transition(.blurFade)
             }
         }
-        .motionAnimation(Motion.screen, value: flow.phase)
-        .sheet(item: Binding(get: { flow.pendingTrash.map(PendingTrash.init) },
-                             set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
-            ConfirmTrashSheet(flow: flow, items: pending.items)
-        }
+        .hostsFlow(flow)
         // Sidebar badge: what the last scan found that's still listed (unknown until a scan; Done keeps it).
         .onChange(of: flow.result.map { ClutterResultsView.lookThroughTotal($0) }, initial: true) { _, total in
             if let total { appModel.moduleBadges[.myClutter] = BadgeText.bytes(total) }
