@@ -11,7 +11,9 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { windowGeo in
-            ZStack(alignment: .bottom) {
+            let behaviour = SidebarBehaviour(mode: model.settings.navigationMode, windowWidth: windowGeo.size.width)
+            let titleBar = windowGeo.safeAreaInsets.top
+            ZStack(alignment: .topLeading) {
                 VStack(spacing: Metrics.inset) {
                     if showsBannerRow {
                         HStack(spacing: Metrics.compact) {
@@ -27,8 +29,7 @@ struct RootView: View {
                             if model.access.justGranted { OnboardingGrantedNote().transition(reduceMotion ? .identity : .blurFade) }
                             Spacer(minLength: 0)
                         }
-                        .padding(.leading, 78) // clear top-left window traffic lights cleanly
-                        .padding(.trailing, Metrics.inner)
+                        .padding(.horizontal, Metrics.inner) // beside the sidebar, so clear of the window buttons too
                         .padding(.top, Metrics.compact)
                     }
                     if access == .card {
@@ -39,15 +40,17 @@ struct RootView: View {
                     }
                     GeometryReader { geometry in
                         content
-                            .safeAreaPadding(.bottom, Self.dockInset(collapsed: model.sidebarCollapsedByUser))
+                            .safeAreaPadding(.bottom, SidebarLayout.margin)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-                            .mask { Self.dockEdgeMask(collapsed: model.sidebarCollapsedByUser) }
                             .clipped()
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { areaHeight = $0 }
                     }
                 }
                 .padding(.top, showsBannerRow || access == .card ? 0 : 22)
+                // Opening the sidebar over the content never reaches this: only the mode and the window do.
+                .padding(.leading, SidebarLayout.contentInset(behaviour))
+                .motionAnimation(Motion.screen, value: behaviour)
                 .motionAnimation(Motion.spring, value: access)
                 .motionAnimation(Motion.spring, value: model.access.justGranted)
                 .accessibilityElement(children: .contain)
@@ -57,14 +60,11 @@ struct RootView: View {
                     if cardOverflows { blockCardIfStillOverflowing() }
                 }
 
-                OpticalDock(
-                    availableWidth: windowGeo.size.width,
-                    isWorkActive: model.windowWorkActive,
-                    isSearchOpen: showCommandPalette
-                ) {
-                    showCommandPalette = true
-                }
-                .zIndex(15)
+                Sidebar(behaviour: behaviour, windowHeight: windowGeo.size.height + titleBar,
+                        isSearchOpen: showCommandPalette) { showCommandPalette = true }
+                    .padding(.top, SidebarLayout.top - titleBar)
+                    .accessibilitySortPriority(1) // read before the screen
+                    .zIndex(15)
             }
             .disabled(showCommandPalette)
             .accessibilityHidden(showCommandPalette)
@@ -194,23 +194,6 @@ struct RootView: View {
 #endif
     }
 
-    /// Room kept clear for the dock below every screen. While the dock hides itself, its "Navigation" button still
-    /// sits at the bottom centre (24 pt tall, 20 pt from the edge), so content and page footers stop above that.
-    static func dockInset(collapsed: Bool) -> CGFloat { collapsed ? 48 : 98 }
-
-    /// Content that scrolls past the dock's top edge fades out over a few points and is hidden behind it, so text
-    /// never shows through the dock's glass (most visible in the macOS 14–25 fallback). Screens lay out above the
-    /// inset, so nothing at rest is affected.
-    static func dockEdgeMask(collapsed: Bool) -> some View {
-        let inset = dockInset(collapsed: collapsed)
-        let fade: CGFloat = 8 // shorter than a page footer's own bottom padding
-        return VStack(spacing: 0) {
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
-            Color.clear.frame(height: inset)
-        }
-    }
-
     @State private var contentHeight: CGFloat = 0
     @State private var areaHeight: CGFloat = 0
     @State private var columnHeight: CGFloat = 0
@@ -271,13 +254,7 @@ struct RootView: View {
         .motionAnimation(Motion.screen, value: destination)
     }
 
-    private var currentDestination: ShellDestination {
-        if model.showingUtilities { return .utilities }
-        if model.showingHistory { return .history }
-        if model.showingSettings { return .settings }
-        if model.showingHome { return .home }
-        return .module(model.selectedModule)
-    }
+    private var currentDestination: ShellDestination { model.currentDestination }
 }
 
 #if HOUSEKEEPER_DEV

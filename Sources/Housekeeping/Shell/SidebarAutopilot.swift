@@ -4,52 +4,64 @@ import HousekeepingCore
 import SwiftUI
 
 /// Screenshot hooks for the sidebar, active only with `HK_AUTOPILOT`. Only the last one saves anything:
-/// - `HK_SIDEBAR=expanded` keeps the sidebar expanded for this run (in memory; the settings file is untouched);
-/// - `HK_SIDEBAR_HOVER=<module id>|home|utilities|history|settings|toggle|disk` shows that hover label;
+/// - `HK_SIDEBAR=automatic|compact|expanded` uses that navigation mode for this run (in memory; the settings file is
+///   untouched); `HK_SIDEBAR=open` shows the automatic sidebar opened over the content;
+/// - `HK_SIDEBAR_HOVER=<module id>|search|home|utilities|history|settings|pin|bin|disk` magnifies that row and shows its
+///   floating label while the sidebar is a rail; the real pointer is ignored;
+/// - `HK_DOCK_HOVER=<index>` magnifies that row (0 is Search) without a label;
 /// - `HK_WINDOW=min|default|wide` sizes the window while preserving the frame saved at launch;
-/// - `HK_SIDEBAR_TOGGLE_AT=3,5` clicks the sidebar button at those seconds (saves, so only under a scratch HK_ROOT).
+/// - `HK_SIDEBAR_TOGGLE_AT=3,5` clicks the pin button at those seconds (saves, so only under a scratch HK_ROOT).
 @MainActor
 enum SidebarAutopilot {
     private static let env = ProcessInfo.processInfo.environment
     private static let active = env["HK_AUTOPILOT"] != nil
     private static var frameGuard: (any NSObjectProtocol)?
 
-    static let dockHoverIndex: Int? = active ? env["HK_DOCK_HOVER"].flatMap(Int.init) : nil
+    private static let hoverIndex: Int? = active ? env["HK_DOCK_HOVER"].flatMap(Int.init) : nil
+    static let showsOverlay = active && env["HK_SIDEBAR"] == "open"
     static let forceReduceMotion = active && env["HK_REDUCE_MOTION"] == "1"
 
     static let hover: SidebarTarget? = {
         guard active, let value = env["HK_SIDEBAR_HOVER"] else { return nil }
         switch value {
+        case "search": return .search
         case "home": return .home
         case "utilities": return .utilities
         case "history": return .history
         case "settings": return .settings
-        case "toggle": return .toggle
+        case "pin", "toggle": return .pin
+        case "bin": return .bin
         case "disk": return .disk
         default: return ModuleID(rawValue: value).map { .module($0) }
         }
     }()
 
+    /// The row to show under a pointer that isn't there.
+    static var heldTarget: SidebarTarget? {
+        hover ?? hoverIndex.flatMap { SidebarTarget.column.indices.contains($0) ? SidebarTarget.column[$0] : nil }
+    }
+    static var holdsPointer: Bool { showsOverlay || heldTarget != nil }
+
     static func apply(_ model: AppModel) async {
         guard active else { return }
-        if env["HK_SIDEBAR"] == "expanded" {
+        if let value = env["HK_SIDEBAR"], let mode = value == "open" ? .automatic : NavigationMode(rawValue: value) {
             Task {
                 // Some steps reload settings from disk (e.g. Smart Care records its run): re-apply for a minute.
                 for _ in 0..<600 {
-                    if !model.settings.keepSidebarExpanded { model.settings.keepSidebarExpanded = true }
+                    if model.settings.navigationMode != mode { model.settings.navigationMode = mode }
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }
         }
         if let times = env["HK_SIDEBAR_TOGGLE_AT"], model.roots.isOverridden {
-            // Clicks the sidebar button at these seconds after launch (saves the setting under HK_ROOT, so use a
+            // Clicks the pin button at these seconds after launch (saves the setting under HK_ROOT, so use a
             // scratch root, not the shared fixture).
             Task {
                 var elapsed = 0.0
                 for time in times.split(separator: ",").compactMap({ Double($0) }) {
                     try? await Task.sleep(for: .seconds(max(0, time - elapsed)))
                     elapsed = time
-                    model.setSidebarExpanded(model.isSidebarCollapsed)
+                    model.toggleSidebarPinned()
                 }
             }
         }

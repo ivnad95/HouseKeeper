@@ -5,7 +5,8 @@ Housekeeper Free aims to make it possible to scan a Mac, review individual files
 ## Keyboard and display options
 
 - **Open the command palette.** Press **Command + K** or choose **Go → Command Palette**. The Go menu also lists the keyboard shortcuts for switching sections.
-- **Keep navigation visible.** If the dock hides automatically, choose **Go → Pin Dock Always Visible**. **Control + Command + S** switches between pinned and auto-hide modes.
+- **Keep navigation visible.** Choose **Go → Keep Sidebar Open** to show every name beside its icon. **Control + Command + S** switches between the open sidebar and the rail. **Settings → General → Navigation** also offers a compact rail that never opens. In a narrow window, the open sidebar becomes a rail that opens when you reach it.
+- **Use the sidebar from the keyboard.** Press **Tab** to reach it, **Up** and **Down** to move, **Return** to open and **Escape** to leave.
 - **Reduce movement.** In Housekeeper, open **Settings → General → Reduce motion**. This reduces transitions. Scanning and progress indicators can still animate.
 - **Check whether Undo is available.** Look in the **Edit** menu for the command to undo a move to the Bin. When the current screen offers that action, press **Command + Z**. Recovery depends on the files still being in the Bin and the move history being available.
 

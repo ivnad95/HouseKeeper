@@ -30,15 +30,4 @@ extension ShellDestination {
         case let .module(module): ModuleStyle.of(module).accent
         }
     }
-
-    var backdropSeed: Int {
-        let moduleCount = ModuleID.allCases.count
-        switch self {
-        case .home: return moduleCount
-        case .utilities: return moduleCount + 1
-        case .history: return moduleCount + 2
-        case .settings: return moduleCount + 4
-        case let .module(module): return ModuleID.allCases.firstIndex(of: module) ?? 0
-        }
-    }
 }

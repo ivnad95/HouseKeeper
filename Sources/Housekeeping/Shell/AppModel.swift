@@ -61,11 +61,11 @@ final class AppModel {
     @ObservationIgnored private var replayingBack = false
     var canGoBack: Bool { !backStack.isEmpty }
 
-    private var currentDestination: ShellDestination {
-        if showingHome { return .home }
+    var currentDestination: ShellDestination {
         if showingUtilities { return .utilities }
         if showingHistory { return .history }
         if showingSettings { return .settings }
+        if showingHome { return .home }
         return .module(selectedModule)
     }
 
@@ -76,7 +76,7 @@ final class AppModel {
         navigate(to: destination)
     }
     private(set) var flows: [ModuleID: ModuleFlow] = [:]
-    /// Modules whose own views ask for the icon-only sidebar (e.g. while reviewing).
+    /// Written by two module views for the old sidebar, which collapsed on their screens. Nothing reads it now.
     var collapsedSidebarModules: Set<ModuleID> = []
 
     // M2 state:
@@ -341,29 +341,29 @@ final class AppModel {
         integrations?.scheduleSystemRegistrations()
     }
 
-    /// M11: the user collapsed the sidebar with its button. Lasts for this session; expanding is what's saved
-    /// (`settings.keepSidebarExpanded`).
-    var sidebarCollapsedByUser = false
+    /// The mode the pin button and ⌃⌘S return to from Always open: the last retracting one used this session.
+    @ObservationIgnored private var retractingMode = NavigationMode.automatic
 
-    /// The sidebar collapses to icons while reviewing, unless the user keeps it expanded; and wherever the user
-    /// collapsed it.
-    var isSidebarCollapsed: Bool {
-        settings.isSidebarCollapsed(screenWantsRoom: sidebarScreenWantsRoom, collapsedByUser: sidebarCollapsedByUser)
+    func chooseNavigation(_ mode: NavigationMode) {
+        guard mode != settings.navigationMode else { return }
+        if settings.navigationMode != .expanded { retractingMode = settings.navigationMode }
+        updateSettings { $0.chooseNavigation(mode) }
     }
 
-    /// The visible screen is a review (or another screen that asked for the icon-only sidebar). History isn't,
-    /// even while the module behind it is reviewing.
-    var sidebarScreenWantsRoom: Bool {
-        guard !showingHome, !showingUtilities, !showingHistory, !showingSettings else { return false }
-        return flows[selectedModule]?.phase == .review
-            || (selectedModule == .spaceLens && spaceLens?.phase == .map)
-            || collapsedSidebarModules.contains(selectedModule)
+    /// The pin button and ⌃⌘S: always open, or back to the rail.
+    func toggleSidebarPinned() {
+        chooseNavigation(settings.navigationMode == .expanded ? retractingMode : .expanded)
     }
 
-    /// The sidebar's chevron button: expanded keeps the labels on every screen (saved); collapsed shows icons only.
-    func setSidebarExpanded(_ expanded: Bool) {
-        sidebarCollapsedByUser = !expanded
-        if settings.keepSidebarExpanded != expanded { updateSettings { $0.keepSidebarExpanded = expanded } }
+    /// Something in this module is scanning or being removed; its sidebar icon shows it from every screen.
+    func isWorking(_ module: ModuleID) -> Bool {
+        switch module {
+        case .cleanup, .myClutter, .smartCare: flows[module]?.phase == .scanning || flows[module]?.phase == .acting
+        case .spaceLens: spaceLens?.phase == .scanning || spaceLens?.phase == .acting
+        case .applications: applications?.phase == .scanning
+        case .performance: performance?.phase == .scanning
+        case .protection: protection?.phase == .scanning
+        }
     }
 
     func updateSettings(_ change: (inout AppSettings) -> Void) {
