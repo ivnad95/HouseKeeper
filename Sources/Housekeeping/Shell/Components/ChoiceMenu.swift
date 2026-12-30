@@ -17,7 +17,7 @@ struct ChoiceMenu<Value: Hashable>: View {
     var body: some View {
         GlassGroup { menu }
             // Liquid Glass only: the capsule's width follows the text (the fallback keeps its instant resize).
-            .animation(reduceMotion || !GlassSupport.isLiquid ? nil : Motion.snappy, value: text(value))
+            .motionAnimation(GlassSupport.isLiquid ? Motion.snappy : nil, value: text(value))
     }
 
     private var menu: some View {

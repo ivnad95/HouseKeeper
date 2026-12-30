@@ -49,7 +49,7 @@ struct StatTile<Footer: View>: View {
                     .font(TypeScale.body)
                     .foregroundStyle(Palette.secondary)
                     .lineLimit(2, reservesSpace: true)
-                    .padding(.top, 3)
+                    .padding(.top, Metrics.tight)
             }
             Spacer(minLength: Metrics.gap)
             Rectangle().fill(Palette.hairline).frame(height: 1).accessibilityHidden(true)

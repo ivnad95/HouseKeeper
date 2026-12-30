@@ -144,8 +144,8 @@ struct OpticalDock: View {
                 searchDockButton
             }
             .padding(.horizontal, 16)
-            .padding(.top, 9)
-            .padding(.bottom, 7)
+            .padding(.top, Metrics.control)
+            .padding(.bottom, Metrics.inset)
             .background {
                 dockGlassPlate
             }
@@ -514,7 +514,7 @@ struct OpticalDock: View {
         let badge = badgeText(for: item)
         let shortcut = shortcutIndex(for: item).map { "⌘\($0)" }
 
-        return HStack(spacing: 7) {
+        return HStack(spacing: Metrics.inset) {
             Text(item.title)
                 .font(TypeScale.captionStrong)
                 .foregroundStyle(Palette.cream)
@@ -532,8 +532,8 @@ struct OpticalDock: View {
                     .foregroundStyle(Palette.secondary)
             }
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 5)
+        .padding(.horizontal, Metrics.inner)
+        .padding(.vertical, Metrics.inset)
         .background(
             Capsule()
                 .fill(Palette.backgroundInk.opacity(isOpaque ? 1 : 0.94))

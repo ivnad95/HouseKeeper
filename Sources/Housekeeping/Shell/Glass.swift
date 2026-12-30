@@ -472,7 +472,7 @@ struct LinkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(!isEnabled ? Palette.disabledInk : hovering ? Palette.cream : ink)
-            .padding(.vertical, 5)
+            .padding(.vertical, Metrics.inset)
             .padding(.horizontal, Metrics.tight)
             .pressable(pressed: configuration.isPressed, lift: false, onHover: { hovering = $0 })
     }

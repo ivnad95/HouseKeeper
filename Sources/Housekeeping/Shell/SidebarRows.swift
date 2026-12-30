@@ -48,7 +48,7 @@ struct SidebarRow: View {
                 }
             }
             .padding(.horizontal, collapsed ? 0 : 8)
-            .padding(.vertical, 5)
+            .padding(.vertical, Metrics.inset)
             .frame(maxWidth: .infinity, minHeight: 36, alignment: collapsed ? .center : .leading)
             .background {
                 if selected {
@@ -106,7 +106,7 @@ struct SidebarSectionHeader: View {
             } else {
                 SectionCaption(title)
                     .padding(.leading, Metrics.control)
-                    .padding(.bottom, 3)
+                    .padding(.bottom, Metrics.tight)
                     .fixedSize()
                     .transition(reduceMotion ? .identity : .sidebarText)
             }
@@ -142,7 +142,7 @@ struct UtilityRow: View {
         }
         .foregroundStyle(selected || hovering ? Palette.cream : Palette.secondary)
         .padding(.horizontal, collapsed ? 0 : 8)
-        .padding(.vertical, 7)
+        .padding(.vertical, Metrics.inset)
         .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
         .background {
             if selected { Capsule(style: .continuous).fill(Palette.cream.opacity(0.10)) } // hover wash: `pressable`
@@ -207,7 +207,7 @@ struct SidebarHoverLabel: View {
     var accent: Color?
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: Metrics.inset) {
             if let accent {
                 Circle().fill(accent).frame(width: 7, height: 7).shadow(color: accent.opacity(0.6), radius: 4)
             }

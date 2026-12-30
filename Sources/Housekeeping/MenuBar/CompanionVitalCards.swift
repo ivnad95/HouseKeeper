@@ -115,7 +115,7 @@ struct CompanionCPUCard: View {
                 CompanionBadge(text: usage.map { Format.percent($0.total) } ?? "…", tint: CompanionTint.cpu)
             }
             HStack(alignment: .bottom, spacing: Metrics.inner) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text("User \(usage.map { Format.percent($0.user) } ?? "–")")
                     Text("System \(usage.map { Format.percent($0.system) } ?? "–")")
                 }
@@ -179,7 +179,7 @@ private struct CoreBars: View {
     var body: some View {
         if !values.isEmpty {
             HStack(alignment: .bottom, spacing: Metrics.compact) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     Text(title).font(TypeScale.micro).foregroundStyle(CompanionInk.secondary)
                     Text("\(values.count) cores · \(Format.percent(values.reduce(0, +) / Double(values.count)))")
                         .font(TypeScale.fine).monospacedDigit().foregroundStyle(CompanionInk.muted)

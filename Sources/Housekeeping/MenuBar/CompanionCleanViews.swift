@@ -210,12 +210,12 @@ private struct CategoryRow: View {
         HStack(spacing: Metrics.compact) {
             Image(systemName: category.symbol)
                 .font(TypeScale.micro)
-                .foregroundStyle(Palette.amber.opacity(0.9))
+                .foregroundStyle(Palette.accentCyan.opacity(0.9))
                 .frame(width: 16)
                 .accessibilityHidden(true)
             Text(category.title).font(TypeScale.label.weight(.regular)).foregroundStyle(CompanionInk.primary).lineLimit(1)
             Spacer(minLength: 6)
-            Capsule().fill(Palette.amber.opacity(0.55))
+            Capsule().fill(Palette.accentCyan.opacity(0.55))
                 .frame(width: 44 * (grown || reduceMotion ? max(share, 0.04) : 0.04), height: 4)
                 .frame(width: 44, alignment: .leading)
                 .accessibilityHidden(true)
@@ -224,7 +224,7 @@ private struct CategoryRow: View {
                 .frame(minWidth: 58, alignment: .trailing)
         }
         .padding(.horizontal, Metrics.compact)
-        .padding(.vertical, 5)
+        .padding(.vertical, Metrics.inset)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.cream.opacity(0.05)))
         .onAppear { Motion.perform(reduceMotion, Motion.chart.delay(0.25)) { grown = true } }
         .accessibilityElement(children: .combine)
@@ -242,9 +242,9 @@ private struct CleanConfirmView: View {
             HStack(alignment: .top, spacing: Metrics.control) {
                 Image(systemName: "trash.circle.fill")
                     .font(TypeScale.title.weight(.regular))
-                    .foregroundStyle(Palette.amber)
+                    .foregroundStyle(Palette.accentCyan)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text("Move \(Format.items(plan.count)) (\(Format.bytes(plan.bytes))) to the \(TrashWording.name)?")
                         .font(TypeScale.bodyStrong)
                         .fixedSize(horizontal: false, vertical: true)
@@ -321,8 +321,8 @@ private struct CleanConfirmView: View {
             }
         }
         .padding(Metrics.inner)
-        .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.amber.opacity(0.08)))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).strokeBorder(Palette.amber.opacity(0.35), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.accentCyan.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).strokeBorder(Palette.accentCyan.opacity(0.35), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Confirm moving \(Format.items(plan.count)) to the \(TrashWording.name)")
     }

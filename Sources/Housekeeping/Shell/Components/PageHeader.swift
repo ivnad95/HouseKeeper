@@ -30,9 +30,9 @@ struct PageHeader<Title: View, Actions: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Metrics.gap) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: Metrics.tight) {
                 if let eyebrow {
-                    HStack(spacing: 7) {
+                    HStack(spacing: Metrics.inset) {
                         IconTile(symbol: eyebrow.symbol, accent: accent, size: 18)
                         SectionCaption(eyebrow.text)
                     }

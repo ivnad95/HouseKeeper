@@ -80,8 +80,8 @@ struct SidebarDiskIndicator: View {
     }
 
     private func details(_ space: DiskSpaceModel) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: Metrics.pair) {
+            HStack(spacing: Metrics.tight) {
                 if let disk = space.disk {
                     RollingDiskBytes(bytes: disk.available, suffix: " free")
                 } else {

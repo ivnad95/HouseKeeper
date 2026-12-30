@@ -64,8 +64,8 @@ enum TypeScale {
     static let cardStat = Font.system(size: 24, weight: .bold, design: .rounded)
 }
 
-/// Design v2 spacing. The scale names the steps the app actually uses (M22 P2-20); 1, 3, 5, 7, 9 and 11 stay
-/// literals until a visual pass folds them.
+/// Design v2 spacing. The scale names the steps the app actually uses (M22 P2-20). Literals remain only
+/// for drawn detail that isn't layout: hairlines, bezels, the inset of a fill inside its track.
 enum Metrics {
     /// A title from its subtitle.
     static let pair: CGFloat = 2

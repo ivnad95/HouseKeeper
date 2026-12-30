@@ -307,7 +307,7 @@ struct Banner: View {
         .font(TypeScale.caption)
         .foregroundStyle(Palette.cream)
         .padding(.horizontal, Metrics.inner)
-        .padding(.vertical, 5)
+        .padding(.vertical, Metrics.inset)
         .glassCapsule(tint: tint.opacity(0.18))
     }
 }

@@ -25,7 +25,7 @@ struct CompanionPillButtonStyle: ButtonStyle {
         configuration.label
             .font(TypeScale.note.weight(.semibold))
             .foregroundStyle(prominent ? CompanionInk.onAccent : quietInk)
-            .padding(.horizontal, 11)
+            .padding(.horizontal, Metrics.inner)
             .padding(.vertical, 5.5)
             .background {
                 if prominent {
@@ -121,7 +121,7 @@ struct CompanionBadge: View {
     var dot = true
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Metrics.tight) {
             if dot {
                 Circle().fill(tint).frame(width: 6, height: 6).shadow(color: tint.opacity(0.8), radius: 2.5)
             }
@@ -130,7 +130,7 @@ struct CompanionBadge: View {
         }
         .foregroundStyle(tint)
         .padding(.horizontal, Metrics.compact)
-        .padding(.vertical, 3)
+        .padding(.vertical, Metrics.tight)
         .background(Capsule().fill(tint.opacity(0.14)))
         .overlay(Capsule().strokeBorder(tint.opacity(0.24), lineWidth: 0.5))
     }

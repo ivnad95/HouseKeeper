@@ -25,7 +25,7 @@ struct CleaningTierLegend: View {
     }
 
     private func entry(_ tier: CleaningTier) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
             HStack(spacing: Metrics.tight) {
                 ClassificationChip(tier: tier, compact: true)
             }

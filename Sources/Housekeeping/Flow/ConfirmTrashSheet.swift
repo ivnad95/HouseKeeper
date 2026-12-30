@@ -30,8 +30,8 @@ struct ConfirmTrashSheet: View {
         let heldBytes = folded.reduce(Int64(0)) { $0 + $1.allocatedSize } - total
         VStack(alignment: .leading, spacing: Metrics.header) {
             HStack(spacing: Metrics.gap) {
-                IconTile(symbol: "trash", accent: Palette.amber, size: 48, prominent: true)
-                VStack(alignment: .leading, spacing: 3) {
+                IconTile(symbol: "trash", accent: Palette.accentCyan, size: 48, prominent: true)
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Text(flow.pendingCheck == nil ? "Checking what can move…" : movable.isEmpty ? "Nothing can move as is" : "Move up to \(Format.items(movable.count)) to the \(TrashWording.name)?")
                         .font(TypeScale.title)
                         .accessibilityAddTraits(.isHeader)
@@ -374,7 +374,7 @@ private struct SkippedList: View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: Metrics.compact) {
                 ForEach(byStepAndReason, id: \.key) { group in
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: Metrics.pair) {
                         Text(group.items[0].block.nextStep)
                             .font(TypeScale.captionStrong)
                             .foregroundStyle(Palette.warning)

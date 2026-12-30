@@ -37,7 +37,7 @@ struct CompanionCardHeader<Trailing: View>: View {
     var body: some View {
         HStack(spacing: Metrics.control) {
             IconTile(symbol: symbol, accent: tint, size: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Metrics.pair) {
                 Text(title).font(TypeScale.bodyStrong).foregroundStyle(CompanionInk.primary)
                     .lineLimit(1).accessibilityAddTraits(.isHeader)
                 let subtitleText = Text(subtitle).font(TypeScale.caption).foregroundStyle(CompanionInk.muted).lineLimit(1)

@@ -456,7 +456,7 @@ struct HomeView: View {
                         Circle().strokeBorder(Palette.cream, lineWidth: 1)
                     }
                 }
-                .padding(.top, 3)
+                .padding(.top, Metrics.tight)
                 .accessibilityHidden(true)
             Text(title).font(TypeScale.caption).foregroundStyle(Palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

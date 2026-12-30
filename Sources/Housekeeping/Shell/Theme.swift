@@ -21,11 +21,10 @@ enum Palette {
     /// Sea-glass turquoise for contrast accents and App Manager highlights.
     static let vermilion = Color(hex: 0x38C9C0)
     static let scanHighlight = Color(hex: 0xE0FBF8)
-    /// Landing-page cyan attention tone.
-    static let amber = Color(hex: 0x5FC3D6)
-    /// Semantic alias for the same cyan: `amber` is a legacy name for a cyan, and this alias lets new code say what
-    /// it means. The old name stays, because files outside this palette still use it.
+    /// The cyan attention tone: selection, progress and working states.
     static let accentCyan = Color(hex: 0x5FC3D6)
+    /// Legacy name for `accentCyan` (it was amber before the palette turned cyan). Use `accentCyan` in new code.
+    static let amber = accentCyan
     static let peach = Color(hex: 0x7CE7FF)
     static let turquoise = Color(hex: 0x38C9C0)
     static let champagne = Color(hex: 0xF4EFE6)
@@ -139,7 +138,7 @@ struct ModuleStyle {
     static func of(_ module: ModuleID) -> ModuleStyle {
         switch module {
         case .smartCare:
-            ModuleStyle(title: "System Overview", symbol: "sparkles", accent: Palette.amber,
+            ModuleStyle(title: "System Overview", symbol: "sparkles", accent: Palette.accentCyan,
                         claim: "One button checks everything you've enabled.",
                         features: [("checklist", "Runs your chosen modules together"),
                                    ("checkmark.shield", "Preselects only what's safe")],
