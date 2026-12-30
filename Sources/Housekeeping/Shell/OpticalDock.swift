@@ -351,7 +351,7 @@ struct OpticalDock: View {
             .overlay { focusRing(focusedItem == item) }
             .contentShape(Rectangle())
         }
-        .buttonStyle(DockButtonStyle())
+        .buttonStyle(PressScaleStyle(scale: 0.96))
         .focused($focusedItem, equals: item)
         .focusEffectDisabled()
         .onKeyPress(.leftArrow) {
@@ -422,7 +422,7 @@ struct OpticalDock: View {
                 Color.clear.frame(width: 20, height: 3)
             }
         }
-        .buttonStyle(DockButtonStyle())
+        .buttonStyle(PressScaleStyle(scale: 0.96))
         .overlay { focusRing(focusedControl == .search) }
         .focused($focusedControl, equals: .search)
         .focusEffectDisabled()
@@ -630,16 +630,6 @@ struct OpticalDock: View {
     }
 
     private static let navigationKeys: [NSEvent.SpecialKey] = [.tab, .backTab, .upArrow, .downArrow, .leftArrow, .rightArrow]
-}
-
-private struct DockButtonStyle: ButtonStyle {
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.96 : 1.0))
-            .opacity(reduceMotion && configuration.isPressed ? 0.8 : 1.0)
-            .motionAnimation(Motion.snappy, value: configuration.isPressed)
-    }
 }
 
 /// Sculpted three-dimensional optical glass icon artwork for each workspace destination in the Dock.

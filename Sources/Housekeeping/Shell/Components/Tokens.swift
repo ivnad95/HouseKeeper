@@ -12,7 +12,7 @@ import SwiftUI
 // - Colour: `Palette`; semantic text, action and classification colours are listed in Theme.swift.
 // - Surfaces: outer containers use `glassSurface`; rows and chips inside them use quiet fills.
 // - Components: `PrimaryButtonStyle`, `SecondaryButtonStyle`, `DestructiveButtonStyle`, `LensQuietButtonStyle`,
-//   `LinkButtonStyle`, `Chip`, `Badge`, `ListRow`, and the shared empty, loading and error states.
+//   `LinkButtonStyle`, `PillButtonStyle` (no glass: menu bar and panels), `PressScaleStyle`, `Chip`, `Badge`, `ListRow`, and the shared empty, loading and error states.
 // - Motion: `Motion.perform` for explicit changes and `View.motionAnimation` for implicit ones.
 
 /// Design v2 type scale. Numbers always use `.monospacedDigit()` so they don't jitter while they roll.

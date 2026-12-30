@@ -111,7 +111,7 @@ private struct DriveRow: View {
                     }
                 }
                 // Our own pill: a disabled system button would take its dimmed colour from the system appearance.
-                .buttonStyle(CompanionPillButtonStyle())
+                .buttonStyle(PillButtonStyle())
                 .disabled(ejecting)
 #if HOUSEKEEPER_DEV
                 .disabled(companion.isDevelopmentRoot)

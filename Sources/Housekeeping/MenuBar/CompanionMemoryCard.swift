@@ -287,7 +287,7 @@ struct MemoryAppRow: View {
             } label: {
                 Text(armed ? "Quit?" : "Quit").frame(minWidth: 30)
             }
-            .buttonStyle(CompanionPillButtonStyle(tint: armed ? Palette.accentCyan : Palette.cream, prominent: armed))
+            .buttonStyle(PillButtonStyle(tint: armed ? Palette.accentCyan : Palette.cream, prominent: armed))
             .help(armed ? "Click again to ask \(app.name) to quit." : "Asks \(app.name) to quit, like choosing Quit in its menu.")
             .accessibilityLabel(armed ? "Confirm quit \(app.name)" : "Quit \(app.name)")
         }

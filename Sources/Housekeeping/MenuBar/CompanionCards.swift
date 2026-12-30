@@ -75,7 +75,7 @@ struct CompanionTrashCard: View {
                 switch trash?.state {
                 case .needsFullDiskAccess?:
                     Button("Allow…") { model.openFullDiskAccessSettings() }
-                        .buttonStyle(CompanionPillButtonStyle(tint: Palette.warning))
+                        .buttonStyle(PillButtonStyle(tint: Palette.warning))
                         .help("macOS protects the \(TrashWording.name). Opens System Settings › Privacy & Security › Full Disk Access.")
                         .accessibilityLabel("Allow Full Disk Access")
                         .accessibilityHint("Opens Privacy & Security, Full Disk Access, in System Settings")
@@ -87,7 +87,7 @@ struct CompanionTrashCard: View {
                     } label: {
                         Image(systemName: "arrow.up.forward.app").padding(.horizontal, -3)
                     }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .help("Open \(TrashWording.name) in Finder. Space returns once you empty it there.")
                     .accessibilityLabel("Open \(TrashWording.name)")
                 }

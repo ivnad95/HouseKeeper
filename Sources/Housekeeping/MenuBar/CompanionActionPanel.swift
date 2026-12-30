@@ -61,7 +61,7 @@ struct ActionPanel: View {
         HStack(spacing: Metrics.compact) {
             Spacer(minLength: 0)
             Button("Cancel") { actions.close() }
-                .buttonStyle(CompanionPillButtonStyle())
+                .buttonStyle(PillButtonStyle())
                 .keyboardShortcut(.cancelAction) // Escape cancels here, not the whole window (M22 KB-8)
             if action != .quitIdle || !actions.idleApps.isEmpty {
                 Button {
@@ -70,7 +70,7 @@ struct ActionPanel: View {
                 } label: {
                     Label(confirmTitle, systemImage: action.symbol)
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.accentCyan, prominent: true))
+                .buttonStyle(PillButtonStyle(tint: Palette.accentCyan, prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled((action == .quitIdle && actions.selectedIdleApps.isEmpty)
                           || (action == .freeUp && actions.freeUpPlan.selectedParts.isEmpty))
@@ -292,7 +292,7 @@ private struct ResultView: View {
         .accessibilityElement(children: .combine)
         HStack {
             Spacer(minLength: 0)
-            Button("Done", action: done).buttonStyle(CompanionPillButtonStyle())
+            Button("Done", action: done).buttonStyle(PillButtonStyle())
         }
     }
 }

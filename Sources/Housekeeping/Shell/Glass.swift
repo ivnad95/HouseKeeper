@@ -416,15 +416,19 @@ extension View {
 /// is why the label stays dark. Disabled, it drops the accent and matches a disabled secondary button, so the
 /// accent fill only ever marks something you can press.
 struct PrimaryButtonStyle: ButtonStyle {
+    /// `large` and `hero` are the scan controls: the one action of a footer, and of a whole landing page.
+    enum Size { case regular, large, hero }
+    var size = Size.regular
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         let accent = Palette.freeAction
         configuration.label
-            .font(TypeScale.bodyStrong)
-            .padding(.horizontal, Metrics.header)
-            .padding(.vertical, Metrics.control)
+            .font(font)
+            .padding(.horizontal, size == .hero ? 34 : size == .large ? Metrics.block : Metrics.header)
+            .padding(.vertical, size == .regular ? Metrics.control : 0)
+            .frame(minHeight: size == .hero ? 58 : size == .large ? 45 : nil)
             .foregroundStyle(isEnabled ? Palette.onAccent : Palette.disabledInk)
             .background {
                 Capsule().fill(isEnabled
@@ -440,6 +444,14 @@ struct PrimaryButtonStyle: ButtonStyle {
             }
             .elevated(.rest, visible: isEnabled)
             .pressable(pressed: configuration.isPressed, onHover: { hovering = $0 })
+    }
+
+    private var font: Font {
+        switch size {
+        case .regular: TypeScale.bodyStrong
+        case .large: TypeScale.lead.weight(.bold)
+        case .hero: TypeScale.title.weight(.bold)
+        }
     }
 }
 
@@ -466,15 +478,61 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// A quiet caption link ("Scan Again", "Open Trash"): `ink` at rest, cream under the pointer, padded to a 24 pt target.
 struct LinkButtonStyle: ButtonStyle {
     var ink: Color = Palette.secondary
+    /// False inside a line of text, where the padding would push the lines apart.
+    var padded = true
     @State private var hovering = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(!isEnabled ? Palette.disabledInk : hovering ? Palette.cream : ink)
-            .padding(.vertical, Metrics.inset)
-            .padding(.horizontal, Metrics.tight)
+            .padding(.vertical, padded ? Metrics.inset : 0)
+            .padding(.horizontal, padded ? Metrics.tight : 0)
             .pressable(pressed: configuration.isPressed, lift: false, onHover: { hovering = $0 })
+    }
+}
+
+/// A small capsule drawn without system glass, for windows that are never key or sit over any desktop (the menu-bar
+/// window, floating panels), where macOS would desaturate glass. `prominent`: a solid `tint` fill, the card's one action.
+struct PillButtonStyle: ButtonStyle {
+    var tint: Color = Palette.cream
+    var prominent = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(TypeScale.note.weight(.semibold))
+            .foregroundStyle(prominent ? Palette.onAccent : tint)
+            .padding(.horizontal, Metrics.inner)
+            .padding(.vertical, Metrics.inset)
+            .background {
+                Capsule().fill(LinearGradient(colors: prominent ? [tint.opacity(0.95), tint.opacity(0.78)]
+                                                                : [tint.opacity(0.10), tint.opacity(0.10)],
+                                              startPoint: .top, endPoint: .bottom))
+            }
+            .overlay {
+                Capsule().strokeBorder(prominent
+                    ? LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0)], startPoint: .top, endPoint: .center)
+                    : LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.10)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.75)
+                    .allowsHitTesting(false)
+            }
+            .opacity(isEnabled ? 1 : 0.5)
+            .pressable(pressed: configuration.isPressed, lift: false)
+    }
+}
+
+/// Content that draws its own surface and hover (rows, tiles, dock items, round icon buttons): press feedback only.
+/// Unlike `.plain`, a disabled row keeps its ink, so an explanation in it stays readable.
+struct PressScaleStyle: ButtonStyle {
+    var scale: CGFloat = 0.93
+    @Environment(\.reduceMotionEffective) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.8 : 1)
+            .motionAnimation(Motion.snappy, value: configuration.isPressed)
     }
 }
 

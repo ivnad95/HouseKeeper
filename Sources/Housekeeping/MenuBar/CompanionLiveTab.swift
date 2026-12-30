@@ -102,7 +102,7 @@ struct CompanionLiveTab: View {
                             .font(TypeScale.note).foregroundStyle(CompanionInk.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Open Settings") { companion.openSettingsPage() }
-                            .buttonStyle(CompanionPillButtonStyle())
+                            .buttonStyle(PillButtonStyle())
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

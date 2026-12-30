@@ -68,11 +68,11 @@ private struct CleanIdleRow: View {
                     Label(cleaner.scanWasCancelled ? "Scan Again" : "Scan", systemImage: "scope")
                         .symbolEffect(.bounce, value: reduceMotion ? 0 : taps)
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+                .buttonStyle(PillButtonStyle(tint: Palette.freeAction, prominent: true))
                 .accessibilityLabel("Scan for recommended items")
                 .help("Looks for recommended items. Nothing moves until you confirm.")
                 Button("Open Reclaim") { cleaner.companion?.openCleanup() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
             }
         }
@@ -120,12 +120,12 @@ private struct CleanScanningRow: View {
             }
             HStack(spacing: Metrics.compact) {
                 Button("Stop and Review") { cleaner.stopAndKeepResults() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .disabled(done == 0 || cleaner.scanWasCancelled)
                     .help("Keeps completed categories and discards unfinished ones.")
                 Spacer(minLength: 0)
                 Button("Cancel Scan") { cleaner.cancelScan() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .help("Stops looking and discards this scan. Nothing has been moved.")
             }
@@ -193,9 +193,9 @@ private struct CleanFoundView: View {
         } label: {
             Label("Review \(Format.bytes(plan.bytes))…", systemImage: "trash")
         }
-        .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+        .buttonStyle(PillButtonStyle(tint: Palette.freeAction, prominent: true))
         Button("Open Reclaim") { cleaner.companion?.openCleanup() }
-            .buttonStyle(CompanionPillButtonStyle())
+            .buttonStyle(PillButtonStyle())
             .help("Opens Reclaim in the main window, with every category to review.")
     }
 }
@@ -307,7 +307,7 @@ private struct CleanConfirmView: View {
             HStack(spacing: Metrics.compact) {
                 Spacer(minLength: 0)
                 Button("Cancel") { cleaner.cancelConfirmation() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button {
                     NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
@@ -315,7 +315,7 @@ private struct CleanConfirmView: View {
                 } label: {
                     Label("Move to \(TrashWording.name)", systemImage: "trash")
                 }
-                .buttonStyle(CompanionPillButtonStyle(tint: Palette.freeAction, prominent: true))
+                .buttonStyle(PillButtonStyle(tint: Palette.freeAction, prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(cleaner.confirmationHeld == nil || cleaner.confirmationHeld?.count == plan.count)
             }
@@ -392,14 +392,14 @@ private struct CleanDoneView: View {
                         Label("Undo", systemImage: "arrow.uturn.backward")
                             .symbolEffect(.bounce, value: reduceMotion ? 0 : undoTaps)
                     }
-                    .buttonStyle(CompanionPillButtonStyle(tint: Palette.mint))
+                    .buttonStyle(PillButtonStyle(tint: Palette.mint))
                     .help("Puts everything back where it was.")
                 }
                 Button("Open \(TrashWording.name)") { model.openTrash() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
                 Button("Done") { cleaner.done() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
             }
         }
     }
@@ -422,7 +422,7 @@ private struct CleanRestoredView: View {
                 }
                 Spacer(minLength: 0)
                 Button("Done") { cleaner.done() }
-                    .buttonStyle(CompanionPillButtonStyle())
+                    .buttonStyle(PillButtonStyle())
             }
             Failures(failures: failures, verb: "couldn't be put back")
         }
@@ -443,7 +443,7 @@ private struct CleanNothingFound: View {
             }
             Spacer(minLength: 0)
             Button("Done") { cleaner.done() }
-                .buttonStyle(CompanionPillButtonStyle())
+                .buttonStyle(PillButtonStyle())
         }
     }
 }

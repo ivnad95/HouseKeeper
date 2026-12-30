@@ -216,7 +216,7 @@ struct SmartCareResultsView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(OverviewResultRowStyle())
+            .buttonStyle(PressScaleStyle(scale: 0.99))
             .disabled(items.isEmpty)
             .accessibilityLabel("Review \(part.title)")
             .accessibilityValue(stopped ? SmartCarePartSummary.stoppedNote :
@@ -334,13 +334,5 @@ struct SmartCareResultsView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(detail)
-    }
-}
-
-/// Keeps the explanation readable when a check has no items to review.
-private struct OverviewResultRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
