@@ -70,7 +70,7 @@ struct ProSettingsSection: View {
             .buttonStyle(SecondaryButtonStyle())
             .accessibilityIdentifier("settings.pro.compare")
         if let purchaseURL {
-            ProOpenButton(title: "Get HouseKeeper Pro", url: purchaseURL, kind: .tealGlass,
+            ProOpenButton(title: "Get HouseKeeper Pro", url: purchaseURL, kind: .primary,
                           identifier: "settings.pro.get",
                           hint: "Opens the official HouseKeeper Pro page on housekeeper-mac.pages.dev in your browser")
         }
@@ -99,7 +99,7 @@ struct ProSettingsSection: View {
                         SecureField("HK-PRO-PAID-…", text: $handoff.keyInput)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
-                            .font(.system(.body, design: .monospaced))
+                            .font(TypeScale.mono)
                             .onSubmit(continueToPro)
                             .accessibilityLabel("Licence key")
                             .accessibilityIdentifier("settings.pro.key")

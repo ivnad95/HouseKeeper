@@ -2,8 +2,8 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// The one above-fold Pro entry point on Home. It keeps Scan Mac as the primary task: a concise
-/// benefit, one teal-glass "Get HouseKeeper Pro" button and a quieter "Compare plans" link.
+/// The one above-fold Pro entry point on Home. It keeps Scan Mac as the primary task: one factual
+/// line, a secondary "Get HouseKeeper Pro" button and a quieter "Compare plans" link.
 /// Nothing opens until someone chooses it.
 struct HomeProCard: View {
 #if APP_STORE
@@ -29,23 +29,20 @@ struct HomeProCard: View {
         .padding(.horizontal, Metrics.section)
         .padding(.vertical, Metrics.inner)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(cornerRadius: Metrics.panelRadius, tint: Palette.turquoise.opacity(0.12), elevation: .raised)
+        .glassSurface(cornerRadius: Metrics.panelRadius, tint: Palette.turquoise.opacity(0.08), elevation: .rest)
         .sheet(isPresented: $showingComparison) { ProComparisonView() }
     }
 
     private var lead: some View {
         HStack(alignment: .center, spacing: Metrics.compact) {
-            Image(systemName: "sparkles")
-                .font(TypeScale.headline)
-                .foregroundStyle(Palette.turquoise)
-                .frame(width: 22)
+            IconTile(symbol: "sparkles", accent: Palette.turquoise, size: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Metrics.pair) {
                 Text("HouseKeeper Pro")
                     .font(TypeScale.bodyStrong)
                     .foregroundStyle(Palette.cream)
                     .accessibilityAddTraits(.isHeader)
-                Text("Keep your projects protected and see what filled your Mac since the last scan.")
+                Text("A separate app that adds storage history, scheduled clean-ups and alerts. Free stays free.")
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +56,7 @@ struct HomeProCard: View {
                 .buttonStyle(LinkButtonStyle())
                 .accessibilityIdentifier("home.pro.compare")
             if let purchaseURL {
-                ProOpenButton(title: "Get HouseKeeper Pro", url: purchaseURL, kind: .tealGlass,
+                ProOpenButton(title: "Get HouseKeeper Pro", url: purchaseURL, kind: .secondary,
                               identifier: "home.pro.get",
                               hint: "Opens the official HouseKeeper Pro page on housekeeper-mac.pages.dev in your browser")
             } else {
@@ -74,7 +71,7 @@ struct HomeProCard: View {
 /// open one tab. If macOS refuses the link, Retry and Copy official link appear in place, so the
 /// person stays in Free and is never told something opened when it did not.
 struct ProOpenButton: View {
-    enum Kind { case tealGlass, primary, secondary }
+    enum Kind { case primary, secondary }
 
     let title: String
     var systemImage: String = "arrow.up.forward.square"
@@ -91,10 +88,10 @@ struct ProOpenButton: View {
 #if APP_STORE
         EmptyView()
 #else
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Metrics.inset) {
             button
             if case .failed = coordinator.attempt {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
                     Label("Couldn’t open your browser.", systemImage: "exclamationmark.triangle.fill")
                         .font(TypeScale.captionStrong)
                         .foregroundStyle(Palette.warning)
@@ -120,12 +117,6 @@ struct ProOpenButton: View {
 
     @ViewBuilder private var button: some View {
         switch kind {
-        case .tealGlass:
-            Button(action: open) { label }
-                .buttonStyle(ProTealGlassButtonStyle())
-                .accessibilityIdentifier(identifier)
-                .accessibilityLabel(accessibilityLabel)
-                .accessibilityHint(hint)
         case .primary:
             Button(action: open) { label }
                 .buttonStyle(PrimaryButtonStyle())
@@ -172,31 +163,6 @@ struct ProOpenButton: View {
     }
 }
 
-/// Teal glass for the single Get HouseKeeper Pro action: dark ink on teal for contrast, a crisp
-/// top edge highlight and a steady footprint under the pointer.
-struct ProTealGlassButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(TypeScale.bodyStrong)
-            .padding(.horizontal, Metrics.section)
-            .frame(minHeight: 38)
-            .foregroundStyle(isEnabled ? Palette.onAccent : Palette.cream.opacity(0.4))
-            .background(isEnabled ? Palette.freeAction : Palette.panelStrong, in: Capsule())
-            .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(colors: [Color.white.opacity(0.78), Color.white.opacity(0.10)],
-                                       startPoint: .top, endPoint: .bottom),
-                        lineWidth: 1)
-            }
-            .shadow(color: Palette.turquoise.opacity(configuration.isPressed ? 0.12 : 0.26),
-                    radius: configuration.isPressed ? 4 : 10, y: configuration.isPressed ? 1 : 3)
-            .pressable(pressed: configuration.isPressed, lift: false)
-    }
-}
-
 /// Shown instead of a dead purchase button when the build has no valid Pro link. The support
 /// address is the same one used for licence help.
 struct ProUnavailableNote: View {
@@ -208,7 +174,7 @@ struct ProUnavailableNote: View {
 #else
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Metrics.compact) { text; link }
-            VStack(alignment: .leading, spacing: 2) { text; link }
+            VStack(alignment: .leading, spacing: Metrics.pair) { text; link }
         }
         .accessibilityElement(children: .contain)
 #endif
@@ -239,11 +205,9 @@ struct ProPostScanSuggestion: View {
         EmptyView()
 #else
         HStack(alignment: .center, spacing: Metrics.compact) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(TypeScale.headline)
-                .foregroundStyle(Palette.turquoise)
+            IconTile(symbol: "clock.arrow.circlepath", accent: Palette.turquoise, size: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Metrics.pair) {
                 Text("Track how this folder changes over time")
                     .font(TypeScale.bodyStrong)
                     .foregroundStyle(Palette.cream)
@@ -260,17 +224,9 @@ struct ProPostScanSuggestion: View {
             .buttonStyle(SecondaryButtonStyle(compact: true))
             .accessibilityHint("Opens a short comparison of Free and Pro")
             .accessibilityIdentifier("results.pro.suggestion.open")
-            Button {
+            QuietIconButton(symbol: "xmark", label: "Dismiss Pro suggestion", font: TypeScale.captionStrong) {
                 app.dismissProDiscovery()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(TypeScale.captionStrong)
-                    .foregroundStyle(Palette.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss Pro suggestion")
             .accessibilityIdentifier("results.pro.suggestion.dismiss")
         }
         .padding(.horizontal, Metrics.section)
@@ -304,37 +260,40 @@ struct ProComparisonView: View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             HStack {
                 Text("Free or Pro?")
-                    .font(TypeScale.headline)
+                    .font(TypeScale.title)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done") { dismiss() }
+                    .buttonStyle(SecondaryButtonStyle(compact: true))
                     .keyboardShortcut(.cancelAction)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.gap) {
-                    section("Included in Free", "Housekeeper Free stays useful on its own. Nothing in Free moves behind Pro.")
-                    feature("Scan and review", "magnifyingglass",
-                            "See cleanup candidates, duplicates, similar photos and app leftovers before anything moves.")
-                    feature("Safe Trash with Undo", "arrow.uturn.backward",
-                            "Approved items go to the Trash through one guarded path and can be restored while they are still there.")
-                    feature("Storage overview", "chart.pie",
-                            "See how folders and files use disk space, and find large or old files.")
-                    Divider()
-                    Text("What Pro adds")
-                        .font(TypeScale.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    feature("Space Plan", "target",
-                            "Set a storage goal and review what can move to reach it, with your projects kept protected.")
-                    feature("Developer Workspace", "hammer",
-                            "Find generated build folders, offline caches and archives in your projects before clearing them.")
-                    feature("Time Lens", "chart.xyaxis.line",
-                            "See which folders are growing between scans, instead of guessing where the space went.")
-                    feature("Automation", "repeat",
-                            "Set up a recurring clean-up and preview the changes before it runs. Supported moves can still be undone.")
-                    Divider()
+                    card {
+                        section("Included in Free", "Housekeeper Free stays useful on its own. Nothing in Free moves behind Pro.")
+                        feature("Scan and review", "magnifyingglass",
+                                "See clean-up candidates, duplicates, similar photos and app leftovers before anything moves.")
+                        feature("Move to \(TrashWording.name), with Undo", "arrow.uturn.backward",
+                                "Approved items go to the \(TrashWording.name) through one guarded path and can be restored while they are still there.")
+                        feature("Storage overview", "chart.pie",
+                                "See how folders and files use disk space, and find large or old files.")
+                    }
+                    card(tint: Palette.turquoise.opacity(0.08)) {
+                        Text("What Pro adds")
+                            .font(TypeScale.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        feature("Space Plan", "target",
+                                "Set a storage goal and review what can move to reach it, with your projects kept protected.")
+                        feature("Developer Workspace", "hammer",
+                                "Find generated build folders, offline caches and archives in your projects before clearing them.")
+                        feature("Time Lens", "chart.xyaxis.line",
+                                "See which folders are growing between scans, instead of guessing where the space went.")
+                        feature("Automation", "repeat",
+                                "Set up a recurring clean-up and preview the changes before it runs. Supported moves can still be undone.")
+                    }
                     if let purchaseURL {
                         section("Get Pro", "HouseKeeper Pro is a separate app with its own installer and licence. Open the official Pro page in your browser to see current pricing and availability; the page, not this app, controls whether sales are open. After purchase, your licence key and installer link arrive by email.")
-                        ProOpenButton(title: "Get HouseKeeper Pro", url: purchaseURL, kind: .tealGlass,
+                        ProOpenButton(title: "Get HouseKeeper Pro", url: purchaseURL, kind: .primary,
                                       identifier: "comparison.pro.get",
                                       hint: "Opens the official HouseKeeper Pro page on housekeeper-mac.pages.dev in your browser")
                     } else {
@@ -346,14 +305,14 @@ struct ProComparisonView: View {
                         .buttonStyle(SecondaryButtonStyle())
                         .accessibilityHint("Opens your email app with an enquiry you can choose to send")
                     }
-                    Divider()
+                    SettingsHairline()
                     section("Already bought Pro?", "Install HouseKeeper Pro from your licence email, then enter your key there in Settings → Pro. You can also paste your key in this app's Settings → Pro to continue in the installed Pro app. Billing, invoices and cancelling a subscription are in Settings → Pro or on the Pro page.")
                     HStack(spacing: Metrics.compact) {
                         Button("Open Settings › Pro") {
                             dismiss()
                             DispatchQueue.main.async { app.showSettings("pro") }
                         }
-                        .buttonStyle(PrimaryButtonStyle())
+                        .buttonStyle(SecondaryButtonStyle())
                         .accessibilityHint("Shows licence hand-off and billing links")
                         .accessibilityIdentifier("comparison.pro.settings")
                         Link("Contact licence support", destination: Self.licenceHelp)
@@ -365,16 +324,24 @@ struct ProComparisonView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(Metrics.section)
-        .frame(minWidth: 390, idealWidth: 540, maxWidth: 620, minHeight: 440, idealHeight: 520)
+        .frame(height: 500)
+        .sheetChrome(.wide)
 #endif
+    }
+
+    /// One side of the comparison: a quiet inset, never glass inside the sheet.
+    private func card(tint: Color? = nil, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.gap) { content() }
+            .padding(Metrics.section)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .insetSurface(tint: tint)
     }
 
     private func feature(_ title: String, _ symbol: String, _ description: String) -> some View {
         HStack(alignment: .top, spacing: Metrics.compact) {
             Image(systemName: symbol)
                 .foregroundStyle(Palette.turquoise)
-                .frame(width: 24)
+                .frame(width: Metrics.block)
                 .accessibilityHidden(true)
             section(title, description)
         }
