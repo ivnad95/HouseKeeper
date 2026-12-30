@@ -212,7 +212,7 @@ struct SegmentedResultBar: View {
                     .strokeBorder(isFocused ? seg.tint.opacity(0.45) : .clear, lineWidth: 0.75)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .accessibilityAddTraits(isFocused ? [.isButton, .isSelected] : .isButton)
     }
 

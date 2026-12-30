@@ -11,7 +11,7 @@ struct UtilitiesView: View {
     var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, Metrics.card)
+                .padding(.horizontal, Metrics.page)
                 .padding(.top, Metrics.compact)
                 .padding(.bottom, Metrics.compact)
                 .frame(maxWidth: 1_180)
@@ -54,7 +54,7 @@ struct UtilitiesView: View {
                 searchField
             }
         }
-        .padding(.horizontal, Metrics.card)
+        .padding(.horizontal, Metrics.page)
         .padding(.top, Metrics.inset)
         .padding(.bottom, Metrics.pair)
         .frame(maxWidth: 1_180)
@@ -122,7 +122,7 @@ struct UtilitiesView: View {
                 Button { model.navigate(to: tool.destination) } label: {
                     UtilityTile(tool: tool)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
                 .accessibilityLabel(tool.title)
                 .accessibilityHint(tool.summary)
                 .help(tool.summary)
@@ -177,11 +177,13 @@ struct UtilitiesView: View {
                 }
             }
             if let disk = model.diskSpace.disk {
+                let low = model.diskSpace.isLow
                 if disk.total > 0 {
+                    let used = low ? [Palette.warning.opacity(0.85), Palette.warning] : [Palette.freeAction, Palette.amber]
                     GeometryReader { geometry in
-                        Capsule().fill(Palette.mint.opacity(0.85))
+                        Capsule().fill(Palette.cream.opacity(0.14))
                             .overlay(alignment: .leading) {
-                                Rectangle().fill(LinearGradient(colors: [Palette.freeAction, Palette.amber],
+                                Rectangle().fill(LinearGradient(colors: used,
                                                                  startPoint: .top, endPoint: .bottom))
                                     .frame(width: geometry.size.width * disk.usedFraction)
                             }
@@ -191,8 +193,8 @@ struct UtilitiesView: View {
                     .frame(height: 12)
                     .accessibilityHidden(true)
                 }
-                storageLine("Used", bytes: disk.used, tint: Palette.freeAction)
-                storageLine("Available", bytes: disk.available, tint: Palette.mint)
+                storageLine("Used", bytes: disk.used, tint: low ? Palette.warning : Palette.freeAction)
+                storageLine("Available", bytes: disk.available, tint: Palette.cream.opacity(0.3))
                 Text(disk.availabilityNote())
                     .font(TypeScale.caption)
                     .foregroundStyle(Palette.secondary)

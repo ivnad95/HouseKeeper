@@ -110,8 +110,13 @@ struct ClutterItemColumn: View {
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(items) { item in ClutterItemRow(model: model, flow: flow, item: item, compact: compact).padding(.horizontal, Metrics.compact) }
+                    ForEach(items) { item in
+                        ClutterItemRow(model: model, flow: flow, item: item, compact: compact)
+                            .padding(.horizontal, Metrics.compact)
+                            .transition(.removed)
+                    }
                 }
+                .rowsCloseUp(count: items.count)
                 .padding(.vertical, Metrics.inset)
             }
         }
@@ -131,6 +136,7 @@ struct ClutterItemColumn: View {
                                                thumbnail: category.id == ClutterCatalog.similarImages.id
                                                    || category.id == "dupes.images", compact: compact)
                                     .padding(.horizontal, Metrics.compact)
+                                    .transition(.removed)
                             }
                             .padding(.bottom, Metrics.pair)
                         } header: {
@@ -138,6 +144,7 @@ struct ClutterItemColumn: View {
                         }
                     }
                 }
+                .rowsCloseUp(count: sections.reduce(0) { $0 + $1.items.count })
                 .padding(.top, Metrics.tight)
                 .padding(.bottom, Metrics.inner)
             }

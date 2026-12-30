@@ -79,7 +79,7 @@ struct OnboardingAccessBanner: View {
                 .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowIconButtonStyle())
             .disabled(access.isChecking)
             .help("Check Again")
             .accessibilityLabel(access.isChecking ? "Checking" : "Check Again")
@@ -151,7 +151,7 @@ struct OnboardingDismissButton: View {
                 .background(Circle().fill(Palette.hover))
                 .pressable(in: Circle(), onHover: { hovering = $0 }) // M26 D3: the wash doubles it under the pointer
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .help(label)
         .accessibilityLabel(label)
     }

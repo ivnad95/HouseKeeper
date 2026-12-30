@@ -211,3 +211,12 @@ private struct FlowHost: ViewModifier {
         flow.refreshMoveSignals()
     }
 }
+
+extension View {
+    /// Closes the gap when rows leave a list, together with the `.removed` transition on each row. The rows come from
+    /// the model, which drops an item only after its move has succeeded. A long list changes at once: laying out
+    /// hundreds of moving rows costs more than the motion explains.
+    func rowsCloseUp(count: Int) -> some View {
+        motionAnimation(Motion.removal, value: count <= 200 ? count : -1)
+    }
+}

@@ -534,7 +534,7 @@ struct HomeView: View {
             .glassSurface(cornerRadius: Metrics.companionRadius, tint: tint.opacity(0.10), interactive: true, elevation: .rest)
             .pressable(in: shape, lift: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .contentShape(.focusEffect, shape)
         .onHover { inside in
             if inside { hoveredModule = module }
@@ -646,7 +646,7 @@ struct HomeView: View {
             .glassSurface(cornerRadius: Metrics.panelRadius, elevation: .rest)
             .pressable(in: shape, lift: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .contentShape(.focusEffect, shape)
         .accessibilityElement(children: .combine)
         .accessibilityHint(hint)

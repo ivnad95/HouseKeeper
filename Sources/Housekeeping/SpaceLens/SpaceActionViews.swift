@@ -126,7 +126,7 @@ private struct ReviewRow: View {
             Button(action: keep) {
                 Image(systemName: "xmark.circle.fill").font(TypeScale.subtitle).contentShape(Rectangle().inset(by: -5))
             }
-                .buttonStyle(.plain)
+                .buttonStyle(RowIconButtonStyle())
                 .foregroundStyle(hovering ? Palette.secondary : Palette.tertiary)
                 .help("Keep this item")
                 .accessibilityLabel("Keep \(node.name)")
@@ -207,40 +207,12 @@ struct SpaceSummaryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// The buttons stay in place; in a short window only the receipt above them scrolls.
     @ViewBuilder private func moved(_ result: SpaceLensActions.TrashResult) -> some View {
-        let outcome = result.outcome
-        let succeeded = !outcome.moved.isEmpty
-        StatusDisc(symbol: succeeded ? "checkmark" : "exclamationmark", tint: succeeded ? Palette.mint : Palette.warning,
-                   sparks: succeeded && outcome.failures.isEmpty)
-        Group {
-            if succeeded {
-                CountingBytes(bytes: outcome.bytesFreed, prefix: "Moved ", suffix: " to the \(TrashWording.name)")
-            } else {
-                Text("Nothing was moved")
-            }
-        }
-        .font(TypeScale.display)
-        .accessibilityAddTraits(.isHeader)
-        .padding(.top, Metrics.stateTop)
-        Text(succeeded
-             ? ResultWording.movedDetail(count: outcome.moved.count) + " The map is updated."
-             : ResultWording.nothingMovedDetail(failed: outcome.failures.count + result.refused.count))
-            .font(TypeScale.subtitle)
-            .foregroundStyle(Palette.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: 520)
-            .padding(.top, Metrics.compact)
-        CleanupReceiptView(receipt: result.receipt, sharedMeasured: false)
-            .padding(.top, Metrics.gap)
-        failures(outcome.failures.map {
-                    FailureLine(path: $0.path, reason: $0.block.map { "\($0.nextStep): \($0.reason)" } ?? $0.reason)
-                 }
-                 + result.refused.map { FailureLine(path: model.path(of: $0), reason: "Protected or no longer there, so it wasn't moved.") },
-                 verb: "moved")
-        if outcome.failures.contains(where: { $0.block == .needsFullDiskAccess }) {
-            Button("Open Full Disk Access Settings") { app.openFullDiskAccessSettings() }
-                .buttonStyle(SecondaryButtonStyle())
-                .padding(.top, Metrics.gap)
+        let succeeded = !result.outcome.moved.isEmpty
+        ViewThatFits(in: .vertical) {
+            receiptDetails(result)
+            ScrollView { receiptDetails(result).padding(.vertical, Metrics.gap) }.m5ScrollFade()
         }
         GlassGroup(spacing: Metrics.control) {
             HStack(spacing: Metrics.control) {
@@ -267,6 +239,45 @@ struct SpaceSummaryView: View {
         .font(TypeScale.caption.weight(.medium))
         .padding(.top, Metrics.gap)
         .disabled(model.undoing)
+    }
+
+    private func receiptDetails(_ result: SpaceLensActions.TrashResult) -> some View {
+        let outcome = result.outcome
+        let succeeded = !outcome.moved.isEmpty
+        return VStack(spacing: 0) {
+            StatusDisc(symbol: succeeded ? "checkmark" : "exclamationmark", tint: succeeded ? Palette.mint : Palette.warning,
+                       sparks: succeeded && outcome.failures.isEmpty)
+            Group {
+                if succeeded {
+                    CountingBytes(bytes: outcome.bytesFreed, prefix: "Moved ", suffix: " to the \(TrashWording.name)")
+                } else {
+                    Text("Nothing was moved")
+                }
+            }
+            .font(TypeScale.display)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, Metrics.stateTop)
+            Text(succeeded
+                 ? ResultWording.movedDetail(count: outcome.moved.count) + " The map is updated."
+                 : ResultWording.nothingMovedDetail(failed: outcome.failures.count + result.refused.count))
+                .font(TypeScale.subtitle)
+                .foregroundStyle(Palette.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+                .padding(.top, Metrics.compact)
+            CleanupReceiptView(receipt: result.receipt, sharedMeasured: false)
+                .padding(.top, Metrics.gap)
+            failures(outcome.failures.map {
+                        FailureLine(path: $0.path, reason: $0.block.map { "\($0.nextStep): \($0.reason)" } ?? $0.reason)
+                     }
+                     + result.refused.map { FailureLine(path: model.path(of: $0), reason: "Protected or no longer there, so it wasn't moved.") },
+                     verb: "moved")
+            if outcome.failures.contains(where: { $0.block == .needsFullDiskAccess }) {
+                Button("Open Full Disk Access Settings") { app.openFullDiskAccessSettings() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .padding(.top, Metrics.gap)
+            }
+        }
     }
 
     @ViewBuilder private func undone(_ undo: UndoOutcome) -> some View {

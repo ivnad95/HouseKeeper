@@ -147,8 +147,10 @@ struct UninstallerView: View {
                             AppRow(model: model, app: app, selected: model.selection.contains(app.id),
                                    expanded: model.expanded.contains(app.id), running: model.runningIDs.contains(app.id))
                                 .equatable()
+                                .transition(.removed)
                         }
                     }
+                    .rowsCloseUp(count: apps.count)
                     .padding(Metrics.inset)
                 }
             }
@@ -272,7 +274,7 @@ private struct FacetColumn: View {
                 Badge(text: "\(total)", tint: focused ? accent : Palette.cream)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .help(help ?? title)
         .accessibilityLabel("\(title), \(total) apps")
         .accessibilityAddTraits(focused ? .isSelected : [])

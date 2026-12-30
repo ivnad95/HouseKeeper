@@ -139,7 +139,7 @@ struct DisclosureChevron: View {
                 .frame(width: 24, height: 24) // hit target (M22 HT-2)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowIconButtonStyle())
         .foregroundStyle(Palette.tertiary)
         .opacity(visible ? 1 : 0)
         .disabled(!visible)

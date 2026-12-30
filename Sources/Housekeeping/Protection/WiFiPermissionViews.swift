@@ -46,6 +46,7 @@ struct WiFiCard: View {
                     group("Secure networks", networks: wifi.secure, tint: Palette.mint)
                         .padding(.top, Metrics.control)
                 }
+                .rowsCloseUp(count: wifi.networks.count)
             }
         }
         .motionAnimation(Motion.spring, value: model.wifiOutcome)
@@ -95,6 +96,7 @@ struct WiFiCard: View {
             } trailing: {
                 EmptyView()
             }
+            .transition(.removed)
             .onTapGesture { model.toggle(network) }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isToggle) // clicking toggles; VoiceOver gets the same default action (M22 VO-4)

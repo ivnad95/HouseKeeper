@@ -38,14 +38,9 @@ struct SpaceMapScreen: View {
                     layout {
                         StorageAtlasLandscapeView(model: model, tree: tree, mode: mapMode, candidates: candidates)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        VStack(spacing: Metrics.tight) {
-                            LensListView(model: model, tree: tree, mode: mapMode, candidates: candidates)
-                                .frame(minHeight: 0, maxHeight: .infinity)
-                            inspectorActions(tree)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(width: narrow ? nil : min(350, geometry.size.width * 0.36), height: narrow ? max(180, geometry.size.height * 0.42) : geometry.size.height)
-                        .reviewPanel()
+                        LensListView(model: model, tree: tree, mode: mapMode, candidates: candidates)
+                            .frame(width: narrow ? nil : min(350, geometry.size.width * 0.36), height: narrow ? max(180, geometry.size.height * 0.42) : geometry.size.height)
+                            .reviewPanel()
                     }
                 }
                 .padding(.horizontal, Metrics.inner)
@@ -139,23 +134,6 @@ struct SpaceMapScreen: View {
     private func subtitle(_ node: SpaceNode, notes: ArraySlice<LensStatus>) -> String {
         let files = "\(Int(node.fileCount).formatted()) \(node.fileCount == 1 ? "file" : "files")"
         return ([files] + notes.map(\.text)).joined(separator: " · ")
-    }
-
-    private func inspectorActions(_ tree: SpaceTree) -> some View {
-        let targetID = model.selection.ids.count == 1 ? (model.selection.ids.first ?? model.current) : model.current
-        let target = tree[targetID]
-        return HStack(spacing: Metrics.compact) {
-            Button(target.isDirectory && target.id != model.current ? "Open Folder" : "Show in Finder") {
-                if target.isDirectory && target.id != model.current {
-                    model.open(target.id)
-                } else {
-                    model.reveal(target.id)
-                }
-            }
-            .buttonStyle(SecondaryButtonStyle(compact: true))
-        }
-        .padding(.horizontal, Metrics.inner)
-        .padding(.bottom, Metrics.inner)
     }
 
     private var moreMenu: some View {

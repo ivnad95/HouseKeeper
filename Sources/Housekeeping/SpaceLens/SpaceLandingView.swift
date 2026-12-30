@@ -200,7 +200,7 @@ private struct TargetCard: View {
             .contentShape(RoundedRectangle(cornerRadius: targetCardRadius, style: .continuous))
             .cardHover(LensColors.accent, cornerRadius: targetCardRadius)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .help("Double-click to scan \(target.name)")
         .accessibilityLabel("\(target.name), \(subtitle)")
         .accessibilityAction(named: "Scan") { scan() }
@@ -250,7 +250,7 @@ private struct ChooseFolderCard: View {
             .contentShape(shape)
             .cardHover(Palette.cream, cornerRadius: targetCardRadius)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPressStyle())
         .accessibilityLabel("Choose a folder to map")
     }
 }
