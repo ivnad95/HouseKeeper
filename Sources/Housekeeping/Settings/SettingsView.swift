@@ -168,6 +168,18 @@ private struct GeneralSettings: View {
             switch page {
             case "Preferences":
                 SettingsCard("General") {
+                    SettingsRow("Navigation", detail: model.settings.navigationMode.explanation) {
+                        ChoiceMenu(label: "Navigation", value: model.settings.navigationMode,
+                                   options: NavigationMode.allCases, text: { $0.title },
+                                   onChange: { model.chooseNavigation($0) })
+                    }
+                    SettingsHairline()
+                    SettingsRow("Appearance", detail: "System follows the Mac’s appearance.") {
+                        ChoiceMenu(label: "Appearance", value: model.settings.appearance,
+                                   options: AppearancePreference.allCases, text: { $0.title },
+                                   onChange: { value in model.updateSettings { $0.appearance = value } })
+                    }
+                    SettingsHairline()
                     SettingsToggle("Reduce motion",
                                    detail: "Reduces interface transitions. Scanning and progress indicators remain animated.",
                                    isOn: Binding(
@@ -356,6 +368,26 @@ private struct SwitcherTrack: ViewModifier {
                                                 lineWidth: rendering == .highContrast ? 1.5 : 1))
         } else {
             content.glassCapsule()
+        }
+    }
+}
+
+private extension NavigationMode {
+    var explanation: String {
+        switch self {
+        case .automatic: "The sidebar shows icons, and opens over the page when the pointer or keyboard reaches it."
+        case .compact: "The sidebar shows icons only, with the name beside the one you point at."
+        case .expanded: "The sidebar stays open beside the page. In a narrow window it opens when you point at it."
+        }
+    }
+}
+
+private extension AppearancePreference {
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
         }
     }
 }
