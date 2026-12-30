@@ -18,7 +18,7 @@ struct HistoryTimelineView: View {
             Rectangle().fill(Palette.cream.opacity(0.08)).frame(height: 0.5)
             if let report = model.report {
                 PutBackBanner(report: report) { Motion.perform(reduceMotion) { model.report = nil } }
-                    .padding([.horizontal, .top], 10)
+                    .padding([.horizontal, .top], Metrics.control)
                     .transition(.blurFade)
             }
             if days.isEmpty {
@@ -50,12 +50,7 @@ struct HistoryTimelineView: View {
         }
         .padding(Metrics.inner)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-            shape.fill(LinearGradient(colors: [Palette.mint.opacity(0.12), Palette.cream.opacity(0.035)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(shape.strokeBorder(Palette.cream.opacity(0.16), lineWidth: 0.75))
-        }
+        .insetSurface(tint: Palette.mint.opacity(0.10))
     }
 
     private func summaryMetric(_ label: String, value: String, symbol: String) -> some View {
@@ -76,7 +71,7 @@ struct HistoryTimelineView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Metrics.control) {
                 toolbarTitle(count: count)
-                Spacer(minLength: 8)
+                Spacer(minLength: Metrics.compact)
                 HistorySearchField(text: $model.search)
             }
             VStack(alignment: .leading, spacing: Metrics.control) {
@@ -182,7 +177,7 @@ private struct DayHeader: View {
             }
         }
         .padding(.horizontal, Metrics.control)
-        .padding(.top, first ? 10 : 16)
+        .padding(.top, first ? Metrics.control : Metrics.section)
         .padding(.bottom, Metrics.pair)
     }
 
@@ -219,20 +214,11 @@ private struct PutBackBanner: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
-            Button(action: dismiss) {
-                Image(systemName: "xmark").font(TypeScale.glyph.weight(.bold)).contentShape(Rectangle().inset(by: -7))
-            }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.tertiary)
-                .help("Dismiss")
-                .accessibilityLabel("Dismiss")
+            Spacer(minLength: Metrics.compact)
+            QuietIconButton(symbol: "xmark", label: "Dismiss", font: TypeScale.captionStrong, action: dismiss)
         }
         .padding(Metrics.control)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
-            shape.fill(tint.opacity(0.10)).overlay(shape.strokeBorder(tint.opacity(0.28), lineWidth: 0.75))
-        }
+        .insetSurface(cornerRadius: Metrics.rowRadius, tint: tint.opacity(0.10))
         .accessibilityElement(children: .contain) // the message, then Dismiss
     }
 
@@ -248,7 +234,7 @@ private struct PutBackBanner: View {
 private struct HistorySearchField: View {
     @Binding var text: String
     @FocusState private var focused: Bool
-    @Environment(\.reduceMotionEffective) private var reduceMotion
+    @GlassRendering private var rendering
 
     var body: some View {
         HStack(spacing: Metrics.inset) {
@@ -265,18 +251,16 @@ private struct HistorySearchField: View {
             }
             .frame(width: 170)
             if !text.isEmpty {
-                Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").contentShape(Rectangle().inset(by: -5)) // ~24 pt target (M22 HT-3)
-                }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Palette.tertiary)
-                    .accessibilityLabel("Clear search")
+                QuietIconButton(symbol: "xmark.circle.fill", label: "Clear search") { text = "" }
+                    .padding(.vertical, -Metrics.tight) // the target may exceed the text, the field keeps its height
             }
         }
         .padding(.horizontal, Metrics.inner)
         .padding(.vertical, Metrics.inset)
         .background(Capsule().fill(Palette.cream.opacity(focused ? 0.10 : 0.07)))
-        .overlay(Capsule().strokeBorder(Palette.cream.opacity(focused ? 0.22 : 0.08), lineWidth: 0.75))
+        .overlay(Capsule().strokeBorder(focused ? Palette.freeAction
+                                       : Palette.cream.opacity(rendering == .highContrast ? 0.65 : 0.08),
+                                       lineWidth: focused ? 2 : rendering == .highContrast ? 1.5 : 0.75))
         .motionAnimation(Motion.quick, value: focused)
     }
 }

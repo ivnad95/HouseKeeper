@@ -4,6 +4,7 @@ import SwiftUI
 struct UtilitiesView: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
+    @FocusState private var searchFocused: Bool
 
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -31,8 +32,9 @@ struct UtilitiesView: View {
             let matches = UtilityTool.all.filter { $0.matches(query) }
             VStack(alignment: .leading, spacing: Metrics.gap) {
                 if matches.isEmpty {
-                    ContentUnavailableView.search(text: query)
-                        .frame(maxWidth: .infinity, minHeight: 230)
+                    StatePanel(symbol: "magnifyingglass", tint: IconTile.neutral, title: "No tools match “\(query)”",
+                               message: "Check the spelling, or try a word such as “duplicate” or “startup”.",
+                               count: "0 tools", layout: .inline, actionTitle: "Clear Search") { search = "" }
                 } else {
                     toolGrid(matches)
                 }
@@ -44,7 +46,7 @@ struct UtilitiesView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Metrics.section) {
                 headerTitle
-                Spacer(minLength: 8)
+                Spacer(minLength: Metrics.compact)
                 searchField.frame(width: 210)
             }
             VStack(alignment: .leading, spacing: Metrics.inner) {
@@ -54,7 +56,7 @@ struct UtilitiesView: View {
         }
         .padding(.horizontal, Metrics.card)
         .padding(.top, Metrics.inset)
-        .padding(.bottom, 2)
+        .padding(.bottom, Metrics.pair)
         .frame(maxWidth: 1_180)
         .frame(maxWidth: .infinity)
     }
@@ -82,6 +84,7 @@ struct UtilitiesView: View {
             TextField("Search tools", text: $search, prompt: Text(""))
                 .textFieldStyle(.plain)
                 .foregroundStyle(Palette.cream)
+                .focused($searchFocused)
                 .overlay(alignment: .leading) {
                     if search.isEmpty {
                         Text("Search tools…")
@@ -92,17 +95,18 @@ struct UtilitiesView: View {
                 }
                 .accessibilityLabel("Search tools")
             if !search.isEmpty {
-                Button { search = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Palette.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
+                QuietIconButton(symbol: "xmark.circle.fill", label: "Clear search") { search = "" }
             }
         }
         .padding(.horizontal, Metrics.inner)
         .frame(height: 36)
         .glassSurface(cornerRadius: Metrics.rowRadius, tint: Palette.cream.opacity(0.09), interactive: true, elevation: nil)
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
+                .strokeBorder(Palette.freeAction, lineWidth: 2)
+                .opacity(searchFocused ? 1 : 0)
+                .allowsHitTesting(false)
+        }
     }
 
     private func catalogue(_ tools: [UtilityTool]) -> some View {
@@ -135,7 +139,7 @@ struct UtilitiesView: View {
                     .font(TypeScale.title)
                     .accessibilityAddTraits(.isHeader)
             }
-            .padding(.vertical, 2)
+            .padding(.vertical, Metrics.pair)
 
             HStack(spacing: Metrics.compact) {
                 IconTile(symbol: "clock",

@@ -87,7 +87,7 @@ struct SettingsView: View {
     private var switcher: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             GlassGroup {
-                HStack(spacing: 4) {
+                HStack(spacing: Metrics.tight) {
                 ForEach(tabs, id: \.id) { item in
                     Button {
                         Motion.perform(reduceMotion, Motion.snappy) { tab = item.id }
@@ -107,7 +107,7 @@ struct SettingsView: View {
                     .accessibilityAddTraits(tab == item.id ? [.isSelected, .isButton] : .isButton)
                 }
             }
-            .padding(4)
+            .padding(Metrics.tight)
                 .modifier(SwitcherTrack())
             }
             .padding(.horizontal, Metrics.inner)
@@ -115,7 +115,7 @@ struct SettingsView: View {
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Settings sections")
-        .padding(.top, 14)
+        .padding(.top, Metrics.gap)
     }
 
     private var highlight: some View {
@@ -254,12 +254,11 @@ struct IgnoreListSettings: View {
             Text("Each exclusion applies to the module you choose. HouseKeeper skips excluded items when scanning and leaves them in place if you exclude them after a scan. Click one to select it.")
                 .font(TypeScale.caption).foregroundStyle(Palette.secondary).padding(.leading, Metrics.inset)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 2) {
+            VStack(spacing: Metrics.pair) {
                 if model.settings.ignoreRules.isEmpty {
-                    Text("No exclusions yet. Add a folder here, or right-click an item while reviewing.")
-                        .font(TypeScale.body).foregroundStyle(Palette.secondary)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.rowHeight, alignment: .leading)
-                        .padding(.horizontal, Metrics.control)
+                    StatePanel(symbol: "eye.slash", tint: IconTile.neutral, title: "No exclusions yet",
+                               message: "Add a file or folder here, or right-click an item while reviewing.",
+                               count: "0 exclusions", layout: .inline)
                 }
                 ForEach(model.settings.ignoreRules) { rule in
                     IgnoreRuleRow(title: description(rule), module: ModuleStyle.of(rule.module).title, symbol: icon(rule),
@@ -341,11 +340,17 @@ private struct IgnoreRuleRow: View {
 /// The switcher's track: a quiet wash on macOS 26 (the glass is the highlight; glass never stacks on glass),
 /// the glass capsule before.
 private struct SwitcherTrack: ViewModifier {
+    @GlassRendering private var rendering
+
     func body(content: Content) -> some View {
         if GlassSupport.isLiquid {
             content
-                .background(Capsule().fill(Palette.cream.opacity(0.06)))
-                .overlay(Capsule().strokeBorder(Palette.cream.opacity(0.08), lineWidth: 1))
+                .background {
+                    if rendering.isSolid { Capsule().fill(Palette.backgroundInk) }
+                    Capsule().fill(Palette.cream.opacity(0.06))
+                }
+                .overlay(Capsule().strokeBorder(Palette.cream.opacity(rendering == .highContrast ? 0.65 : 0.08),
+                                                lineWidth: rendering == .highContrast ? 1.5 : 1))
         } else {
             content.glassCapsule()
         }

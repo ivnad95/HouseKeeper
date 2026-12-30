@@ -21,13 +21,10 @@ struct ProtectedLocationsSettings: View {
                             .font(TypeScale.body).lineLimit(1).truncationMode(.middle)
                             .help(path)
                         Spacer()
-                        Button {
+                        QuietIconButton(symbol: "minus.circle",
+                                        label: "Stop protecting \(Format.path(path, roots: model.roots))") {
                             model.updateSettings { $0.protectedLocations.removeAll { $0 == path } }
-                        } label: {
-                            Image(systemName: "minus.circle")
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Stop protecting \(Format.path(path, roots: model.roots))")
                     }
                 }
                 Button("Protect File or Folder…", action: add).buttonStyle(SecondaryButtonStyle())

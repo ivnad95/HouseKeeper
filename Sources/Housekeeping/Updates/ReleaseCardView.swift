@@ -40,11 +40,11 @@ struct ReleaseCardView: View {
                 .font(TypeScale.cardStat)
                 .foregroundStyle(Palette.cream)
                 .rollingNumber(Double(release.build ?? "") ?? 0) // a version string; the build number gives the roll its direction
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             Text(requiredSystem == nil ? "New" : "Needs newer macOS")
                 .font(TypeScale.caption.weight(.semibold))
                 .foregroundStyle(CompanionInk.onAccent) // dark on a solid fill: about 8:1 (M22 CT-5)
-                .padding(.horizontal, Metrics.compact).padding(.vertical, 3)
+                .padding(.horizontal, Metrics.compact).padding(.vertical, Metrics.pair)
                 .background(Capsule().fill(tint))
         }
         .accessibilityElement(children: .combine)

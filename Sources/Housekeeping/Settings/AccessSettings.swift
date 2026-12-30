@@ -27,7 +27,7 @@ struct FullDiskAccessSetting: View {
             }
             if let report = access.report {
                 DisclosureGroup("What was checked") {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Metrics.tight) {
                         ForEach(report.probes, id: \.url) { probe in
                             HStack {
                                 Text(Format.path(probe.url.path, roots: model.roots))

@@ -40,9 +40,9 @@ struct OnboardingAccessCard: View {
         }
         .padding(.leading, Metrics.gap)
         .padding(.trailing, Metrics.inner)
-        .padding(.vertical, 11)
+        .padding(.vertical, Metrics.inner)
         .frame(maxWidth: 940)
-        .glassSurface(cornerRadius: 20, tint: Palette.warning.opacity(0.08)) // tuned
+        .glassSurface(cornerRadius: Metrics.glassRadius, tint: Palette.warning.opacity(0.08)) // tuned
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Full Disk Access")
     }
@@ -76,20 +76,18 @@ struct OnboardingAccessBanner: View {
                         Image(systemName: "arrow.clockwise")
                     }
                 }
-                .frame(width: 24, height: 24)
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(access.isChecking)
             .help("Check Again")
             .accessibilityLabel(access.isChecking ? "Checking" : "Check Again")
-            Button { Motion.perform(reduceMotion) { access.dismiss() } } label: {
-                Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle())
+            QuietIconButton(symbol: "xmark", label: "Dismiss the Full Disk Access reminder",
+                            help: "Hide this reminder. Full Disk Access stays in Settings › General.",
+                            font: TypeScale.caption) {
+                Motion.perform(reduceMotion) { access.dismiss() }
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.tertiary)
-            .help("Hide this reminder. Full Disk Access stays in Settings › General.")
-            .accessibilityLabel("Dismiss the Full Disk Access reminder")
         }
         .font(TypeScale.caption)
         .foregroundStyle(Palette.warning)
@@ -127,12 +125,7 @@ struct OnboardingGrantedNote: View {
             Image(systemName: "checkmark.shield").accessibilityHidden(true)
             Text("Full Disk Access is on. Scan again to include protected places.")
                 .lineLimit(1)
-            Button { model.access.hideGrantedNote() } label: {
-                Image(systemName: "xmark").frame(width: 24, height: 24).contentShape(Rectangle())
-            }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.tertiary)
-                .accessibilityLabel("Dismiss")
+            QuietIconButton(symbol: "xmark", label: "Dismiss", font: TypeScale.caption) { model.access.hideGrantedNote() }
         }
         .font(TypeScale.caption)
         .foregroundStyle(Palette.mint)
@@ -154,7 +147,7 @@ struct OnboardingDismissButton: View {
             Image(systemName: "xmark")
                 .font(TypeScale.fine.weight(.bold))
                 .foregroundStyle(hovering ? Palette.cream : Palette.tertiary)
-                .frame(width: 22, height: 22)
+                .frame(width: Metrics.minimumTarget, height: Metrics.minimumTarget)
                 .background(Circle().fill(Palette.hover))
                 .pressable(in: Circle(), onHover: { hovering = $0 }) // M26 D3: the wash doubles it under the pointer
         }

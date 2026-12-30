@@ -81,7 +81,7 @@ private struct UpdateStatusRow: View {
 
     var body: some View {
         let look = Look(updates)
-        HStack(spacing: 12) {
+        HStack(spacing: Metrics.inner) {
             Image(systemName: look.symbol)
                 .font(TypeScale.bodyStrong)
                 .foregroundStyle(look.tint)
@@ -93,7 +93,7 @@ private struct UpdateStatusRow: View {
             SettingsLabel(title: look.title, detail: look.detail, working: updates.isChecking)
                 .contentTransition(.opacity)
                 .accessibilityElement(children: .combine)
-            Spacer(minLength: 12)
+            Spacer(minLength: Metrics.inner)
             if updates.isChecking {
                 if reduceMotion {
                     Image(systemName: "hourglass").accessibilityHidden(true)

@@ -100,13 +100,10 @@ private struct ProjectFolderSettings: View {
                     Label(Format.path(path, roots: model.roots), systemImage: "folder")
                         .font(TypeScale.body).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Button {
+                    QuietIconButton(symbol: "minus.circle",
+                                    label: "Stop looking in \((path as NSString).lastPathComponent)") {
                         model.updateSettings { $0.cleanup.projectFolders.removeAll { $0 == path } }
-                    } label: {
-                        Image(systemName: "minus.circle")
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Stop looking in \((path as NSString).lastPathComponent)")
                 }
             }
             SettingsHairline()

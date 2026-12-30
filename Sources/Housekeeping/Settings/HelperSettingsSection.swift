@@ -78,7 +78,7 @@ private struct HelperStatusRow: View {
 
     var body: some View {
         let look = Look(helper.status, info: helper.info)
-        HStack(spacing: 12) {
+        HStack(spacing: Metrics.inner) {
             Image(systemName: look.symbol)
                 .font(TypeScale.bodyStrong)
                 .foregroundStyle(look.tint)
@@ -92,7 +92,7 @@ private struct HelperStatusRow: View {
                 .accessibilityElement(children: .ignore)
             .accessibilityLabel("Administrator helper")
             .accessibilityValue("\(look.title). \(look.detail)")
-            Spacer(minLength: 12)
+            Spacer(minLength: Metrics.inner)
             if helper.isWorking || helper.status == .checking { WorkingSpinner() }
             buttons.buttonStyle(SecondaryButtonStyle())
         }
@@ -200,15 +200,15 @@ private struct HelperAbilities: View {
     ]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: Metrics.section) {
             list("It can", items: can, symbol: "checkmark.circle", tint: Palette.mint)
             list("It can't", items: cannot, symbol: "xmark.circle", tint: Palette.secondary)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Metrics.pair)
     }
 
     private func list(_ title: String, items: [String], symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Metrics.inset) {
             Text(title).font(TypeScale.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(items, id: \.self) { item in

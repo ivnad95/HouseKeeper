@@ -70,7 +70,7 @@ private struct PermissionRow: View {
     var body: some View {
         switch poster.authorization {
         case .denied:
-            HStack(spacing: 10) {
+            HStack(spacing: Metrics.control) {
                 Image(systemName: "bell.slash").foregroundStyle(Palette.warning).accessibilityHidden(true)
                 Text("macOS has notifications turned off for HouseKeeper.").font(TypeScale.body)
                 Spacer()
@@ -84,7 +84,7 @@ private struct PermissionRow: View {
             Label("Allowed in System Settings", systemImage: "checkmark.circle")
                 .font(TypeScale.body).foregroundStyle(Palette.mint)
         case .notDetermined where anyOn:
-            HStack(spacing: 10) {
+            HStack(spacing: Metrics.control) {
                 Image(systemName: "bell.badge").foregroundStyle(Palette.amber).accessibilityHidden(true)
                 Text("macOS hasn't been asked to show HouseKeeper's notifications yet.").font(TypeScale.body)
                 Spacer()
@@ -108,7 +108,7 @@ private struct AlertRow<Accessory: View>: View {
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Metrics.inner) {
             Image(systemName: symbol)
                 .font(TypeScale.bodyStrong)
                 .foregroundStyle(isOn ? tint : Palette.tertiary)
@@ -117,9 +117,10 @@ private struct AlertRow<Accessory: View>: View {
                 .background(Circle().fill((isOn ? tint : Palette.cream).opacity(isOn ? 0.18 : 0.06)))
                 .accessibilityHidden(true)
             SettingsLabel(title: title, detail: detail)
-            Spacer(minLength: 12)
+            Spacer(minLength: Metrics.inner)
             accessory()
             Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
+                .accessibilityHint(detail)
         }
         .motionAnimation(Motion.snappy, value: isOn)
     }

@@ -14,7 +14,7 @@ struct PutBackSheet: View {
         VStack(alignment: .leading, spacing: Metrics.header) {
             HStack(spacing: Metrics.gap) {
                 IconTile(symbol: "arrow.uturn.backward", accent: Palette.mint, size: 48, prominent: true)
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Metrics.pair) {
                     Text("Put back \(Format.items(pending.items.count))?")
                         .font(TypeScale.title)
                         .accessibilityAddTraits(.isHeader)
@@ -41,7 +41,7 @@ struct PutBackSheet: View {
                             Text(displayPath(item.original))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                            Spacer(minLength: 8)
+                            Spacer(minLength: Metrics.compact)
                             Text(Format.bytes(item.bytes))
                                 .font(TypeScale.bodyEmphasis)
                                 .monospacedDigit()

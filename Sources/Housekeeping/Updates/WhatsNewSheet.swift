@@ -2,13 +2,11 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// A luxury "What's New" presentation sheet shown when an update is available or clicked from notifications.
+/// The "What's New" sheet, shown when an update is available or clicked from notifications.
 struct WhatsNewSheet: View {
     let release: ReleaseInfo
     let onDownload: () -> Void
     let onDismiss: () -> Void
-
-    @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,15 +21,16 @@ struct WhatsNewSheet: View {
                 }
                 .padding(.top, Metrics.block)
 
-                HStack(spacing: 8) {
+                HStack(spacing: Metrics.compact) {
                     Text("What's New in HouseKeeper")
                         .font(TypeScale.title)
+                        .accessibilityAddTraits(.isHeader)
                         .foregroundStyle(Palette.cream)
                     Text("v\(release.version)")
                         .font(TypeScale.captionStrong)
                         .foregroundStyle(Palette.onAccent)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, Metrics.compact)
+                        .padding(.vertical, Metrics.pair)
                         .background(Capsule().fill(Palette.amber))
                 }
 
@@ -45,17 +44,18 @@ struct WhatsNewSheet: View {
             // Release Notes Card
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: Metrics.control) {
-                    Text("Release Highlights")
+                    Text("Release notes")
                         .font(TypeScale.headline)
                         .foregroundStyle(Palette.secondary)
-                        .padding(.bottom, 2)
+                        .padding(.bottom, Metrics.pair)
 
                     ForEach(notesLines, id: \.self) { line in
-                        HStack(alignment: .top, spacing: 10) {
+                        HStack(alignment: .top, spacing: Metrics.control) {
                             Image(systemName: "sparkle")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(TypeScale.captionStrong)
                                 .foregroundStyle(Palette.amber)
-                                .padding(.top, 3)
+                                .padding(.top, Metrics.pair)
+                                .accessibilityHidden(true)
                             Text(line)
                                 .font(TypeScale.body)
                                 .foregroundStyle(Palette.cream)
@@ -84,7 +84,7 @@ struct WhatsNewSheet: View {
                     onDownload()
                     onDismiss()
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Metrics.inset) {
                         Image(systemName: "arrow.down.circle.fill")
                         Text("View release on GitHub")
                     }
@@ -96,7 +96,7 @@ struct WhatsNewSheet: View {
             .padding(.top, Metrics.pair)
             .padding(.bottom, Metrics.block)
         }
-        .frame(width: 520)
+        .frame(width: Metrics.sheetWidthWide)
         .background { SheetBackground() }
         .preferredColorScheme(.dark)
     }
@@ -106,7 +106,7 @@ struct WhatsNewSheet: View {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         if lines.isEmpty {
-            return ["Performance improvements and minor fixes across all cleaner modules."]
+            return ["This release has no notes in the app. Open the release page to read about it."]
         }
         return lines
     }
