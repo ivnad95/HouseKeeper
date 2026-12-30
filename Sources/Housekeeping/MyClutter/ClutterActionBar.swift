@@ -26,7 +26,7 @@ struct ClutterActionBar: View {
                         .rollingNumber(Double(flow.selectedSize))
                         .accessibilityLabel("Selection")
                         .accessibilityValue(count == 0 ? "Nothing selected" : "\(Format.items(count)), \(Format.bytes(flow.selectedSize))")
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Metrics.compact)
                     note
                 }
                 .padding(.leading, Metrics.section)

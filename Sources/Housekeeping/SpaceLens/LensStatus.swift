@@ -189,7 +189,7 @@ struct VolumeUsageBar: View {
                 IconTile(symbol: disconnected ? "externaldrive.badge.xmark" : "internaldrive",
                          accent: disconnected ? Palette.warning : IconTile.neutral, size: 22)
                 SectionCaption(usage.name)
-                Spacer(minLength: 4)
+                Spacer(minLength: Metrics.tight)
                 if isLive, !disconnected, let blip = space.blip {
                     DiskChangeBadge(blip: blip).transition(reduceMotion ? .opacity : .diskBlip)
                 }
@@ -510,7 +510,7 @@ struct StorageBreakdownView: View {
             Text(label)
                 .font(TypeScale.caption)
                 .foregroundStyle(Palette.secondary)
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             Text(value)
                 .font(TypeScale.caption.weight(.medium))
                 .foregroundStyle(valueColor)

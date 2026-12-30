@@ -159,7 +159,7 @@ struct TrashOfferView: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Button("Review Leftovers…", action: onReview)
-                    .buttonStyle(OfferPrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -170,28 +170,5 @@ struct TrashOfferView: View {
         .background(GlassBackdrop(accent: ModuleStyle.of(.applications).accent))
         .tint(Palette.amber)
         .foregroundStyle(Palette.cream)
-    }
-}
-
-/// The panel is never key (it must not take focus from the app the user is in), and macOS draws tinted
-/// glass desaturated in windows that aren't key, so `PrimaryButtonStyle` would look disabled here. This is
-/// the same amber capsule as its frosted fallback, drawn without glass so it stays amber.
-private struct OfferPrimaryButtonStyle: ButtonStyle {
-    @Environment(\.reduceMotionEffective) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(TypeScale.bodyStrong)
-            .padding(.horizontal, Metrics.header)
-            .padding(.vertical, 9)
-            .foregroundStyle(Palette.backgroundTop)
-            .background(Capsule().fill(LinearGradient(colors: [Palette.amber, Palette.amber.opacity(0.88)],
-                                                      startPoint: .top, endPoint: .bottom)))
-            .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.06)],
-                                                           startPoint: .top, endPoint: .bottom), lineWidth: 1))
-            .shadow(color: Palette.amber.opacity(0.35), radius: 10, y: 3)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .motionAnimation(Motion.quick, value: configuration.isPressed)
-            .contentShape(Capsule())
     }
 }

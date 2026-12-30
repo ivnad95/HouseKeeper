@@ -224,7 +224,7 @@ private struct LensCard: View {
                 }
                 .fixedSize()
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Metrics.compact)
             action(quiet: quiet, long: long).fixedSize()
         }
     }
@@ -248,7 +248,7 @@ private struct ThumbnailPeek: View {
     let paths: [String]
 
     var body: some View {
-        HStack(spacing: -10) {
+        HStack(spacing: -Metrics.control) {
             ForEach(Array(paths.enumerated()), id: \.element) { index, path in
                 ClutterThumbnail(path: path, size: 30)
                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
