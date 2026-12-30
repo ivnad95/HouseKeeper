@@ -21,25 +21,27 @@ struct PrivacyConfirmSheet: View {
                         .monospacedDigit()
                 }
             }
-            VStack(alignment: .leading, spacing: Metrics.inset) {
-                SectionCaption("What moves").padding(.leading, Metrics.tight)
-                let rows = plan.traces.map { (id: $0.id, title: $0.title, detail: BrowserCatalog.info($0.browser).name, bytes: $0.bytes) }
-                    + plan.recent.map { (id: $0.id, title: $0.kind.title, detail: "Recent items", bytes: $0.bytes) }
-                VStack(spacing: 0) {
-                    ForEach(rows.prefix(8), id: \.id) { row($0.title, detail: $0.detail, $0.bytes) }
-                    if rows.count > 8 {
-                        Text("and \(rows.count - 8) more")
-                            .font(TypeScale.caption).foregroundStyle(Palette.tertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Metrics.inner)
-                            .padding(.vertical, Metrics.inset)
+            if plan.count > 0 { // everything may still be held back by an open browser
+                VStack(alignment: .leading, spacing: Metrics.inset) {
+                    SectionCaption("What moves").padding(.leading, Metrics.tight)
+                    let rows = plan.traces.map { (id: $0.id, title: $0.title, detail: BrowserCatalog.info($0.browser).name, bytes: $0.bytes) }
+                        + plan.recent.map { (id: $0.id, title: $0.kind.title, detail: "Recent items", bytes: $0.bytes) }
+                    VStack(spacing: 0) {
+                        ForEach(rows.prefix(8), id: \.id) { row($0.title, detail: $0.detail, $0.bytes) }
+                        if rows.count > 8 {
+                            Text("and \(rows.count - 8) more")
+                                .font(TypeScale.caption).foregroundStyle(Palette.tertiary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Metrics.inner)
+                                .padding(.vertical, Metrics.inset)
+                        }
                     }
+                    .padding(.vertical, Metrics.tight)
+                    .insetSurface()
                 }
-                .padding(.vertical, Metrics.tight)
-                .insetSurface()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("What moves")
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("What moves")
             TierBreakdown(counts: (plan.traces.map(\.tier) + plan.recent.map(\.tier))
                 .reduce(into: [:]) { counts, tier in if let tier { counts[tier, default: 0] += 1 } })
             ForEach(plan.blocked.keys.sorted { $0.rawValue < $1.rawValue }, id: \.self) { browser in

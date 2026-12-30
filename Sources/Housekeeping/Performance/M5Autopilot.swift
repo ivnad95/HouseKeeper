@@ -23,6 +23,18 @@ enum M5Autopilot {
         case .protection: if let protection = model.protection { await run(protection, step: step) }
         default: break
         }
+        // `HK_M5_RENDER_PAGE=home|utilities|history|comparison|settings:<tab>`: shows another page first, so the same renderer covers it.
+        if let page = ProcessInfo.processInfo.environment["HK_M5_RENDER_PAGE"] {
+            switch page {
+            case "home": model.navigate(to: .home)
+            case "utilities": model.navigate(to: .utilities)
+            case "history": model.navigate(to: .history)
+            case "comparison":
+                let sheet = NSWindow(contentViewController: NSHostingController(rootView: ProComparisonView().environment(model)))
+                NSApp.windows.first(where: \.isVisible)?.beginSheet(sheet, completionHandler: nil)
+            default: model.showSettings(String(page.split(separator: ":").last ?? "general"))
+            }
+        }
         await renderIfRequested(suffix: ["remove", "summary"].contains(step) ? "-undone" : "")
     }
 

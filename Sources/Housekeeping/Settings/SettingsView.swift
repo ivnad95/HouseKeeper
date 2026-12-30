@@ -115,6 +115,9 @@ struct SettingsView: View {
         .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Settings sections")
+        // Lines up with the 760 pt column below; on a narrow window it scrolls.
+        .frame(maxWidth: embedded ? 760 + 2 * Metrics.inner : .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .padding(.top, Metrics.gap)
     }
 

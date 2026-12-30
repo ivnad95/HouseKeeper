@@ -123,16 +123,22 @@ private struct TaskCard: View {
         .motionAnimation(Motion.spring, value: model.outcomes[task.id])
     }
 
-    /// The one chip: why it can't run, else its risk. (What it would free is shown under the title.)
+    /// The one note: why it can't run, else its risk. (What it would free is shown under the title.)
     @ViewBuilder private var chip: some View {
         if let reason = task.unavailable {
-            Chip(text: reason, symbol: task.needsFullDiskAccess ? "lock" : "minus.circle",
+            note(reason, symbol: task.needsFullDiskAccess ? "lock" : "minus.circle",
                  tint: task.needsFullDiskAccess ? Palette.warning : Palette.tertiary)
-                .help(reason)
         } else if let warning = task.info.warning {
-            Chip(text: warning, symbol: "exclamationmark.triangle", tint: Palette.warning)
-                .help(warning)
+            note(warning, symbol: "exclamationmark.triangle", tint: Palette.warning)
         }
+    }
+
+    /// Wraps instead of truncating like a `Chip`: a risk has to be readable before the task is ticked.
+    private func note(_ text: String, symbol: String, tint: Color) -> some View {
+        Label(text, systemImage: symbol)
+            .font(TypeScale.caption.weight(.medium))
+            .foregroundStyle(tint)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func accessibilityValue(selected: Bool) -> String {

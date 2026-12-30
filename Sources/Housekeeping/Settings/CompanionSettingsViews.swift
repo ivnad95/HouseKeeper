@@ -18,8 +18,8 @@ struct NotificationSettingsView: View {
             SettingsCard("Alerts",
                          footer: "HouseKeeper checks about once a minute while it's running, in the menu bar or with a window open. Each alert waits before repeating, so the same news never arrives every minute.") {
                 if page == "Reminders" {
-                    AlertRow(symbol: "sparkles", tint: Palette.amber, title: "Smart Care reminder",
-                             detail: "When Smart Care hasn't run for a while.", isOn: binding(\.smartCareReminder)) {
+                    AlertRow(symbol: "sparkles", tint: Palette.amber, title: "System Overview reminder",
+                             detail: "When System Overview hasn't run for a while.", isOn: binding(\.smartCareReminder)) {
                         ThresholdPicker(label: "Every", value: n.smartCareReminderDays, options: [3, 7, 14, 30],
                                         text: { "\($0) days" }, isEnabled: n.smartCareReminder) { days in
                             model.updateSettings { $0.notifications.smartCareReminderDays = days }
@@ -151,7 +151,7 @@ struct MenuSettingsView: View {
             if page == "Visibility" {
                 SettingsCard("Menu bar") {
                     MenuRow(symbol: "house.and.flag", tint: Palette.amber, title: "Show HouseKeeper in the menu bar",
-                            detail: "Disk, memory, quick actions, network, the \(TrashWording.name), drives and Smart Care, one click away. Live figures update only while its window is open.",
+                            detail: "Disk, memory, quick actions, network, the \(TrashWording.name), drives and System Overview, one click away. Live figures update only while its window is open.",
                             isOn: binding(\.showMenuBarExtra))
                 }
                 SettingsCard("Dock") {
@@ -165,7 +165,7 @@ struct MenuSettingsView: View {
                     switch page {
                     case "System":
                         MenuRow(symbol: "internaldrive", tint: CompanionTint.disk, title: "Free disk space",
-                                detail: "With Clean: safe junk to the \(TrashWording.name) after you confirm, with Undo.",
+                                detail: "With Clean: recommended items go to the \(TrashWording.name) after you confirm, with Undo.",
                                 isOn: binding(\.showFreeSpace))
                         SettingsHairline()
                         MenuRow(symbol: "memorychip", tint: Palette.mint, title: "Memory",
