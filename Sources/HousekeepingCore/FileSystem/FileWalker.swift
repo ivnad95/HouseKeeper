@@ -194,11 +194,11 @@ public struct FileWalker: Sendable {
                 return
             }
             if detectsProjectProtection, let reason = ProjectProtection.classify(entry, includeGit: true) {
-                if reason == ProjectProtection.gitReason { local[job.bucket].nestedGit = true }
-                else { local[job.bucket].keepMarker = true }
+                if reason == ProjectProtection.gitReason { current.nestedGit = true }
+                else { current.keepMarker = true }
             }
             if detectsPhotosLibraries && entry.isDirectory && PathGuard.isPhotosLibrary(entry.name) {
-                local[job.bucket].containsPhotosLibrary = true
+                current.containsPhotosLibrary = true
             }
             if entry.isDataless {
                 current.datalessSkipped += 1
