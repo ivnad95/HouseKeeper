@@ -1,9 +1,9 @@
 import HousekeepingCore
 import SwiftUI
 
-/// The landing every module without a page of its own uses: a heading, one glass card with the module's ring, its
+/// The landing every module without a page of its own uses: a heading, one glass card with the module's strata mark, its
 /// short features and controls, and optionally more content under the card. It scrolls when the window is short, and
-/// drops the ring when it is narrow.
+/// drops the mark when it is narrow.
 struct ModuleLanding<Controls: View, Below: View>: View {
     let style: ModuleStyle
     var title: String?
@@ -25,7 +25,7 @@ struct ModuleLanding<Controls: View, Below: View>: View {
                     .staggeredAppear(0)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: Metrics.block) {
-                        OpticalRing(tint: style.accent, side: compact ? 116 : 204) { tile(compact ? 52 : 92) }
+                        StrataMotif(tint: style.accent, symbol: symbol ?? style.symbol, side: compact ? 116 : 204)
                             .accessibilityHidden(true)
                         actions.frame(minWidth: 280, maxWidth: .infinity, alignment: .leading)
                     }
@@ -44,10 +44,6 @@ struct ModuleLanding<Controls: View, Below: View>: View {
             .frame(maxWidth: .infinity, alignment: .center)
         }
         .scrollBounceBehavior(.basedOnSize)
-    }
-
-    private func tile(_ size: CGFloat) -> some View {
-        IconTile(symbol: symbol ?? style.symbol, accent: style.accent, size: size, prominent: true)
     }
 
     private var actions: some View {
