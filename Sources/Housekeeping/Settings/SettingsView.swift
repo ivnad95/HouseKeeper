@@ -385,7 +385,6 @@ private extension NavigationMode {
 private extension AppearancePreference {
     var title: String {
         switch self {
-        case .system: "System"
         case .light: "Light"
         case .dark: "Dark"
         }

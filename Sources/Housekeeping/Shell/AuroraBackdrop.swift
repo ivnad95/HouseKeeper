@@ -2,7 +2,7 @@ import AppKit
 import HousekeepingCore
 import SwiftUI
 
-/// The window's living light: a quiet gradient with four soft lights drifting behind the content, in the section's
+/// The window's living light: the house gradient with four soft lights flowing behind the content, in the section's
 /// colours (`WorkspaceAtmosphere`). They cross-fade when the section changes, hold still where `\.ambientMotionAllowed`
 /// is false, and go away with Reduce Transparency.
 ///
@@ -40,8 +40,8 @@ private struct AuroraLights: NSViewRepresentable {
     }
 }
 
-/// The lights as Core Animation layers. The render server moves them, at a low frame rate that such a slow drift
-/// doesn't show; this process does nothing per frame.
+/// The lights as Core Animation layers. The render server moves them at 30 frames a
+/// second; this process does nothing per frame.
 private final class AuroraLightsView: ActivityLayerView {
     /// Holds the drift's time, so pausing keeps every light where it is.
     private let clock = CALayer()
@@ -153,7 +153,7 @@ private final class AuroraLightsView: ActivityLayerView {
         animation.timeOffset = start * sweep
         animation.beginTime = 0.001 // zero would mean "now"
         animation.isRemovedOnCompletion = false
-        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 24, preferred: 15)
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
         layer.add(animation, forKey: key)
     }
 }

@@ -10,9 +10,10 @@ public enum NavigationMode: String, Codable, CaseIterable, Sendable {
     case expanded
 }
 
-/// Which appearance the app's windows use (Settings › General).
+/// Which appearance the app's windows use (Settings › General). The house look is dark and is the default; the
+/// earlier `system` value is no longer a choice, so files that still hold it fall back to the house look.
 public enum AppearancePreference: String, Codable, CaseIterable, Sendable {
-    case system, light, dark
+    case dark, light
 }
 
 extension KeyedDecodingContainer {

@@ -10,8 +10,14 @@ struct InterfacePreferencesTests {
 
     @Test func defaults() throws {
         #expect(AppSettings().navigationMode == .automatic)
-        #expect(AppSettings().appearance == .system)
+        #expect(AppSettings().appearance == .dark)
         #expect(try decode("{}") == AppSettings())
+    }
+
+    /// The earlier build wrote `system` by default; those files open in the house look.
+    @Test func earlierSystemChoiceOpensInTheHouseLook() throws {
+        #expect(try decode(#"{"appearance":"system"}"#).appearance == .dark)
+        #expect(try decode(#"{"appearance":"light"}"#).appearance == .light)
     }
 
     @Test func olderFilesKeepTheSidebarChoice() throws {
@@ -32,7 +38,7 @@ struct InterfacePreferencesTests {
     @Test func unknownNamesFallBackAndWrongTypesThrow() throws {
         let settings = try decode(#"{"navigationMode":"floating","appearance":"sepia","reduceMotion":true}"#)
         #expect(settings.navigationMode == .automatic)
-        #expect(settings.appearance == .system)
+        #expect(settings.appearance == .dark)
         #expect(settings.reduceMotion)
         #expect(throws: DecodingError.self) { try decode(#"{"navigationMode":3}"#) }
     }

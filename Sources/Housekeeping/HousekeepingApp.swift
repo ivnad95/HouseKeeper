@@ -52,13 +52,12 @@ struct HousekeepingApp: App {
 /// The menu-bar companion pins its own window dark, which wins over this (`CompanionWindowReader`).
 enum AppAppearance {
     @MainActor static func apply(_ preference: AppearancePreference) {
-        let name: NSAppearance.Name? = switch override ?? preference {
-        case .system: nil
+        let name: NSAppearance.Name = switch override ?? preference {
         case .light: .aqua
         case .dark: .darkAqua
         }
         guard NSApplication.shared.appearance?.name != name else { return }
-        NSApplication.shared.appearance = name.flatMap(NSAppearance.init(named:))
+        NSApplication.shared.appearance = NSAppearance(named: name)
     }
 
     /// Development builds: `HK_APPEARANCE=light` or `dark` for screenshots.

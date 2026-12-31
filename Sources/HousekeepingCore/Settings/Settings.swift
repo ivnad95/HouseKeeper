@@ -64,7 +64,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var keepSidebarExpanded = false
     /// How the navigation sidebar behaves. Files written before this setting take it from `keepSidebarExpanded`.
     public var navigationMode = NavigationMode.automatic
-    public var appearance = AppearancePreference.system
+    public var appearance = AppearancePreference.dark
     /// M22: Cleanup's ages and project folders (Settings › Scanning).
     public var cleanup = CleanupSettings()
 
@@ -89,7 +89,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         keepSidebarExpanded = try container.decodeIfPresent(Bool.self, forKey: .keepSidebarExpanded) ?? false
         navigationMode = try container.decodePreference(NavigationMode.self, forKey: .navigationMode)
             ?? (keepSidebarExpanded ? .expanded : .automatic)
-        appearance = try container.decodePreference(AppearancePreference.self, forKey: .appearance) ?? .system
+        appearance = try container.decodePreference(AppearancePreference.self, forKey: .appearance) ?? .dark
         cleanup = try container.decodeIfPresent(CleanupSettings.self, forKey: .cleanup) ?? CleanupSettings()
     }
 }

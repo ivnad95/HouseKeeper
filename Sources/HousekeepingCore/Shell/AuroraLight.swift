@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// One soft light behind the window: where it hangs, how far it drifts and how slowly. Positions are fractions of the
-/// window (y down). The lights keep to the edges, so the middle, where most text is, stays even.
+/// window (y down).
 public struct AuroraLight: Sendable {
     /// Which of a section's three colours it carries.
     public enum Hue: Sendable { case primary, secondary, edge }
@@ -20,15 +20,16 @@ public struct AuroraLight: Sendable {
     /// Of `AtmosphereTokens.peak`.
     public let strength: Double
 
+    /// They travel far enough, and quickly enough, to be seen moving: the gradient flows rather than hangs.
     public static let all = [
-        AuroraLight(hue: .primary, anchor: CGPoint(x: 0.92, y: 0.40), sway: CGSize(width: 0.07, height: 0.14),
-                    sweep: (23, 31), start: 0.35, radius: 0.62, strength: 1),
-        AuroraLight(hue: .secondary, anchor: CGPoint(x: 0.70, y: -0.10), sway: CGSize(width: 0.16, height: 0.07),
-                    sweep: (37, 26), start: 0.60, radius: 0.60, strength: 0.9),
-        AuroraLight(hue: .edge, anchor: CGPoint(x: 0.08, y: 0.98), sway: CGSize(width: 0.10, height: 0.08),
-                    sweep: (29, 41), start: 0.20, radius: 0.58, strength: 0.9),
-        AuroraLight(hue: .secondary, anchor: CGPoint(x: 0.34, y: 0.34), sway: CGSize(width: 0.16, height: 0.12),
-                    sweep: (43, 34), start: 0.75, radius: 0.40, strength: 0.45),
+        AuroraLight(hue: .primary, anchor: CGPoint(x: 0.90, y: 0.24), sway: CGSize(width: 0.20, height: 0.24),
+                    sweep: (13, 17), start: 0.35, radius: 0.56, strength: 1),
+        AuroraLight(hue: .secondary, anchor: CGPoint(x: 0.62, y: -0.06), sway: CGSize(width: 0.30, height: 0.14),
+                    sweep: (19, 14), start: 0.60, radius: 0.52, strength: 0.8),
+        AuroraLight(hue: .edge, anchor: CGPoint(x: 0.06, y: 0.96), sway: CGSize(width: 0.24, height: 0.20),
+                    sweep: (16, 23), start: 0.20, radius: 0.60, strength: 1),
+        AuroraLight(hue: .primary, anchor: CGPoint(x: 0.36, y: 0.62), sway: CGSize(width: 0.26, height: 0.22),
+                    sweep: (21, 15), start: 0.75, radius: 0.36, strength: 0.5),
     ]
 
     /// Opacity from the centre (0) to the rim (1), as linear gradient stops.

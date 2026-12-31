@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// The sculpted glass medallion for one destination. Drawn once at `size`, the largest it is ever shown; the sidebar
-/// scales the result, so following the pointer never lays it out or draws it again.
+/// One destination's mark on the rail: an engraved line glyph, not a tile. The rail itself is the glass; the glyph is
+/// cut into it, lit from above in the destination's accent. The selected mark glows and sits on the sliding bead
+/// (`SidebarSelection`), so the column reads as one instrument with a travelling light rather than a row of buttons.
 ///
-/// The glyph and the light are white in both appearances, so the body under them has a dark foot in both.
+/// Drawn once at `size`, the largest it is ever shown; the sidebar scales the result, so following the pointer never
+/// lays it out or draws it again. The glyphs are white-hot in both appearances, so they carry their own shadow.
 struct SidebarArtwork: View {
     @GlassRendering private var rendering
     let target: SidebarTarget
@@ -12,62 +14,61 @@ struct SidebarArtwork: View {
 
     var body: some View {
         let accent = target.accent
-        let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        let mark = self.mark
         ZStack {
-            shape.fill(Palette.sculptureShade)
-            shape.fill(LinearGradient(colors: [accent.opacity(selected ? 0.58 : 0.34), Palette.sculptureShade.opacity(0.70)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-            // The light comes from the top left, as on every other glass surface.
-            shape.fill(LinearGradient(colors: [Palette.gloss.opacity(selected ? 0.34 : 0.18), .clear],
-                                      startPoint: .topLeading, endPoint: .center))
-            if let emblem {
-                OpticalUtilityEmblem(kind: emblem, accent: accent, size: size * 0.86)
-            } else {
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.44, weight: .semibold))
-                    .foregroundStyle(Palette.gloss)
+            if selected || rendering == .highContrast {
+                Circle()
+                    .fill(RadialGradient(colors: [accent.opacity(selected ? 0.34 : 0.22), .clear], center: .center,
+                                         startRadius: 0, endRadius: size * 0.62))
+                    .frame(width: size * 1.24, height: size * 1.24)
             }
-            rim(shape, accent: accent)
+            Image(systemName: mark.symbol)
+                .font(.system(size: size * mark.scale, weight: selected ? .semibold : .medium))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(glyphStyle(accent))
+                .shadow(color: .black.opacity(selected ? 0.50 : 0.34), radius: 0.9, y: 1)
+                .shadow(color: accent.opacity(selected ? 0.55 : 0), radius: 4)
         }
         .frame(width: size, height: size)
         .drawingGroup()
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder
-    private func rim(_ shape: RoundedRectangle, accent: Color) -> some View {
-        // Line widths are for the largest size, so they are heavier than they look at rest.
+    /// The cut: bright at the crown, falling into the destination's accent at the foot; quiet but present at rest.
+    private func glyphStyle(_ accent: Color) -> LinearGradient {
+        let top: Color
+        let bottom: Color
         if rendering == .highContrast {
-            shape.strokeBorder(Palette.cream.opacity(selected ? 0.95 : 0.65), lineWidth: 2.4)
+            top = Palette.cream
+            bottom = Palette.cream
+        } else if selected {
+            top = Palette.gloss
+            bottom = accent
         } else {
-            shape.strokeBorder(LinearGradient(colors: [Palette.gloss.opacity(selected ? 0.90 : 0.42),
-                                                       accent.opacity(selected ? 0.75 : 0.34),
-                                                       Palette.gloss.opacity(selected ? 0.36 : 0.14)],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing),
-                               lineWidth: selected ? 2 : 1.4)
+            top = Palette.cream.opacity(0.95)
+            bottom = accent.opacity(0.92)
         }
+        return LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom)
     }
 
-    private var emblem: OpticalUtilityEmblem.Kind? {
+    /// Line glyphs, one per destination. The bespoke sculpted emblems stay on the Utilities page and the Home hero.
+    private var mark: (symbol: String, scale: CGFloat) {
         switch target {
-        case .module(.cleanup): .cleanup
-        case .module(.myClutter): .clutter
-        case .module(.performance): .performance
-        case .module(.protection): .protection
-        case .module(.applications): .applications
-        case .module(.spaceLens): .atlas
-        case .history: .recovery
-        default: nil
-        }
-    }
-
-    private var symbol: String {
-        switch target {
-        case .search: "magnifyingglass"
-        case .home: "laptopcomputer"
-        case .module(.smartCare): "waveform.path.ecg"
-        case .utilities: "wrench.and.screwdriver.fill"
-        default: "gearshape.fill"
+        case .search: ("magnifyingglass", 0.50)
+        case .home: ("laptopcomputer", 0.50)
+        case .module(.smartCare): ("cross.case", 0.50)
+        case .module(.cleanup): ("sparkles", 0.52)
+        case .module(.myClutter): ("doc.on.doc", 0.46)
+        case .module(.performance): ("waveform.path.ecg", 0.52)
+        case .module(.protection): ("lock.shield", 0.50)
+        case .module(.applications): ("square.grid.2x2", 0.48)
+        case .module(.spaceLens): ("circle.hexagongrid", 0.50)
+        case .utilities: ("wrench.and.screwdriver", 0.48)
+        case .history: ("clock.arrow.circlepath", 0.50)
+        case .settings: ("gearshape", 0.50)
+        case .disk: ("internaldrive", 0.50)
+        case .bin: ("trash", 0.50)
+        case .pin: ("pin", 0.50)
         }
     }
 }
