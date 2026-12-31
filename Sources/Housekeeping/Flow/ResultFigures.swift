@@ -199,16 +199,16 @@ private struct FlowHost: ViewModifier {
                                  set: { if $0 == nil { flow.pendingTrash = nil } })) { pending in
                 ConfirmTrashSheet(flow: flow, items: pending.items)
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh(recheckingFiles: true) }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in refresh() }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in refresh() }
             .onChange(of: isShown) { _, shown in if shown { refresh() } }
     }
 
     /// What can move depends on which apps are open and what is being worked on.
-    private func refresh() {
+    private func refresh(recheckingFiles: Bool = false) {
         guard isShown, NSApp.isActive, flow.phase == .results || flow.phase == .review else { return }
-        flow.refreshMoveSignals()
+        flow.refreshMoveSignals(recheckingFiles: recheckingFiles)
     }
 }
 

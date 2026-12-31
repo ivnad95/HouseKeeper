@@ -358,7 +358,9 @@ final class AppModel {
         switch module {
         case .cleanup, .myClutter, .smartCare: flows[module]?.phase == .scanning || flows[module]?.phase == .acting
         case .spaceLens: spaceLens?.phase == .scanning || spaceLens?.phase == .acting
-        case .applications: applications?.phase == .scanning
+        case .applications:
+            applications?.phase == .scanning || flows[module]?.phase == .scanning || flows[module]?.phase == .acting
+                || [.preparing, .quitting, .moving].contains(applications?.uninstaller.step)
         case .performance: performance?.phase == .scanning
         case .protection: protection?.phase == .scanning
         }

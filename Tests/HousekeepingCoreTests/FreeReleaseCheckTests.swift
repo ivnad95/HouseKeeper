@@ -98,8 +98,10 @@ struct FreeReleaseCheckTests {
 
     @Test func stopsAtTheFixedNumberOfPages() async throws {
         for page in 1...FreeGitHubReleaseFeed.maxPages + 2 { try serve(page, ["free-0.1.0-build-\(page)"], headers: Self.next) }
-        _ = await check()
+        #expect(await check() == .failed(ReleaseFeedError.listTooLong.description))
         #expect(pagesAsked == (1...FreeGitHubReleaseFeed.maxPages).map(FreeGitHubReleaseFeed.pageURL))
+        try serve(1, [Self.update], headers: Self.next)
+        #expect(offered(await check()) == Self.update)
     }
 
     @Test func aFailedLaterPageKeepsAFoundUpdateButNeverClaimsUpToDate() async throws {

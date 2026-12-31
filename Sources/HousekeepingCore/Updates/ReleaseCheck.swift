@@ -149,8 +149,9 @@ public struct ReleaseChecker: Sendable {
                 let list = try FreeGitHubReleaseFeed.parse(answer.data)
                 releases += list.releases
                 guard answer.announcesNextPage || list.entryCount >= FreeGitHubReleaseFeed.perPage else { break }
+                if page == FreeGitHubReleaseFeed.maxPages { throw ReleaseFeedError.listTooLong }
             } catch {
-                // A later page failed. An update already found is still a real one; "up to date" would be a guess.
+                // A later page failed, or the list goes on past the last page read. An update already found is still a real one; "up to date" would be a guess.
                 if let verdict = FreeGitHubReleaseFeed.choose(from: releases, installed: installed, system: system),
                    case .available = verdict { return verdict }
                 throw error

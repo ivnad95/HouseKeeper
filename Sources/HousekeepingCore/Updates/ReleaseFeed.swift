@@ -33,6 +33,8 @@ public enum ReleaseFeedError: Error, Equatable, Sendable, CustomStringConvertibl
     case unreadableList
     /// The list was read, but it has no usable HouseKeeper Free release.
     case noRelease
+    /// GitHub lists more releases than one check reads, and none of those read is newer.
+    case listTooLong
 
     public var description: String {
         switch self {
@@ -42,6 +44,7 @@ public enum ReleaseFeedError: Error, Equatable, Sendable, CustomStringConvertibl
         case .invalid(let field, let reason): "The update feed's \"\(field)\" \(reason)."
         case .unreadableList: "The list of releases on GitHub couldn't be read. Try again later."
         case .noRelease: "No HouseKeeper Free release was found on GitHub."
+        case .listTooLong: "GitHub lists more releases than HouseKeeper checks, so a newer one may be missing. Open the Releases page to look."
         }
     }
 }
