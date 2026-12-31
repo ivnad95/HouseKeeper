@@ -7,11 +7,14 @@ Releases are published at <https://github.com/ivnad95/HouseKeeper/releases> unde
 ### New
 
 - A glass sidebar on the left replaces the bottom dock. It rests as a narrow rail, opens over the page when the pointer
-  rests on it, and magnifies icons near the pointer. Settings offers Automatic, Compact and Always Open.
-- Light appearance. Settings offers System, Light and Dark.
-- Each section has its own slowly moving backdrop light. It stops when the window is hidden or inactive, and with
-  Reduce Motion or Low Power Mode.
+  rests on it, and magnifies icons near the pointer. Settings offers Automatic, Compact and Always Open. Each
+  destination is an engraved line glyph that rides the sliding selection bead; there are no icon tiles.
+- The house look: a smoked teal-to-slate gradient with four soft lights drifting across it, the same dark palette in
+  every module, each section tinted in its own hue. It is the default appearance; Settings offers Dark and Light.
+  The lights stop when the window is hidden or inactive, and with Reduce Motion or Low Power Mode.
+- Module landings open on a strata motif: nested contour lines rising to the module's glyph.
 - A beam of light follows the edge of the window and of scanning cards while a scan is running.
+- The light appearance is a neutral porcelain rather than aqua, with a quiet gradient instead of strong colour.
 
 ### Improved
 
