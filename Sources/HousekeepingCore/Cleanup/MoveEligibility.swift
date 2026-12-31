@@ -13,13 +13,17 @@ public struct MoveEligibility: Sendable {
         public var openApps: Set<String>
         public var work: WorkSignals
         public var open: OpenFileSet
+        /// The user chose "Move Anyway" for items in use: active projects and files a process has open no longer
+        /// hold them back. Protected, guarded, locked and helper-needing items, and owner apps that are open, still do.
+        public var ignoresOpenUse: Bool
 
         public init(blocks: [String: TrashBlock] = [:], openApps: Set<String> = [], work: WorkSignals = WorkSignals(),
-                    open: OpenFileSet = OpenFileSet()) {
+                    open: OpenFileSet = OpenFileSet(), ignoresOpenUse: Bool = false) {
             self.blocks = blocks
             self.openApps = openApps
             self.work = work
             self.open = open
+            self.ignoresOpenUse = ignoresOpenUse
         }
     }
 
@@ -33,7 +37,10 @@ public struct MoveEligibility: Sendable {
 
     public init(_ items: [ScanItem], conditions: Conditions) {
         let folded = ScanItemFolding.outermost(items)
-        let inUse = InUse.heldBack(folded, openApps: conditions.openApps, work: conditions.work, open: conditions.open)
+        // "Move Anyway" drops only the work and open-file holds; open owner apps and every block still hold.
+        let inUse = conditions.ignoresOpenUse
+            ? InUse.heldBack(folded, openApps: conditions.openApps, work: WorkSignals(), open: OpenFileSet())
+            : InUse.heldBack(folded, openApps: conditions.openApps, work: conditions.work, open: conditions.open)
         self.init(folded: folded, heldIDs: Set(conditions.blocks.keys).union(inUse.map(\.item.id)))
     }
 

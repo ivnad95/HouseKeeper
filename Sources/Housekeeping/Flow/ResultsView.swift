@@ -78,16 +78,17 @@ struct ResultsView: View {
         let estimate = CleanupEstimate(items: flow.selectedItems)
         return VStack(alignment: .leading, spacing: Metrics.compact) {
             ResultFigures(flow: flow, result: result) { recommendedButton }
-            reclaimExplanation(estimate)
+            reclaimExplanation(estimate, result: result)
         }
         .padding(Metrics.section)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassSurface(cornerRadius: Metrics.panelRadius, tint: (flow.style ?? ModuleStyle.of(flow.module)).accent.opacity(0.10))
     }
 
-    private func reclaimExplanation(_ estimate: CleanupEstimate) -> some View {
+    private func reclaimExplanation(_ estimate: CleanupEstimate, result: ModuleResult) -> some View {
         VStack(alignment: .leading, spacing: Metrics.tight) {
             StayedBehindNote(flow: flow)
+            ResultSelectionNote(flow: flow, result: result)
             Text("Moving items to the \(TrashWording.name) doesn't free space until you empty it.")
             if estimate.sharedBytes > 0 {
                 Label("Up to \(Format.bytes(estimate.sharedBytes)) of the selection is shared with other files.",

@@ -109,6 +109,7 @@ struct SmartCareResultsView: View {
                 if let availableNow { ResultFigure(title: "Available now", bytes: availableNow, tint: Palette.mint) }
             }
             StayedBehindNote(flow: flow)
+            ResultSelectionNote(flow: flow, result: result)
         }
         .padding(Metrics.section)
         .frame(maxWidth: .infinity, alignment: .leading)

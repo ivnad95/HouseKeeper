@@ -11,6 +11,8 @@ struct ConfirmTrashSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// The details' own height: a sheet doesn't grow with a scroll view, so the pre-check's findings would be cut off.
     @State private var detailHeight: CGFloat = 120
+    /// "Move Anyway" for in-use items asks a second time before it includes them.
+    @State private var confirmingForce = false
 
     var body: some View {
         // A folder and something inside it are one item here, the way the move folds them, so the count and size
@@ -37,7 +39,7 @@ struct ConfirmTrashSheet: View {
                         .rollingNumber(Double(movable.count))
                         .accessibilityAddTraits(.isHeader)
                     Text(flow.pendingCheck == nil ? "Permission and folder checks in progress" : held == 0
-                         ? "\(Format.bytes(total)) estimated movable" : "\(Format.bytes(total)) estimated movable · \(Format.items(held)) (\(Format.bytes(eligibility.heldBytes))) held")
+                         ? "\(Format.bytes(total)) movable as selected" : "\(Format.bytes(total)) movable as selected · \(Format.items(held)) (\(Format.bytes(eligibility.heldBytes))) held")
                         .font(TypeScale.body)
                         .foregroundStyle(Palette.secondary)
                         .monospacedDigit()
@@ -65,7 +67,12 @@ struct ConfirmTrashSheet: View {
                     }
             if let check = flow.pendingCheck {
                 if !check.openApps.isEmpty { OpenAppsNote(flow: flow, apps: check.openApps) }
-                if !working.isEmpty { WorkingNote(working: working) }
+                if !working.isEmpty {
+                    WorkingNote(working: working, onMoveAnyway: { confirmingForce = true })
+                }
+                if flow.pendingForceInUse {
+                    InUseOverrideNote(flow: flow, items: items)
+                }
                 if !locked.isEmpty {
                     recoverNote(symbol: "lock.open",
                                 title: locked.count == 1 ? "1 item is locked" : "\(locked.count) items are locked",
@@ -171,6 +178,15 @@ struct ConfirmTrashSheet: View {
             .staggeredAppear(3)
         }
         .sheetChrome() // M26 D1
+        .confirmationDialog("Move in-use items anyway?", isPresented: $confirmingForce, titleVisibility: .visible) {
+            Button("Move \(Format.items(working.count)) Anyway", role: .destructive) {
+                Haptic.beat()
+                flow.requestTrash(items, unlockLocked: flow.pendingUnlock, restoringAccess: flow.pendingRestoreAccess, forcingInUse: true)
+            }
+            Button("Keep Them in Place", role: .cancel) {}
+        } message: {
+            Text("Some of these items are open in an app or sit in a project you are working on. Moving them can disrupt that work, and the space may only free up once the app closes or quits. They still go to the \(TrashWording.name) and can be put back while they stay there.")
+        }
         .task {
             guard flow.usesScanExperience else { return }
             while !Task.isCancelled {
@@ -296,6 +312,8 @@ private struct CategoryBreakdown: View {
 /// or (M24b) a process that has the item open.
 private struct WorkingNote: View {
     let working: [(item: ScanItem, reason: String)]
+    /// Asks the sheet to offer "Move Anyway"; nil hides the choice.
+    var onMoveAnyway: (() -> Void)?
 
     static let shown = 4
 
@@ -323,8 +341,46 @@ private struct WorkingNote: View {
             .font(TypeScale.caption)
             .foregroundStyle(Palette.secondary)
             Spacer(minLength: 8)
+            if let onMoveAnyway {
+                Button("Move Anyway…", action: onMoveAnyway)
+                    .buttonStyle(SecondaryButtonStyle(compact: true))
+                    .accessibilityHint("Warns about moving items that are in use, then includes them when you confirm")
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Shown once "Move Anyway" is on: the warning stays visible, with the way back to keeping the items in place.
+private struct InUseOverrideNote: View {
+    let flow: ModuleFlow
+    let items: [ScanItem]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Metrics.inner) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(TypeScale.columnTitle.weight(.regular))
+                .foregroundStyle(Palette.warning)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Metrics.pair) {
+                Text("In-use items are included")
+                    .font(TypeScale.body.weight(.semibold))
+                Text("Running apps may be using them. Moving them can disrupt that work, and the space may only free up once the app closes or quits.")
+                    .font(TypeScale.caption)
+                    .foregroundStyle(Palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button("Keep Them in Place") {
+                flow.requestTrash(items, unlockLocked: flow.pendingUnlock, restoringAccess: flow.pendingRestoreAccess)
+            }
+            .buttonStyle(SecondaryButtonStyle(compact: true))
+            .accessibilityHint("Takes the in-use items back out of this move")
+        }
+        .padding(Metrics.inner)
+        .background(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous).fill(Palette.warning.opacity(0.1)))
+        .accessibilityElement(children: .contain)
     }
 }
 

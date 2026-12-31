@@ -42,6 +42,19 @@ struct MoveEligibilityTests {
         #expect(Set(result.held.map(\.id)) == ["/r/locked", "/r/cache", "/r/project/build", "/r/log"])
     }
 
+    /// "Move Anyway" drops the work and open-file holds only: blocks and open owner apps still hold their items.
+    @Test func moveAnywayDropsWorkAndOpenFilesButKeepsBlocksAndOwnerApps() {
+        let items = [Self.item("/r/cache", owner: "com.example.App"), Self.item("/r/project/build"),
+                     Self.item("/r/log"), Self.item("/r/locked"), Self.item("/r/free")]
+        let conditions = MoveEligibility.Conditions(
+            blocks: ["/r/locked": .locked], openApps: ["com.example.app"],
+            work: WorkSignals(workplaces: [.init(path: "/r/project", reason: "Open in an editor")]),
+            open: OpenFileSet(entries: [.init(path: "/r/log", command: "tail")]), ignoresOpenUse: true)
+        let result = MoveEligibility(items, conditions: conditions)
+        #expect(Set(result.movable.map(\.id)) == ["/r/project/build", "/r/log", "/r/free"])
+        #expect(Set(result.held.map(\.id)) == ["/r/cache", "/r/locked"])
+    }
+
     @Test func theKnownHeldFormAgreesWithTheRule() {
         let items = [Self.item("/r/a"), Self.item("/r/b", owner: "com.example.App")]
         let byRule = MoveEligibility(items, conditions: .init(openApps: ["com.example.App"]))

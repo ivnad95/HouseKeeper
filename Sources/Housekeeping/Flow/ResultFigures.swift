@@ -69,8 +69,8 @@ struct ResultFigure: View {
     }
 }
 
-/// Found, estimated movable and (when there is any) held: the figures of a scan's results, all from the same
-/// eligibility rule as the confirmation. After a move, "Found" rolls from what it was to what is really left.
+/// Found, movable as selected and (when there is any) held: the figures of a scan's results, all from the same
+/// eligibility rule as the confirmation. Only what is selected is counted in the second and third figures. After a move, "Found" rolls from what it was to what is really left.
 struct ResultFigures<Extra: View>: View {
     let flow: ModuleFlow
     let result: ModuleResult
@@ -93,7 +93,7 @@ struct ResultFigures<Extra: View>: View {
         let ready = flow.readiness
         ResultFigure(title: "Found", bytes: settlesFrom ?? result.totalSize, detail: Format.items(result.allItems.count))
             .continuesScanFigure()
-        ResultFigure(title: "Estimated movable", bytes: ready.movableSize,
+        ResultFigure(title: "Movable as selected", bytes: ready.movableSize,
                      detail: Format.items(ready.movableCount), tint: Palette.freeAction,
                      checking: !ready.isKnown)
         if ready.isKnown, ready.heldCount > 0 {
@@ -101,6 +101,25 @@ struct ResultFigures<Extra: View>: View {
                          detail: Format.items(ready.heldCount), tint: Palette.warning)
         }
         extra()
+    }
+}
+
+/// "Found" counts everything the scan measured; the movable figure counts only what is selected. Says so where the
+/// two numbers differ a lot, so the gap reads as choice rather than loss.
+struct ResultSelectionNote: View {
+    let flow: ModuleFlow
+    let result: ModuleResult
+
+    var body: some View {
+        let found = result.allItems.count
+        let selected = flow.selectedCount
+        if found > selected, selected > 0 {
+            Text("Found counts everything the scan measured. Movable counts only the \(Format.items(selected)) selected; only recommended items start selected.")
+                .font(TypeScale.caption)
+                .foregroundStyle(Palette.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+        }
     }
 }
 

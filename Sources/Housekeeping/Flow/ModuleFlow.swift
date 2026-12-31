@@ -114,6 +114,9 @@ final class ModuleFlow {
     private(set) var pendingUnlock = false
     /// True when the user chose "Restore access and Move": owner write this account may restore doesn't hold items back.
     private(set) var pendingRestoreAccess = false
+    /// True when the user chose "Move Anyway" for items that were in use: active projects and open files no longer
+    /// hold them back for this one confirmation. Protected, guarded, locked and owner-held items still do.
+    private(set) var pendingForceInUse = false
     var actDone = 0
     var actTotal = 0
     var actCurrent = ""
@@ -545,12 +548,14 @@ final class ModuleFlow {
         readinessTask = nil
     }
 
-    func requestTrash(_ items: [ScanItem], unlockLocked: Bool = false, restoringAccess: Bool = false) {
+    func requestTrash(_ items: [ScanItem], unlockLocked: Bool = false, restoringAccess: Bool = false,
+                      forcingInUse: Bool = false) {
         let actionable = items.filter(\.canTrash)
         guard !actionable.isEmpty else { return }
         pendingTrash = actionable
         pendingUnlock = unlockLocked
         pendingRestoreAccess = restoringAccess
+        pendingForceInUse = forcingInUse
         pendingCheck = nil
         pendingWork = WorkSignals()
         pendingOpen = OpenFileSet()
@@ -577,19 +582,20 @@ final class ModuleFlow {
             self.pendingWork = signals
             self.pendingOpen = openFiles
             // Owner apps have their own list (and "Quit and Move"), so they're not part of `working`.
-            let check = Self.check(actionable, blocked: blocked, openApps: openApps, work: signals, open: openFiles)
+            let check = Self.check(actionable, blocked: blocked, openApps: openApps, work: signals, open: openFiles,
+                                   forcingInUse: forcingInUse)
             self.pendingCheck = check
             self.adopt(check, of: actionable, asIs: !unlockLocked && !restoringAccess)
         }
     }
 
     private static func check(_ items: [ScanItem], blocked: [(item: ScanItem, block: TrashBlock)], openApps: Set<String>,
-                              work: WorkSignals, open: OpenFileSet) -> PendingCheck {
+                              work: WorkSignals, open: OpenFileSet, forcingInUse: Bool = false) -> PendingCheck {
         PendingCheck(blocked: blocked, openApps: OpenOwners.apps(of: items, openApps: openApps),
                      sharedBytes: items.reduce(0) { $0 + $1.sharedSize },
-                     working: InUse.heldBack(items, openApps: [], work: work, open: open),
+                     working: forcingInUse ? [] : InUse.heldBack(items, openApps: [], work: work, open: open),
                      conditions: .init(blocks: Dictionary(blocked.map { ($0.item.id, $0.block) }) { first, _ in first },
-                                       openApps: openApps, work: work, open: open))
+                                       openApps: openApps, work: work, open: open, ignoresOpenUse: forcingInUse))
     }
 
     /// Refreshes the open confirmation without clearing its contents. The move itself checks everything again.
@@ -620,7 +626,8 @@ final class ModuleFlow {
         let previous = Set((pendingCheck?.working ?? []).map(\.item.id))
             .union((pendingCheck?.blocked ?? []).map(\.item.id))
         let previousApps = Set((pendingCheck?.openApps ?? []).map(\.bundleID))
-        let next = Self.check(actionable, blocked: blocked, openApps: openApps, work: signals, open: openFiles)
+        let next = Self.check(actionable, blocked: blocked, openApps: openApps, work: signals, open: openFiles,
+                              forcingInUse: pendingForceInUse)
         pendingWork = signals
         pendingOpen = openFiles
         pendingCheck = next
@@ -635,6 +642,7 @@ final class ModuleFlow {
         pendingTrash = nil
         pendingUnlock = false
         pendingRestoreAccess = false
+        pendingForceInUse = false
         pendingCheck = nil
         pendingWork = WorkSignals()
         pendingOpen = OpenFileSet()
@@ -668,6 +676,8 @@ final class ModuleFlow {
         pendingUnlock = false
         let restoreAccess = pendingRestoreAccess
         pendingRestoreAccess = false
+        let forceInUse = pendingForceInUse
+        pendingForceInUse = false
         actDone = 0
         actTotal = confirmed.count
         actCurrent = "Checking what's open…"
@@ -683,8 +693,9 @@ final class ModuleFlow {
             async let work = CleanupScanSetup.workNow(roots: roots)
             async let open = CleanupScanSetup.openFilesNow(timeout: CleanupScanSetup.actTimeout)
             let (signals, openFiles) = await (work, open)
-            pendingWork = signals
-            pendingOpen = openFiles
+            // "Move Anyway" reads the act-time signals as empty, so only owner apps, blocks and hold-back rules hold.
+            pendingWork = forceInUse ? WorkSignals() : signals
+            pendingOpen = forceInUse ? OpenFileSet() : openFiles
             let held = holdBack?(confirmed) ?? []
             let heldIDs = Set(held.map(\.item.id)).union(blockedIDs)
             // Fold before filtering: a child of a selected but blocked parent must not move separately.

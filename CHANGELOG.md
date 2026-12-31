@@ -24,6 +24,11 @@ Releases are published at <https://github.com/ivnad95/HouseKeeper/releases> unde
 - Items leave the list only after they have moved to the Bin. Items that stay show the reason on their row.
 - Pages fit a 980-point-wide window without cutting off names or actions.
 - Glass, text and accent colours keep a contrast of at least 4.5:1 in both appearances.
+- "Movable as selected" on the results figures, with a note that Found counts everything the scan measured while the
+  movable figure counts only the selection (only recommended items start selected).
+- Move Anyway: in the confirmation, items held back only because they are in use can be included after an extra
+  warning and a second confirm. Protected, guarded, locked, administrator and last-copy items still stay, and open
+  owner apps still ask to quit first.
 
 ### Fixed
 
