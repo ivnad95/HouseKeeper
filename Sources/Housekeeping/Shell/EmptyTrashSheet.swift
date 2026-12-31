@@ -92,6 +92,7 @@ struct EmptyTrashSheet: View {
     }
 
     private func empty() async {
+        guard !model.diskSpace.emptying else { return } // Finder is still busy with an earlier request
         working = true
         failure = nil
         model.diskSpace.emptying = true

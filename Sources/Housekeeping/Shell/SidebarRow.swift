@@ -47,6 +47,7 @@ struct SidebarRow: View {
     let width: CGFloat
     let isOpen: Bool
     @Environment(\.reduceMotionEffective) private var reduceMotion
+    @Environment(\.ambientMotionAllowed) private var ambientMotionAllowed
     @GlassRendering private var rendering
     @Environment(\.colorScheme) private var scheme
 
@@ -57,7 +58,7 @@ struct SidebarRow: View {
                                 scheme])
                 .overlay {
                     if working {
-                        CometRing(color: Palette.cream, lineWidth: 2.5, period: 1.6)
+                        CometRing(color: Palette.cream, lineWidth: 2.5, period: 1.6, turns: ambientMotionAllowed)
                             .padding(-3)
                             .transition(.opacity)
                     }

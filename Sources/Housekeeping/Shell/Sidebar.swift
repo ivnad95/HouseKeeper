@@ -24,6 +24,8 @@ struct Sidebar: View {
     @State var menuOpen = false
     @State var keyMonitor: Any?
     @State var returnFocus = WeakResponder()
+    /// This sidebar's own window: a second main window has its own sidebar.
+    @State var host = WeakResponder()
 
     var isOpen: Bool {
 #if HOUSEKEEPER_DEV
@@ -45,6 +47,8 @@ struct Sidebar: View {
     var body: some View {
         @Bindable var model = model
         plateView
+            .motionAnimation(Motion.screen, value: behaviour) // with the page's inset, in RootView
+            .background(HostWindowReader(host: host).accessibilityHidden(true))
             .overlay(alignment: .topLeading) { floatingLabel }
             .padding(.leading, SidebarLayout.margin)
             .padding(.bottom, SidebarLayout.margin)
@@ -121,4 +125,26 @@ struct Sidebar: View {
 final class WeakResponder {
     weak var responder: NSResponder?
     weak var window: NSWindow?
+}
+
+/// Notes which window the sidebar is in.
+private struct HostWindowReader: NSViewRepresentable {
+    let host: WeakResponder
+
+    func makeNSView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.host = host
+        return view
+    }
+
+    func updateNSView(_ view: ReaderView, context: Context) {}
+
+    final class ReaderView: NSView {
+        var host: WeakResponder?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            host?.window = window
+        }
+    }
 }

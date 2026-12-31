@@ -26,6 +26,17 @@ extension Sidebar {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
+    func spokenLabel(_ target: SidebarTarget) -> String {
+        guard target == .bin else { return title(target) }
+        return model.diskSpace.emptying ? "Finder is emptying the \(TrashWording.name)"
+            : SidebarBin(model.diskSpace)?.spokenLabel ?? ""
+    }
+
+    func spokenValue(_ target: SidebarTarget) -> String {
+        guard target == .bin else { return accessibilityValue(target) }
+        return model.diskSpace.emptying ? "" : SidebarBin(model.diskSpace)?.text ?? ""
+    }
+
     func help(_ target: SidebarTarget) -> String {
         guard behaviour != .compact else { return "" } // the floating label says it
         if target == .bin { return SidebarBin(model.diskSpace)?.help ?? "" }
@@ -36,7 +47,7 @@ extension Sidebar {
         Haptic.beat()
         switch target {
         case .search: onOpenSearch()
-        case .bin: SidebarBin(model.diskSpace)?.perform(model)
+        case .bin: if !model.diskSpace.emptying { SidebarBin(model.diskSpace)?.perform(model) }
         case .pin: model.toggleSidebarPinned()
         case .disk: break
         default:
@@ -94,7 +105,7 @@ extension Sidebar {
                     SidebarBinDetails(bin: bin, emptying: space.emptying)
                 }
                 .disabled(space.emptying)
-                .accessibilityHint(bin.hint)
+                .accessibilityHint(space.emptying ? "" : bin.hint)
             }
             footerButton(.pin, symbol: model.settings.navigationMode == .expanded ? "pin.fill" : "pin",
                          ink: Palette.secondary) {
@@ -160,7 +171,7 @@ struct SidebarButton: ViewModifier {
                 }
             }
             .help(sidebar.help(target))
-            .accessibilityLabel(target == .bin ? SidebarBin(sidebar.model.diskSpace)?.spokenLabel ?? "" : sidebar.title(target))
-            .accessibilityValue(target == .bin ? SidebarBin(sidebar.model.diskSpace)?.text ?? "" : sidebar.accessibilityValue(target))
+            .accessibilityLabel(sidebar.spokenLabel(target))
+            .accessibilityValue(sidebar.spokenValue(target))
     }
 }

@@ -89,7 +89,7 @@ struct SidebarRevealTests {
 
     @Test func escapeClosesUntilThePointerComesBack() {
         var reveal = opened()
-        #expect(play(&reveal, [(2, .escape), (2.5, .pointer(true))], until: 4) == [false])
+        #expect(play(&reveal, [(2, .dismiss), (2.5, .pointer(true))], until: 4) == [false])
         #expect(play(&reveal, [(5, .pointer(false)), (5.1, .pointer(true))], until: 6) == [true])
     }
 
@@ -133,5 +133,18 @@ struct SidebarRevealTests {
         #expect(play(&reveal, [(0, .pointer(true)), (1, .focus(true))], until: 3) == [])
         var open = opened()
         #expect(play(&open, [(2, .overlays(false))], until: 3) == [false])
+    }
+
+    @Test(arguments: [SidebarReveal.Event.pointer(true), .focus(true)])
+    func unpinningLeavesARailUntilThePointerOrTheFocusComesBack(held: SidebarReveal.Event) {
+        var reveal = SidebarReveal(overlays: false)
+        #expect(play(&reveal, [(0, held), (1, .overlays(true)), (1.2, held == .pointer(true) ? held : .pointer(false))], until: 5) == [])
+        #expect(play(&reveal, [(6, .pointer(false)), (6.1, .pointer(true))], until: 8) == [true])
+    }
+
+    @Test func choosingWithTheKeyboardClosesItAndAnArrowOpensItAgain() {
+        var reveal = SidebarReveal()
+        #expect(play(&reveal, [(0, .focus(true)), (1, .dismiss)], until: 3) == [true, false])
+        #expect(play(&reveal, [(4, .focus(true))], until: 5) == [true])
     }
 }

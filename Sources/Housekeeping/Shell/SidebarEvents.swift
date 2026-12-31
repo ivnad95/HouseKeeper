@@ -41,17 +41,17 @@ struct SidebarEvents: ViewModifier {
                 sidebar.syncPointer()
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willBeginSheetNotification)) { note in
-                if Self.isMain(note) { presenter.send(.interruption(.sheet, true)) }
+                if isOwnWindow(note) { presenter.send(.interruption(.sheet, true)) }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { note in
-                guard Self.isMain(note) else { return }
+                guard isOwnWindow(note) else { return }
                 presenter.send(.interruption(.sheet, false))
                 sidebar.syncPointer()
             }
     }
 
-    private static func isMain(_ note: Notification) -> Bool {
-        (note.object as? NSWindow).map(CompanionModel.isMainWindow) ?? false
+    private func isOwnWindow(_ note: Notification) -> Bool {
+        (note.object as? NSWindow).map { $0 === sidebar.host.window } ?? false
     }
 
     private func start() {
@@ -86,12 +86,12 @@ struct SidebarEvents: ViewModifier {
     /// Notes that the keyboard is in use, and what had the focus when Tab left it, for Escape to return to.
     private func watchKeys() {
         guard sidebar.keyMonitor == nil else { return }
-        let model = sidebar.model, returnFocus = sidebar.returnFocus
+        let model = sidebar.model, returnFocus = sidebar.returnFocus, host = sidebar.host
         sidebar.keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let key = event.specialKey, Self.navigationKeys.contains(key) else { return event }
             MainActor.assumeIsolated {
                 if !model.keyboardNavigated { model.keyboardNavigated = true }
-                if key == .tab || key == .backTab, let window = event.window, CompanionModel.isMainWindow(window) {
+                if key == .tab || key == .backTab, let window = event.window, window === host.window {
                     returnFocus.window = window
                     returnFocus.responder = window.firstResponder
                 }

@@ -27,7 +27,8 @@ public struct SidebarReveal: Equatable, Sendable {
         case interruption(Interruption, Bool)
         /// Whether the sidebar opens as an overlay at all (the automatic behaviour).
         case overlays(Bool)
-        case escape
+        /// The user is done with it: Escape, or a destination chosen with the keyboard.
+        case dismiss
         /// The time in `deadline` was reached.
         case deadline
     }
@@ -45,7 +46,7 @@ public struct SidebarReveal: Equatable, Sendable {
     private var pointerNear = false
     private var focused = false
     private var interruptions: Interruption = []
-    /// Escape closed it with the pointer still there: the pointer has to leave before it can open it again.
+    /// Closed on request with the pointer still there: the pointer has to leave before it can open it again.
     private var dismissed = false
 
     public init(overlays: Bool = true) { self.overlays = overlays }
@@ -76,8 +77,10 @@ public struct SidebarReveal: Equatable, Sendable {
         case .overlays(let allowed):
             guard allowed != overlays else { return }
             overlays = allowed
-            if allowed { reschedule(now) } else { close() }
-        case .escape:
+            // It was unpinned under the pointer or the focus: it stays a rail until one of them comes back.
+            dismissed = pointerNear
+            close()
+        case .dismiss:
             dismissed = pointerNear
             close()
         case .deadline:

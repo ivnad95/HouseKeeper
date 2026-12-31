@@ -266,10 +266,12 @@ struct CometRing: View {
     let color: Color
     var lineWidth: CGFloat = 6
     var period: Double = 1.4
+    /// False holds the ring still, for places that follow `\.ambientMotionAllowed`.
+    var turns = true
     @Environment(\.reduceMotionEffective) private var reduceMotion
 
     var body: some View {
-        CometRingHost(color: color, lineWidth: lineWidth, period: period, animated: !reduceMotion)
+        CometRingHost(color: color, lineWidth: lineWidth, period: period, animated: turns && !reduceMotion)
     }
 }
 

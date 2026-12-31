@@ -74,8 +74,7 @@ extension Sidebar {
 
     /// After a menu, a drag or a switch back to the app no hover event may come, so ask where the pointer is.
     func syncPointer() {
-        guard let window = NSApp.windows.first(where: { $0.isVisible && CompanionModel.isMainWindow($0) }),
-              let content = window.contentView else { return }
+        guard let window = host.window, window.isVisible, let content = window.contentView else { return }
         let location = window.mouseLocationOutsideOfEventStream
         let point = CGPoint(x: location.x, y: content.bounds.height - location.y - SidebarLayout.top)
         let near = SidebarLayout.isNear(point, plate: plate, isOpen: isOpen)
@@ -103,6 +102,10 @@ extension Sidebar {
         }
         presenter.send(.focus(true))
         restLens()
+        // The rows share one Tab stop, so assistive technology hears which one the arrows reached.
+        if NSWorkspace.shared.isVoiceOverEnabled {
+            Announce.post([spokenLabel(target), spokenValue(target)].filter { !$0.isEmpty }.joined(separator: ", "))
+        }
     }
 
     func keyPressed(_ press: KeyPress) -> KeyPress.Result {
@@ -123,10 +126,12 @@ extension Sidebar {
         case .return, .space:
             guard let cursor else { return .ignored }
             perform(cursor)
+            // The new page must not start under the names. The focus stays here, so an arrow opens it again.
+            if cursor.destination != nil { presenter.send(.dismiss) }
             return .handled
         case .escape:
             guard cursor != nil else { return .ignored }
-            presenter.send(.escape)
+            presenter.send(.dismiss)
             isFocused = false
             if let window = returnFocus.window { window.makeFirstResponder(returnFocus.responder) }
             return .handled

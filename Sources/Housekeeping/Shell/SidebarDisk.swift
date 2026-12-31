@@ -48,6 +48,7 @@ struct SidebarBin {
 /// The startup disk's used space as a thin ring. A comet circles it while anything in the app scans or cleans.
 struct SidebarDiskRing: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.ambientMotionAllowed) private var ambientMotionAllowed
     /// M25: counts the times Finder left the Bin empty; each one pings the ring once.
     @State private var bursts = 0
 
@@ -62,7 +63,7 @@ struct SidebarDiskRing: View {
                 BurstRing(color: Palette.mint).padding(-3).id(bursts)
             }
             if model.activity != nil {
-                CometRing(color: Palette.accentCyan, lineWidth: 1.5, period: 1.6)
+                CometRing(color: Palette.accentCyan, lineWidth: 1.5, period: 1.6, turns: ambientMotionAllowed)
                     .padding(-4)
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
