@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ivnad95/HouseKeeper/releases/download/free-0.1.0-build-172/Housekeeper.dmg"><strong>Download Free for Mac</strong></a> ·
+  <a href="https://github.com/ivnad95/HouseKeeper/releases/latest"><strong>Download Free for Mac</strong></a> ·
   <a href="https://housekeeper-mac.pages.dev/#pro"><strong>Explore Pro</strong></a> ·
   <a href="docs/Getting-Started.md">First scan</a> ·
   <a href="SUPPORT.md">Get help</a> ·
@@ -31,7 +31,7 @@
   <img src="docs/screens/macbook/01-home.webp" alt="Home screen shown on a MacBook" width="1000">
 </p>
 
-<p align="center"><em>Design preview with sample data. Build 172 is signed and notarised for Apple silicon and Intel.</em></p>
+<p align="center"><em>Design preview with sample data. See the latest release notes for the current signed and notarised build for Apple silicon and Intel.</em></p>
 
 > **Replacing build 1028?** Discard the ZIP and the copy extracted from it. Download the signed DMG above, quit Housekeeper and replace the app in Applications. Keep Gatekeeper enabled.
 
@@ -83,7 +83,7 @@ Free scans run locally without an account. In the latest source build, choose **
 **First installation:** Open the disk image, drag Housekeeper to Applications and launch it there. Download installers from the official release assets. When the release includes a SHA-256 checksum, compare it with the output of `shasum -a 256 "$HOME/Downloads/Housekeeper.dmg"` for that exact file and build. If the values differ or macOS warns that the download is damaged, stop and [get help](SUPPORT.md). Leave macOS protections enabled.
 
 <details>
-<summary>Download and verify the signed DMG in Terminal · build 172</summary>
+<summary>Download and verify the signed DMG in Terminal · version 0.2.0, build 318 (31 December 2026)</summary>
 
 ```sh
 (
@@ -92,13 +92,13 @@ Free scans run locally without an account. In the latest source build, choose **
   cd "$workdir"
   curl --fail --show-error --location --proto '=https' --proto-redir '=https' \
     --output Housekeeper.dmg \
-    'https://github.com/ivnad95/HouseKeeper/releases/download/free-0.1.0-build-172/Housekeeper.dmg'
-  printf '%s  %s\n' '97df505d3394faea4c33c95e5c47b8c323b8ebf69188fcc3557f361673099e20' Housekeeper.dmg | shasum -a 256 -c
+    'https://github.com/ivnad95/HouseKeeper/releases/download/free-0.2.0-build-318/Housekeeper.dmg'
+  printf '%s  %s\n' 'de4d10529da148d0b34f37017c7727242d6df8ec38efcbe9ad586d50d5c4ee7c' Housekeeper.dmg | shasum -a 256 -c
   open Housekeeper.dmg
 )
 ```
 
-Drag **Housekeeper** to **Applications**, then open it from there. The Terminal command does not replace an existing installation. See the [release notes and checksum](https://github.com/ivnad95/HouseKeeper/releases/tag/free-0.1.0-build-172).
+Drag **Housekeeper** to **Applications**, then open it from there. This command is pinned to build 318 for checksum verification; for newer releases, use the latest published Free release above. The Terminal command does not replace an existing installation. See the [release notes and checksum](https://github.com/ivnad95/HouseKeeper/releases/tag/free-0.2.0-build-318).
 
 </details>
 
